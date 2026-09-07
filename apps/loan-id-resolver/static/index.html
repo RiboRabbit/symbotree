@@ -9,13 +9,21 @@
   <script>
   (function () {
     var t = "light";
+    var p = "";
     try {
       t = localStorage.getItem("lir-theme") || "";
       if (t !== "dark" && t !== "light") {
         t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       }
-    } catch (e) { t = "light"; }
+      p = localStorage.getItem(t === "dark" ? "lir-palette-dark" : "lir-palette-light")
+        || localStorage.getItem("lir-palette") || "";
+    } catch (e) { t = "light"; p = ""; }
+    var lightOk = {day:1, paper:1, ice:1, contrast:1};
+    var darkOk = {night:1, ember:1, moss:1, contrast:1};
+    if (t === "dark") { if (!darkOk[p]) p = "night"; }
+    else { if (!lightOk[p]) p = "day"; }
     document.documentElement.setAttribute("data-theme", t);
+    document.documentElement.setAttribute("data-palette", p);
     document.documentElement.style.colorScheme = t;
   })();
   </script>
@@ -64,6 +72,15 @@
       --row-draft: #f0fdf4;
       --pop-shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
       --stmt-active: rgba(37, 99, 235, 0.10);
+      --appbar-from: #071525;
+      --appbar-mid: #0b1f33;
+      --appbar-to: #16324d;
+      --appbar-edge: #2563eb;
+      --appbar-meta: #93c5fd;
+      --mark-from: #60a5fa;
+      --mark-mid: #2563eb;
+      --mark-to: #1d4ed8;
+      --mark-ink: #fff;
       color-scheme: light;
     }
     html[data-theme="dark"] {
@@ -108,6 +125,309 @@
       --row-draft: #10291c;
       --pop-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
       --stmt-active: rgba(96, 165, 250, 0.16);
+      --appbar-from: #071525;
+      --appbar-mid: #0b1f33;
+      --appbar-to: #16324d;
+      --appbar-edge: #3b82f6;
+      --appbar-meta: #93c5fd;
+      --mark-from: #60a5fa;
+      --mark-mid: #2563eb;
+      --mark-to: #1d4ed8;
+      --mark-ink: #fff;
+    }
+    html[data-theme="light"][data-palette="paper"] {
+      --navy: #3f2a14;
+      --navy-2: #6b4423;
+      --ink: #3b2a1a;
+      --ink-soft: #5c4030;
+      --muted: #8a7058;
+      --bg: #f4efe6;
+      --card: #fffaf3;
+      --line: #e6d9c8;
+      --line-soft: #efe6d8;
+      --primary: #b45309;
+      --primary-hover: #9a3412;
+      --accent: #c2410c;
+      --warn-bg: #fff7ed;
+      --warn-line: #fdba74;
+      --warn-ink: #9a3412;
+      --err-bg: #fef2f2;
+      --err-line: #fecaca;
+      --err-ink: #b42318;
+      --ok-bg: #ecfdf3;
+      --ok-line: #abefc6;
+      --ok-ink: #067647;
+      --surface-muted: #f7f1e8;
+      --chip-bg: #efe4d4;
+      --line-hover: #d4c0a8;
+      --btn-line-hover: #b08968;
+      --tint: #fff7ed;
+      --tint-line: #fed7aa;
+      --tint-ink: #9a3412;
+      --well-top: #fffaf3;
+      --well-line: #e8d2b0;
+      --focus-ring: rgba(180, 83, 9, 0.18);
+      --sql-kw: #b45309;
+      --sql-str: #047857;
+      --sql-cmt: #8a7058;
+      --sql-num: #c2410c;
+      --row-dirty-sel: #ffedd5;
+      --row-draft: #f0fdf4;
+      --stmt-active: rgba(180, 83, 9, 0.12);
+      --appbar-from: #2a160c;
+      --appbar-mid: #3f2a14;
+      --appbar-to: #6b4423;
+      --appbar-edge: #d97706;
+      --appbar-meta: #fdba74;
+      --mark-from: #fbbf24;
+      --mark-mid: #d97706;
+      --mark-to: #b45309;
+      --mark-ink: #fff;
+    }
+    html[data-theme="light"][data-palette="ice"] {
+      --navy: #0a3048;
+      --navy-2: #0e4a6b;
+      --ink: #0f2744;
+      --ink-soft: #24506e;
+      --muted: #5b7c90;
+      --bg: #eef6fb;
+      --card: #ffffff;
+      --line: #cfe3f0;
+      --line-soft: #e4f0f7;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --accent: #0ea5e9;
+      --warn-bg: #fff7ed;
+      --warn-line: #fdba74;
+      --warn-ink: #9a3412;
+      --err-bg: #fef2f2;
+      --err-line: #fecaca;
+      --err-ink: #b42318;
+      --ok-bg: #ecfdf3;
+      --ok-line: #abefc6;
+      --ok-ink: #067647;
+      --surface-muted: #f3f9fc;
+      --chip-bg: #e0f2fe;
+      --line-hover: #a8cfe4;
+      --btn-line-hover: #7aa8c0;
+      --tint: #e0f2fe;
+      --tint-line: #7dd3fc;
+      --tint-ink: #075985;
+      --well-top: #f0f9ff;
+      --well-line: #bae6fd;
+      --focus-ring: rgba(14, 165, 233, 0.2);
+      --sql-kw: #0284c7;
+      --sql-str: #0f766e;
+      --sql-cmt: #5b7c90;
+      --sql-num: #b45309;
+      --row-dirty-sel: #ffedd5;
+      --row-draft: #ecfdf5;
+      --stmt-active: rgba(14, 165, 233, 0.12);
+      --appbar-from: #062033;
+      --appbar-mid: #0a3048;
+      --appbar-to: #0e4a6b;
+      --appbar-edge: #38bdf8;
+      --appbar-meta: #7dd3fc;
+      --mark-from: #38bdf8;
+      --mark-mid: #0284c7;
+      --mark-to: #0369a1;
+      --mark-ink: #fff;
+    }
+    html[data-theme="light"][data-palette="contrast"] {
+      --navy: #000000;
+      --navy-2: #111111;
+      --ink: #000000;
+      --ink-soft: #111111;
+      --muted: #222222;
+      --bg: #ffffff;
+      --card: #ffffff;
+      --line: #000000;
+      --line-soft: #333333;
+      --primary: #000000;
+      --primary-hover: #111111;
+      --accent: #000000;
+      --warn-bg: #fff7ed;
+      --warn-line: #000000;
+      --warn-ink: #7c2d12;
+      --err-bg: #fef2f2;
+      --err-line: #000000;
+      --err-ink: #7f1d1d;
+      --ok-bg: #ecfdf3;
+      --ok-line: #000000;
+      --ok-ink: #14532d;
+      --surface-muted: #f4f4f4;
+      --chip-bg: #eaeaea;
+      --line-hover: #000000;
+      --btn-line-hover: #000000;
+      --tint: #f4f4f4;
+      --tint-line: #000000;
+      --tint-ink: #000000;
+      --well-top: #ffffff;
+      --well-line: #000000;
+      --focus-ring: rgba(0, 0, 0, 0.28);
+      --sql-kw: #000000;
+      --sql-str: #14532d;
+      --sql-cmt: #333333;
+      --sql-num: #7c2d12;
+      --row-dirty-sel: #ffe8cc;
+      --row-draft: #dcfce7;
+      --stmt-active: rgba(0, 0, 0, 0.1);
+      --appbar-from: #000000;
+      --appbar-mid: #000000;
+      --appbar-to: #111111;
+      --appbar-edge: #ffffff;
+      --appbar-meta: #ffffff;
+      --mark-from: #ffffff;
+      --mark-mid: #d4d4d4;
+      --mark-to: #a3a3a3;
+      --mark-ink: #000;
+    }
+    html[data-theme="dark"][data-palette="ember"] {
+      --navy: #ffedd5;
+      --navy-2: #fdba74;
+      --ink: #f5e6d3;
+      --ink-soft: #e7d0b3;
+      --muted: #c4a07a;
+      --bg: #1a100c;
+      --card: #261811;
+      --line: #4a3224;
+      --line-soft: #332218;
+      --primary: #f59e0b;
+      --primary-hover: #d97706;
+      --accent: #fbbf24;
+      --warn-bg: #3d2914;
+      --warn-line: #9a5808;
+      --warn-ink: #fdba74;
+      --err-bg: #3b1518;
+      --err-line: #7f1d1d;
+      --err-ink: #fca5a5;
+      --ok-bg: #10291c;
+      --ok-line: #166534;
+      --ok-ink: #86efac;
+      --surface-muted: #2e1c14;
+      --chip-bg: #332218;
+      --line-hover: #6b4a32;
+      --btn-line-hover: #c4a07a;
+      --tint: #3d2914;
+      --tint-line: #d97706;
+      --tint-ink: #fed7aa;
+      --well-top: #2a1810;
+      --well-line: #7c4a1e;
+      --focus-ring: rgba(245, 158, 11, 0.28);
+      --sql-kw: #fbbf24;
+      --sql-str: #6ee7b7;
+      --sql-cmt: #c4a07a;
+      --sql-num: #fdba74;
+      --row-dirty-sel: #4a3318;
+      --row-draft: #10291c;
+      --stmt-active: rgba(245, 158, 11, 0.16);
+      --appbar-from: #1a0c06;
+      --appbar-mid: #2a1408;
+      --appbar-to: #5c2e12;
+      --appbar-edge: #f59e0b;
+      --appbar-meta: #fdba74;
+      --mark-from: #fbbf24;
+      --mark-mid: #f59e0b;
+      --mark-to: #d97706;
+      --mark-ink: #1a0c06;
+    }
+    html[data-theme="dark"][data-palette="moss"] {
+      --navy: #d1fae5;
+      --navy-2: #6ee7b7;
+      --ink: #e4f1ea;
+      --ink-soft: #b7d4c4;
+      --muted: #86a898;
+      --bg: #0c1612;
+      --card: #14241c;
+      --line: #244036;
+      --line-soft: #1a2e26;
+      --primary: #34d399;
+      --primary-hover: #10b981;
+      --accent: #6ee7b7;
+      --warn-bg: #3d2914;
+      --warn-line: #9a5808;
+      --warn-ink: #fdba74;
+      --err-bg: #3b1518;
+      --err-line: #7f1d1d;
+      --err-ink: #fca5a5;
+      --ok-bg: #10291c;
+      --ok-line: #166534;
+      --ok-ink: #86efac;
+      --surface-muted: #172920;
+      --chip-bg: #1a2e26;
+      --line-hover: #356353;
+      --btn-line-hover: #86a898;
+      --tint: #134e3a;
+      --tint-line: #059669;
+      --tint-ink: #a7f3d0;
+      --well-top: #12261c;
+      --well-line: #1f6b4a;
+      --focus-ring: rgba(52, 211, 153, 0.28);
+      --sql-kw: #6ee7b7;
+      --sql-str: #86efac;
+      --sql-cmt: #86a898;
+      --sql-num: #fbbf24;
+      --row-dirty-sel: #4a3318;
+      --row-draft: #10291c;
+      --stmt-active: rgba(52, 211, 153, 0.16);
+      --appbar-from: #06140f;
+      --appbar-mid: #0a1f18;
+      --appbar-to: #134e3a;
+      --appbar-edge: #34d399;
+      --appbar-meta: #6ee7b7;
+      --mark-from: #6ee7b7;
+      --mark-mid: #34d399;
+      --mark-to: #059669;
+      --mark-ink: #06281c;
+    }
+    html[data-theme="dark"][data-palette="contrast"] {
+      --navy: #ffffff;
+      --navy-2: #e5e5e5;
+      --ink: #ffffff;
+      --ink-soft: #f4f4f4;
+      --muted: #d4d4d4;
+      --bg: #000000;
+      --card: #0a0a0a;
+      --line: #737373;
+      --line-soft: #262626;
+      --primary: #7dd3fc;
+      --primary-hover: #38bdf8;
+      --accent: #e5e5e5;
+      --warn-bg: #3d2914;
+      --warn-line: #fdba74;
+      --warn-ink: #fdba74;
+      --err-bg: #3b1518;
+      --err-line: #fca5a5;
+      --err-ink: #fca5a5;
+      --ok-bg: #10291c;
+      --ok-line: #86efac;
+      --ok-ink: #86efac;
+      --surface-muted: #141414;
+      --chip-bg: #1a1a1a;
+      --line-hover: #a3a3a3;
+      --btn-line-hover: #e5e5e5;
+      --tint: #082f49;
+      --tint-line: #7dd3fc;
+      --tint-ink: #e0f2fe;
+      --well-top: #0a0a0a;
+      --well-line: #a3a3a3;
+      --focus-ring: rgba(255, 255, 255, 0.35);
+      --sql-kw: #7dd3fc;
+      --sql-str: #86efac;
+      --sql-cmt: #d4d4d4;
+      --sql-num: #fdba74;
+      --row-dirty-sel: #4a3318;
+      --row-draft: #10291c;
+      --stmt-active: rgba(125, 211, 252, 0.2);
+      --appbar-from: #000000;
+      --appbar-mid: #000000;
+      --appbar-to: #171717;
+      --appbar-edge: #ffffff;
+      --appbar-meta: #ffffff;
+      --mark-from: #ffffff;
+      --mark-mid: #d4d4d4;
+      --mark-to: #a3a3a3;
+      --mark-ink: #000;
     }
     html[data-theme="dark"] select:not([multiple]) {
       background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%2393a4b8' d='M1.2 1.2L6 6l4.8-4.8'/></svg>");
@@ -133,7 +453,7 @@
     header.appbar {
       background:
         linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 42%),
-        linear-gradient(105deg, #071525 0%, #0b1f33 42%, #16324d 100%);
+        linear-gradient(105deg, var(--appbar-from) 0%, var(--appbar-mid) 42%, var(--appbar-to) 100%);
       color: #fff;
       padding: 0 32px;
       flex: 0 0 auto;
@@ -143,7 +463,7 @@
       justify-content: space-between;
       gap: 24px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 1px 0 #2563eb, 0 8px 20px rgba(7, 21, 37, 0.16);
+      box-shadow: 0 1px 0 var(--appbar-edge), 0 8px 20px rgba(7, 21, 37, 0.16);
       position: relative;
       z-index: 20;
     }
@@ -154,8 +474,8 @@
       width: 38px;
       height: 38px;
       border-radius: 10px;
-      background: linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%);
-      color: #fff;
+      background: linear-gradient(180deg, var(--mark-from) 0%, var(--mark-mid) 55%, var(--mark-to) 100%);
+      color: var(--mark-ink);
       font: 700 12px/1 var(--mono);
       letter-spacing: 0.08em;
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 16px rgba(37, 99, 235, 0.28);
@@ -178,7 +498,7 @@
       font-size: 10px;
       letter-spacing: 0.16em;
       text-transform: uppercase;
-      color: #93c5fd;
+      color: var(--appbar-meta);
     }
     header.appbar .appbar-status {
       display: flex;
@@ -201,6 +521,52 @@
       cursor: pointer;
     }
     .theme-toggle:hover { background: rgba(255, 255, 255, 0.12); }
+    .theme-picker { position: relative; }
+    .theme-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      min-width: 13.5rem;
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: var(--pop-shadow);
+      z-index: 40;
+    }
+    .theme-menu[hidden] { display: none; }
+    .theme-menu-label {
+      margin: 8px 8px 4px;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .theme-menu-label:first-child { margin-top: 2px; }
+    .theme-swatch {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 32px;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .theme-swatch:hover, .theme-swatch[aria-current="true"] { background: var(--tint); color: var(--tint-ink); }
+    .theme-swatch-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      flex: 0 0 auto;
+    }
     .pill {
       display: inline-flex;
       align-items: center;
@@ -1152,7 +1518,10 @@
       </div>
     </div>
     <div class="appbar-status">
-      <button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false" aria-label="Switch to dark mode">Dark</button>
+      <div class="theme-picker" id="theme-picker">
+        <button type="button" id="theme-toggle" class="theme-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="theme-menu" aria-label="Choose color theme">Day</button>
+        <div id="theme-menu" class="theme-menu" hidden role="menu"></div>
+      </div>
       <span id="health-pill" class="pill pill-unknown">Checking cluster…</span>
       <span id="master-pill" class="pill pill-quiet">Master db</span>
       <span class="env">Internal use</span>
@@ -1506,6 +1875,28 @@ function flashCopyTick(btn) {
 }
 flashCopyTick.timers = new WeakMap();
 const THEME_KEY = "lir-theme";
+const PALETTE_KEY = "lir-palette";
+const PALETTE_MODE_KEY = {light: "lir-palette-light", dark: "lir-palette-dark"};
+const THEMES = {
+  light: [
+    {id: "day", label: "Day", swatch: "#1d4ed8"},
+    {id: "paper", label: "Paper", swatch: "#b45309"},
+    {id: "ice", label: "Ice", swatch: "#0284c7"},
+    {id: "contrast", label: "Contrast", swatch: "#000000"},
+  ],
+  dark: [
+    {id: "night", label: "Night", swatch: "#60a5fa"},
+    {id: "ember", label: "Ember", swatch: "#f59e0b"},
+    {id: "moss", label: "Moss", swatch: "#34d399"},
+    {id: "contrast", label: "Contrast", swatch: "#ffffff"},
+  ],
+};
+function defaultPalette(mode) {
+  return mode === "dark" ? "night" : "day";
+}
+function validPalette(mode, id) {
+  return (THEMES[mode] || []).some(item => item.id === id);
+}
 function themeFromStorage() {
   try {
     const stored = localStorage.getItem(THEME_KEY);
@@ -1517,28 +1908,109 @@ function themeFromStorage() {
     return "light";
   }
 }
+function paletteFromStorage(mode) {
+  const next = mode === "dark" ? "dark" : "light";
+  try {
+    const named = localStorage.getItem(PALETTE_MODE_KEY[next]);
+    if (validPalette(next, named)) return named;
+    const last = localStorage.getItem(PALETTE_KEY);
+    if (validPalette(next, last)) return last;
+  } catch (_) {}
+  return defaultPalette(next);
+}
 function currentTheme() {
   return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+function currentPalette() {
+  const mode = currentTheme();
+  const pal = document.documentElement.getAttribute("data-palette");
+  return validPalette(mode, pal) ? pal : defaultPalette(mode);
+}
+function themeLabel(mode, palette) {
+  const item = (THEMES[mode] || []).find(row => row.id === palette);
+  return item ? item.label : defaultPalette(mode);
 }
 function syncThemeToggle() {
   const btn = document.getElementById("theme-toggle");
   if (!btn) return;
-  const dark = currentTheme() === "dark";
-  btn.setAttribute("aria-pressed", dark ? "true" : "false");
-  btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-  btn.textContent = dark ? "Light" : "Dark";
+  const mode = currentTheme();
+  const pal = currentPalette();
+  const label = themeLabel(mode, pal);
+  btn.textContent = label;
+  btn.setAttribute("aria-label", "Theme: " + label + ". Choose a color theme");
+  const menu = document.getElementById("theme-menu");
+  btn.setAttribute("aria-expanded", menu && !menu.hidden ? "true" : "false");
+  if (!menu) return;
+  menu.querySelectorAll("[data-theme-pick]").forEach(el => {
+    const [pickMode, pickPal] = String(el.getAttribute("data-theme-pick") || "").split(":");
+    el.setAttribute("aria-current", pickMode === mode && pickPal === pal ? "true" : "false");
+  });
 }
-function applyTheme(theme) {
+function applyTheme(theme, palette) {
   const next = theme === "dark" ? "dark" : "light";
+  const pal = validPalette(next, palette) ? palette : paletteFromStorage(next);
   document.documentElement.setAttribute("data-theme", next);
+  document.documentElement.setAttribute("data-palette", pal);
   document.documentElement.style.colorScheme = next;
-  try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
+  try {
+    localStorage.setItem(THEME_KEY, next);
+    localStorage.setItem(PALETTE_KEY, pal);
+    localStorage.setItem(PALETTE_MODE_KEY[next], pal);
+  } catch (_) {}
   syncThemeToggle();
 }
-function bindThemeToggle() {
-  applyTheme(document.documentElement.getAttribute("data-theme") || themeFromStorage());
+function renderThemeMenu() {
+  const menu = document.getElementById("theme-menu");
+  if (!menu) return;
+  const groups = [
+    ["Light", "light"],
+    ["Dark", "dark"],
+  ];
+  menu.innerHTML = groups.map(([title, mode]) =>
+    `<p class="theme-menu-label">${title}</p>` +
+    THEMES[mode].map(item =>
+      `<button type="button" class="theme-swatch" role="menuitem" data-theme-pick="${mode}:${item.id}">` +
+      `<span class="theme-swatch-dot" style="background:${item.swatch}"></span>${item.label}</button>`
+    ).join("")
+  ).join("");
+}
+function setThemeMenuOpen(open) {
+  const menu = document.getElementById("theme-menu");
   const btn = document.getElementById("theme-toggle");
-  if (btn) btn.addEventListener("click", () => applyTheme(currentTheme() === "dark" ? "light" : "dark"));
+  if (menu) menu.hidden = !open;
+  if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+function bindThemeToggle() {
+  const mode = document.documentElement.getAttribute("data-theme") || themeFromStorage();
+  const pal = document.documentElement.getAttribute("data-palette");
+  applyTheme(mode, pal);
+  renderThemeMenu();
+  syncThemeToggle();
+  const btn = document.getElementById("theme-toggle");
+  const picker = document.getElementById("theme-picker");
+  const menu = document.getElementById("theme-menu");
+  if (btn) {
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      setThemeMenuOpen(menu ? menu.hidden : false);
+    });
+  }
+  if (menu) {
+    menu.addEventListener("click", (ev) => {
+      const pick = ev.target.closest("[data-theme-pick]");
+      if (!pick) return;
+      const [pickMode, pickPal] = String(pick.getAttribute("data-theme-pick") || "").split(":");
+      applyTheme(pickMode, pickPal);
+      setThemeMenuOpen(false);
+    });
+  }
+  document.addEventListener("click", (ev) => {
+    if (picker && picker.contains(ev.target)) return;
+    setThemeMenuOpen(false);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") setThemeMenuOpen(false);
+  });
 }
 function flashCopied(frame, label, itemBtn) {
   flashCopyTick(itemBtn || (frame && frame.querySelector("[data-tpl-menu]")));

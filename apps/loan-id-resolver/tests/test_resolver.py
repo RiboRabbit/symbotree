@@ -985,10 +985,18 @@ def test_health_and_meta_without_database() -> None:
         assert b"Click to sort" in page.content
         assert b"th:first-child { z-index: 3; background: var(--chip-bg); }" in page.content
         assert b'id="theme-toggle"' in page.content
+        assert b'id="theme-menu"' in page.content
         assert b'html[data-theme="dark"]' in page.content
+        assert b'html[data-theme="light"][data-palette="paper"]' in page.content
+        assert b'html[data-theme="light"][data-palette="ice"]' in page.content
+        assert b'html[data-theme="light"][data-palette="contrast"]' in page.content
+        assert b'html[data-theme="dark"][data-palette="ember"]' in page.content
+        assert b'html[data-theme="dark"][data-palette="moss"]' in page.content
+        assert b'html[data-theme="dark"][data-palette="contrast"]' in page.content
         assert b'lir-theme' in page.content
         assert b"function applyTheme" in page.content
         assert b"function bindThemeToggle" in page.content
+        assert b"const THEMES" in page.content
         assert b"input:hover, select:hover, textarea:hover { border-color: var(--line-hover); background-color: var(--card); }" in page.content
         assert b"input:focus, select:focus, textarea:focus" in page.content
         assert b"background-color: var(--card);" in page.content
@@ -1944,15 +1952,30 @@ const document = {
 function matchMedia() { return { matches: false }; }
 applyTheme("dark");
 if (attrs["data-theme"] !== "dark") throw new Error("dark attr " + attrs["data-theme"]);
+if (attrs["data-palette"] !== "night") throw new Error("default dark palette " + attrs["data-palette"]);
 if (store[THEME_KEY] !== "dark") throw new Error("persist dark");
+if (store[PALETTE_KEY] !== "night") throw new Error("persist palette");
 if (document.documentElement.style.colorScheme !== "dark") throw new Error("scheme dark");
 if (currentTheme() !== "dark") throw new Error("current dark");
 applyTheme("light");
 if (attrs["data-theme"] !== "light") throw new Error("light attr");
+if (attrs["data-palette"] !== "day") throw new Error("default light palette " + attrs["data-palette"]);
 if (store[THEME_KEY] !== "light") throw new Error("persist light");
 if (themeFromStorage() !== "light") throw new Error("read stored");
 applyTheme("nope");
 if (attrs["data-theme"] !== "light") throw new Error("invalid falls back");
+applyTheme("dark", "ember");
+if (attrs["data-theme"] !== "dark" || attrs["data-palette"] !== "ember") throw new Error("ember");
+if (store[PALETTE_MODE_KEY.dark] !== "ember") throw new Error("remember dark palette");
+applyTheme("light", "paper");
+if (attrs["data-theme"] !== "light" || attrs["data-palette"] !== "paper") throw new Error("paper");
+applyTheme("dark");
+if (attrs["data-palette"] !== "ember") throw new Error("restore last dark palette " + attrs["data-palette"]);
+applyTheme("light", "bogus");
+if (attrs["data-palette"] !== "paper") throw new Error("invalid palette keeps last light " + attrs["data-palette"]);
+if (!validPalette("light", "ice") || validPalette("light", "ember")) throw new Error("validPalette");
+if (themeLabel("dark", "moss") !== "Moss") throw new Error("label");
+if (THEMES.light.length !== 4 || THEMES.dark.length !== 4) throw new Error("theme counts");
 console.log("ok");
 """
     proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
