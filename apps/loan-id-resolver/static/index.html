@@ -1020,13 +1020,16 @@
     .cq-pop-body { overflow: auto; flex: 1; padding: 10px; min-height: 0; }
     .cq-pop-body .result-wrap { max-height: min(52vh, 24rem); }
     .result-wrap.expanded,
-    .cq-pop-body .result-wrap.expanded,
-    .result-frame.expanded .result-wrap,
-    .cq-pop.expanded .result-wrap {
-      max-height: none !important;
-      height: auto;
+    .result-frame.expanded .result-wrap {
       content-visibility: visible;
       contain-intrinsic-size: none;
+    }
+    .cq-pop:not(.expanded) .result-wrap,
+    .cq-pop:not(.expanded) .result-wrap.expanded,
+    .cq-pop:not(.expanded) .cq-pop-body .result-wrap.expanded,
+    .cq-pop:not(.expanded) .result-frame.expanded .result-wrap {
+      max-height: min(52vh, 24rem) !important;
+      overflow: auto;
     }
     .result-frame.expanded .result-table th,
     .result-frame.expanded .result-table td,
