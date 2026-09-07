@@ -1015,7 +1015,7 @@
             <button class="btn primary" id="cq-run">Run query</button>
             <button class="btn" id="cq-run-pop">Run in pop-up</button>
             <button class="btn" id="cq-save">Save</button>
-            <button class="btn" id="cq-demo-table" type="button" title="Load unsorted demo rows to try column sort">Demo table</button>
+            <button class="btn" id="cq-demo-table" type="button" title="Load a demo grid to try inspect, sort, and edit">Demo table</button>
           </div>
         </div>
       </div>
@@ -1296,6 +1296,7 @@ function tableHTML(rows, opts = {}) {
     selectedRi: null,
     selectedCi: null,
     inspectMode: "row",
+    demo: !!opts.demo,
   });
   const jump = cols.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join("");
   const head = cols.map((c, i) => `<th data-c="${i}" class="sortable" title="Click to sort">${esc(c)}<span class="sort-ind"></span></th>`).join("");
@@ -1311,7 +1312,9 @@ function tableHTML(rows, opts = {}) {
       <button type="button" class="btn primary" data-row-save disabled>Submit</button>
       <button type="button" class="btn" data-row-revert disabled>Revert</button>` : "";
   const keySel = editable ? `<label class="muted">Key <select data-key-col>${cols.map(c => `<option${c === store.keyCol ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : "";
-  const hint = editable ? `<p class="muted" data-edit-hint>Click a row to inspect JSON. Double-click a cell to edit. + adds a row, − deletes the selection. Submit writes history.</p>` : "";
+  const hint = editable ? `<p class="muted" data-edit-hint>${opts.demo
+    ? "Demo table — click a row to inspect JSON. Double-click a cell to edit. + / − stay in the browser and do not write to the database."
+    : "Click a row to inspect JSON. Double-click a cell to edit. + adds a row, − deletes the selection. Submit writes history."}</p>` : "";
   const inspect = editable ? `<div class="result-inspect" data-row-inspect>
       <div class="result-inspect-head">
         <button type="button" class="btn primary" data-inspect-mode="row">Row</button>
@@ -1878,16 +1881,22 @@ function confirmInlineSave(frame, ri) {
   box.querySelector("#cq-no").addEventListener("click", () => show(box, ""));
   box.querySelector("#cq-yes").addEventListener("click", async () => {
     try {
-      await api("/api/generic-row", {method: "PUT", body: JSON.stringify({
-        database: loc.database, schema: loc.schema, table: loc.table,
-        key_column: keyCol, key_value: keyVal, changes, diffs,
-      })});
+      if (!store.demo) {
+        await api("/api/generic-row", {method: "PUT", body: JSON.stringify({
+          database: loc.database, schema: loc.schema, table: loc.table,
+          key_column: keyCol, key_value: keyVal, changes, diffs,
+        })});
+      }
       Object.assign(row, edits);
       if (store.edits) delete store.edits[ri];
       paintTableBody(frame);
-      show(box, `<div class="ok">Saved ${Object.keys(changes).length} field(s). Restore from Row history or Table history.</div>`);
-      loadCqHist(keyCol, keyVal);
-      if (crudTemplates) loadTableHist();
+      show(box, store.demo
+        ? `<div class="ok">Demo save only — not written to the database.</div>`
+        : `<div class="ok">Saved ${Object.keys(changes).length} field(s). Restore from Row history or Table history.</div>`);
+      if (!store.demo) {
+        loadCqHist(keyCol, keyVal);
+        if (crudTemplates) loadTableHist();
+      }
     } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
   });
 }
@@ -1929,13 +1938,16 @@ function confirmInlineInsert(frame) {
   box.querySelector("#cq-ins-no").addEventListener("click", () => show(box, ""));
   bindTypedConfirm(box, "cq-ins-phrase", "cq-ins-table", "cq-ins-yes", "CREATE", table, async () => {
     try {
-      const data = await api("/api/generic-row/insert", {method: "POST", body: JSON.stringify({
-        database: loc.database, schema: loc.schema, table,
-        key_column: store.keyCol || "",
-        confirm_phrase: box.querySelector("#cq-ins-phrase").value,
-        confirm_table: box.querySelector("#cq-ins-table").value,
-        values,
-      })});
+      let data = {key_column: store.keyCol || "", key_value: values[store.keyCol] ?? ""};
+      if (!store.demo) {
+        data = await api("/api/generic-row/insert", {method: "POST", body: JSON.stringify({
+          database: loc.database, schema: loc.schema, table,
+          key_column: store.keyCol || "",
+          confirm_phrase: box.querySelector("#cq-ins-phrase").value,
+          confirm_table: box.querySelector("#cq-ins-table").value,
+          values,
+        })});
+      }
       const inserted = {...store.draft, ...values};
       store.rows.unshift(inserted);
       store.draft = null;
@@ -1943,9 +1955,13 @@ function confirmInlineInsert(frame) {
       store.selectedCi = 0;
       store.inspectMode = "row";
       paintTableBody(frame);
-      show(box, `<div class="ok">Inserted into ${esc(loc.schema)}.${esc(table)}. Restore from Table history.</div>`);
-      loadCqHist(data.key_column || store.keyCol, data.key_value == null ? "" : String(data.key_value));
-      if (crudTemplates) loadTableHist();
+      show(box, store.demo
+        ? `<div class="ok">Demo insert only — not written to the database.</div>`
+        : `<div class="ok">Inserted into ${esc(loc.schema)}.${esc(table)}. Restore from Table history.</div>`);
+      if (!store.demo) {
+        loadCqHist(data.key_column || store.keyCol, data.key_value == null ? "" : String(data.key_value));
+        if (crudTemplates) loadTableHist();
+      }
     } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
   });
 }
@@ -1957,7 +1973,7 @@ function confirmInlineDelete(frame, ri) {
   const keyVal = row[keyCol] == null ? "" : String(row[keyCol]);
   const loc = store.loc;
   const box = inlineConfirmBox(frame);
-  confirmCqDelete(row, keyCol, keyVal, box, loc, () => {
+  confirmCqDelete(row, keyCol, keyVal, box, {...loc, demo: !!store.demo}, () => {
     store.rows.splice(ri, 1);
     if (store.edits) {
       const next = {};
@@ -3788,17 +3804,23 @@ function confirmCqDelete(row, keyCol, keyVal, box, loc, onDone) {
   box.querySelector("#cq-del-no").addEventListener("click", () => show(box, ""));
   bindTypedConfirm(box, "cq-del-phrase", "cq-del-key", "cq-del-yes", "DELETE", keyVal, async () => {
     try {
-      await api("/api/generic-row/delete", {method: "POST", body: JSON.stringify({
-        database: loc.database, schema: loc.schema, table: loc.table,
-        key_column: keyCol, key_value: String(keyVal),
-        confirm_phrase: box.querySelector("#cq-del-phrase").value,
-        confirm_key: box.querySelector("#cq-del-key").value,
-        row,
-      })});
-      show(box, `<div class="ok">Deleted row ${esc(keyCol)}=${esc(keyVal)}. Restore it from Row history or Table history.</div>`);
+      if (!loc.demo) {
+        await api("/api/generic-row/delete", {method: "POST", body: JSON.stringify({
+          database: loc.database, schema: loc.schema, table: loc.table,
+          key_column: keyCol, key_value: String(keyVal),
+          confirm_phrase: box.querySelector("#cq-del-phrase").value,
+          confirm_key: box.querySelector("#cq-del-key").value,
+          row,
+        })});
+      }
+      show(box, loc.demo
+        ? `<div class="ok">Demo delete only — not written to the database.</div>`
+        : `<div class="ok">Deleted row ${esc(keyCol)}=${esc(keyVal)}. Restore it from Row history or Table history.</div>`);
       if (typeof onDone === "function") onDone();
-      loadCqHist(keyCol, keyVal);
-      if (crudTemplates) loadTableHist();
+      if (!loc.demo) {
+        loadCqHist(keyCol, keyVal);
+        if (crudTemplates) loadTableHist();
+      }
     } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
   });
 }
@@ -4033,10 +4055,21 @@ function loadDemoSortTable() {
   const queryTab = document.querySelector('.tab[data-tab="query"]');
   if (queryTab) queryTab.click();
   const status = document.getElementById("cq-status");
-  if (status) status.innerHTML = `<p class="muted">Demo table — click any column header to sort (asc, desc, original). No database required.</p>`;
+  if (status) status.innerHTML = `<p class="muted">Demo table — click a row to inspect JSON. Double-click a cell to edit. + / − stay in the browser. No database required.</p>`;
   const out = document.getElementById("cq-results");
   if (out) {
-    out.innerHTML = tableHTML(demoSortRows(), {loc: {schema: "cam", table: "loan_folder_mapping"}});
+    const rows = demoSortRows();
+    const loc = {database: "demo", schema: "cam", table: "loan_folder_mapping"};
+    state.cq = {
+      rows,
+      columns: Object.keys(rows[0] || {}),
+      editable: true,
+      table: {schema: loc.schema, table: loc.table},
+      database: loc.database,
+      row_count: rows.length,
+      sql: "-- demo table",
+    };
+    out.innerHTML = tableHTML(rows, {loc, editable: true, demo: true, pop: true});
     bindTables(out);
   }
 }

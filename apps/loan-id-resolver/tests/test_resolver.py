@@ -919,6 +919,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"cq-demo-table\"" in page.content
         assert b"function demoSortRows" in page.content
         assert b"function loadDemoSortTable" in page.content
+        assert b"editable: true, demo: true" in page.content or b"editable: true, demo: true, pop: true" in page.content
+        assert b'database: "demo"' in page.content or b"database: \"demo\"" in page.content
         assert b"Zebra" in page.content
         assert b"1207" in page.content
         assert b"saveConsoleDraft" in page.content or b"persistConsoleDraft" in page.content
