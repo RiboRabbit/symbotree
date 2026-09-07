@@ -948,6 +948,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"identPathAt" in page.content
         assert b"columnClauseAt" in page.content
         assert b"completePathAt" in page.content
+        assert b"function knownDatabase" in page.content
+        assert b"if (rest.startsWith(\".\")) continue" in page.content
         assert b"resolveColumnComplete" in page.content
         assert b"resolved_id_databases" in page.content
         assert b'value="static" checked' in page.content
@@ -1626,7 +1628,7 @@ def test_sql_column_complete_js() -> None:
     html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
     start = html.index("function readIdentBack")
     end = html.index("function quoteCompleteIdent")
-    script = html[start:end] + r"""
+    script = "const state = {meta: {databases: ['carbn_qa', 'carbn_dev']}};\n" + html[start:end] + r"""
 function check(name, cond) { if (!cond) throw new Error(name); }
 const where = "SELECT * FROM cam.loan_folder_mapping WHERE ";
 const wp = completePathAt(where, where.length);
@@ -1646,6 +1648,13 @@ check("and", completePathAt(and, and.length)?.kind === "column");
 const fromDot = "SELECT * FROM cam.";
 const fd = completePathAt(fromDot, fromDot.length);
 check("from dotted", fd && fd.dotted && fd.kind !== "column");
+const dbDot = "select * from carbn_qa.";
+const dp = completePathAt(dbDot, dbDot.length);
+check("db dotted path", dp && dp.dotted && dp.parts.length === 1 && dp.parts[0].name === "carbn_qa");
+check("db dotted not column", dp.kind !== "column");
+check("incomplete from db", tablesFromSql(dbDot).length === 0);
+check("incomplete from schema", tablesFromSql(fromDot).length === 0);
+check("known db", knownDatabase("CARBN_QA") === "carbn_qa");
 const sel = "SELECT nam";
 check("select list", completePathAt(sel, sel.length)?.filter === "nam");
 const star = "SELECT * ";

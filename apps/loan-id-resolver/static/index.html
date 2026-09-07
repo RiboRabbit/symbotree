@@ -3398,14 +3398,39 @@ function completePathAt(text, cursor) {
   return col || ident;
 }
 
+function catalogDatabaseNames() {
+  const names = [];
+  if (typeof state !== "undefined" && state.meta && Array.isArray(state.meta.databases)) {
+    names.push(...state.meta.databases);
+  }
+  const sel = typeof document !== "undefined" ? document.getElementById("cq-db") : null;
+  if (sel) names.push(...[...sel.options].map((o) => o.value));
+  const seen = new Set();
+  const out = [];
+  for (const name of names) {
+    if (!name) continue;
+    const key = String(name).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(String(name));
+  }
+  return out;
+}
+
+function knownDatabase(name) {
+  const q = String(name || "").toLowerCase();
+  return catalogDatabaseNames().find((d) => d.toLowerCase() === q) || "";
+}
+
 function tablesFromSql(sql) {
   const out = [];
   const re = /\b(?:FROM|JOIN)\s+(?:((?:"[^"]+"|[A-Za-z_][\w$]*))\.)?((?:"[^"]+"|[A-Za-z_][\w$]*))(?:\.((?:"[^"]+"|[A-Za-z_][\w$]*)))?(?:\s+(?:AS\s+)?((?:"[^"]+"|[A-Za-z_][\w$]*)))?/gi;
   const stop = /^(WHERE|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|ON|SELECT|ORDER|GROUP|LIMIT|HAVING|SET|AND|OR|UNION|WHEN|AS)$/i;
-  const dbs = new Set((typeof state !== "undefined" && state.meta && state.meta.databases) || []);
   const unquote = (s) => (s || "").replace(/"/g, "");
   let m;
   while ((m = re.exec(sql || ""))) {
+    const rest = (sql || "").slice(m.index + m[0].length);
+    if (rest.startsWith(".")) continue;
     const a = unquote(m[1]);
     const b = unquote(m[2]);
     const c = unquote(m[3]);
@@ -3413,12 +3438,13 @@ function tablesFromSql(sql) {
     let db = "";
     let schema = "";
     let table = "";
+    const dbName = a ? knownDatabase(a) : "";
     if (c) {
-      db = a;
+      db = dbName || a;
       schema = b;
       table = c;
-    } else if (a && dbs.has(a)) {
-      db = a;
+    } else if (dbName) {
+      db = dbName;
       table = b;
     } else {
       schema = a;
@@ -3625,10 +3651,25 @@ function filterCompleteItems(items, filter) {
 async function resolveConsoleComplete(path) {
   if (path.kind === "column") return resolveColumnComplete(path);
   const dbSel = document.getElementById("cq-db").value;
-  const databases = state.meta?.databases || [];
+  const databases = catalogDatabaseNames();
   const names = path.parts.map(p => p.name);
   const sqlLocs = tablesFromSql(consoleSql());
+  if (!names.length) {
+    const schemas = await catalogSchemas(dbSel);
+    const dbs = databases.map(name => ({kind: "database", label: name, insert: name, chain: true, db: name}));
+    const sch = schemas.map(name => ({kind: "schema", label: name, insert: name, chain: true, db: dbSel, schema: name}));
+    return {title: "Schemas and databases", items: filterCompleteItems(dbs.concat(sch), path.filter)};
+  }
   if (names.length === 1) {
+    const a = names[0];
+    const dbName = knownDatabase(a);
+    if (dbName) {
+      const schemas = await catalogSchemas(dbName);
+      return {
+        title: `Schemas in ${dbName}`,
+        items: filterCompleteItems(schemas.map(name => ({kind: "schema", label: name, insert: name, chain: true, db: dbName, schema: name})), path.filter),
+      };
+    }
     const aliasHit = sqlLocs.find((loc) => loc.alias === names[0] || loc.table === names[0]);
     if (aliasHit) {
       const schema = aliasHit.schema || document.getElementById("cq-schema")?.value || "";
@@ -3640,22 +3681,6 @@ async function resolveConsoleComplete(path) {
         };
       }
     }
-  }
-  if (!names.length) {
-    const schemas = await catalogSchemas(dbSel);
-    const dbs = databases.map(name => ({kind: "database", label: name, insert: name, chain: true, db: name}));
-    const sch = schemas.map(name => ({kind: "schema", label: name, insert: name, chain: true, db: dbSel, schema: name}));
-    return {title: "Schemas and databases", items: filterCompleteItems(dbs.concat(sch), path.filter)};
-  }
-  if (names.length === 1) {
-    const a = names[0];
-    if (databases.includes(a)) {
-      const schemas = await catalogSchemas(a);
-      return {
-        title: `Schemas in ${a}`,
-        items: filterCompleteItems(schemas.map(name => ({kind: "schema", label: name, insert: name, chain: true, db: a, schema: name})), path.filter),
-      };
-    }
     const tables = await catalogTables(dbSel, a);
     return {
       title: `Tables in ${a}`,
@@ -3664,11 +3689,12 @@ async function resolveConsoleComplete(path) {
   }
   if (names.length === 2) {
     const [a, b] = names;
-    if (databases.includes(a)) {
-      const tables = await catalogTables(a, b);
+    const dbName = knownDatabase(a);
+    if (dbName) {
+      const tables = await catalogTables(dbName, b);
       return {
-        title: `Tables in ${a}.${b}`,
-        items: filterCompleteItems(tables.map(name => ({kind: "table", label: name, insert: name, chain: false, db: a, schema: b, table: name})), path.filter),
+        title: `Tables in ${dbName}.${b}`,
+        items: filterCompleteItems(tables.map(name => ({kind: "table", label: name, insert: name, chain: false, db: dbName, schema: b, table: name})), path.filter),
       };
     }
     const cols = await catalogColumns(dbSel, a, b);
