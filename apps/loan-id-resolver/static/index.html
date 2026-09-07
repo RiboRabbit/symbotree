@@ -3314,11 +3314,11 @@ function bindConsoleZoom() {
   el.addEventListener("gesturestart", (e) => {
     e.preventDefault();
     gestureBase = cqFontSize;
-  });
+  }, {passive: false});
   el.addEventListener("gesturechange", (e) => {
     e.preventDefault();
     applyConsoleZoom(gestureBase * (Number(e.scale) || 1));
-  });
+  }, {passive: false});
   document.getElementById("cq-zoom-in")?.addEventListener("click", () => applyConsoleZoom(cqFontSize + 1));
   document.getElementById("cq-zoom-out")?.addEventListener("click", () => applyConsoleZoom(cqFontSize - 1));
   const label = document.getElementById("cq-zoom-label");
