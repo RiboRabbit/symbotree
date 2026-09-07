@@ -23,6 +23,8 @@ from loan_id_resolver import (  # noqa: E402
     BLOB_COLUMN_TYPES,
     HERE,
     MatchResult,
+    run_search,
+    find_carbn_loan_ids,
     app_dir,
     build_probe_sql,
     build_static_candidates,
@@ -330,6 +332,46 @@ def test_bind_query_catalog_strips_cluster_database() -> None:
         "schema": "cam",
         "table": "loan_folder_mapping",
     }
+
+
+def test_find_carbn_loan_ids_key_column_skips_lookup() -> None:
+    ids, origins = find_carbn_loan_ids({}, "L-DEV-1", "carbn_loan_id")
+    assert ids == ["L-DEV-1"]
+    assert origins == {}
+
+
+def test_run_search_fans_out_when_master_mapping_misses() -> None:
+    import loan_id_resolver as lir
+
+    hit = MatchResult(
+        database="carbn_dev",
+        schema="cam",
+        table="loan_folder_mapping",
+        matched_column="carbn_loan_id",
+        matched_value="L-DEV-1",
+        rows=[{"carbn_loan_id": "L-DEV-1"}],
+        matched_values=["L-DEV-1"],
+    )
+
+    def fake_search(db_name, shared_creds, ids_to_match, dynamic=False):
+        if db_name == "carbn_dev":
+            return [hit], []
+        return [], []
+
+    with patch.object(lir, "find_carbn_loan_ids", return_value=([], {})), \
+            patch.object(lir, "search_database", side_effect=fake_search):
+        result = lir.run_search(
+            {},
+            "L-DEV-1",
+            databases=["carbn_qa", "carbn_dev"],
+            max_hops=0,
+            search_mode="static",
+        )
+    assert result["match_count"] == 1
+    assert "No carbn_loan_id found" not in (result.get("message") or "")
+    assert "L-DEV-1" in result["resolved_carbn_loan_ids"]
+    assert result["resolved_id_databases"].get("L-DEV-1") == "carbn_dev"
+    assert result["databases_searched"] == ["carbn_qa", "carbn_dev"]
 
 
 def test_extract_linked_ids_skips_noisy_reference_columns() -> None:
@@ -779,6 +821,7 @@ def test_health_and_meta_without_database() -> None:
         assert b"columnClauseAt" in page.content
         assert b"completePathAt" in page.content
         assert b"resolveColumnComplete" in page.content
+        assert b"resolved_id_databases" in page.content
         assert b"databaseForSql" in page.content
         assert b"openConsoleComplete" in page.content
         assert b"id=\"cq-complete\"" in page.content or b'id="cq-complete"' in page.content
@@ -1494,6 +1537,8 @@ def main() -> int:
         test_build_crud_templates_quotes_and_verbs,
         test_detect_single_table,
         test_bind_query_catalog_strips_cluster_database,
+        test_find_carbn_loan_ids_key_column_skips_lookup,
+        test_run_search_fans_out_when_master_mapping_misses,
         test_extract_linked_ids_skips_noisy_reference_columns,
         test_recent_queries_roundtrip,
         test_console_draft_roundtrip,

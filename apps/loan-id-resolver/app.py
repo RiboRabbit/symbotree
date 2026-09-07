@@ -321,11 +321,21 @@ def search(req: SearchRequest) -> Dict[str, Any]:
 
 
 @app.get("/api/loan/{loan_id}")
-def get_loan(loan_id: str) -> Dict[str, Any]:
-    row = fetch_loan_folder_mapping_row(_creds(), loan_id)
+def get_loan(
+    loan_id: str,
+    db: str = Query(""),
+    databases: List[str] = Query(default_factory=list),
+) -> Dict[str, Any]:
+    row = fetch_loan_folder_mapping_row(
+        _creds(),
+        loan_id,
+        db_name=db or None,
+        fallback_dbs=databases,
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="No loan_folder_mapping row found.")
-    return {"row": row}
+    used = row.pop("_database", db or MASTER_DB)
+    return {"row": row, "database": used}
 
 
 def _loan_diffs(row: Dict[str, Any], changes: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:

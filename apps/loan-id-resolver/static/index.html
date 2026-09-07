@@ -1705,7 +1705,7 @@ function renderSearch(ms) {
   ).join("");
   const byTable = {};
   for (const m of r.matches) {
-    const key = `${m.schema}.${m.table}`;
+    const key = `${m.database || ""}.${m.schema}.${m.table}`;
     (byTable[key] ||= []).push(m);
   }
   const keys = Object.keys(byTable).sort();
@@ -1807,34 +1807,42 @@ async function loadLoan(id) {
   if (!box) return;
   show(box, `<p class="muted">Fetching record…</p>`);
   try {
-    const {row} = await api(`/api/loan/${encodeURIComponent(id)}`);
+    const origin = (state.result && state.result.resolved_id_databases && state.result.resolved_id_databases[id]) || "";
+    const dbs = (state.result && state.result.databases_searched) || selectedDbs();
+    const q = new URLSearchParams();
+    if (origin) q.set("db", origin);
+    (dbs || []).forEach((db) => q.append("databases", db));
+    const qs = q.toString();
+    const {row, database} = await api(`/api/loan/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`);
     const hist = await api(`/api/loan/${encodeURIComponent(id)}/history`);
-    renderLoan(box, id, row, hist.entries || []);
+    renderLoan(box, id, row, hist.entries || [], database || origin);
   } catch (e) {
     show(box, `<div class="err">${esc(e.message)}</div>`);
   }
 }
 
-function renderLoan(box, id, row, history) {
+function renderLoan(box, id, row, history, database) {
   const attrs = row.attributes;
   let attrsObj = attrs;
   if (typeof attrs === "string") {
     try { attrsObj = JSON.parse(attrs); } catch { attrsObj = attrs; }
   }
-  const top = Object.fromEntries(Object.entries(row).filter(([k]) => k !== "attributes"));
+  const top = Object.fromEntries(Object.entries(row).filter(([k]) => k !== "attributes" && k !== "_database"));
+  const loc = {database: database || "", schema: "cam", table: "loan_folder_mapping"};
+  const titleDb = database ? `${esc(database)}.` : "";
   if (!state.editing) {
     box.innerHTML = `<div class="card">
       <div class="row">
-        <b>cam.loan_folder_mapping — <code>${esc(id)}</code></b>
+        <b>${titleDb}cam.loan_folder_mapping — <code>${esc(id)}</code></b>
         <button class="btn warn" id="edit-loan">Edit</button>
       </div>
       <div class="split" style="margin-top:10px">
-        <div><p class="muted">Top-level columns</p>${tableHTML(Object.entries(top).map(([field,value]) => ({field, value})), {loc: {schema: "cam", table: "loan_folder_mapping"}})}</div>
-        <div><p class="muted">attributes (JSON)</p>${tableHTML([{attributes: attrsObj}], {loc: {schema: "cam", table: "loan_folder_mapping"}})}</div>
+        <div><p class="muted">Top-level columns</p>${tableHTML(Object.entries(top).map(([field,value]) => ({field, value})), {loc})}</div>
+        <div><p class="muted">attributes (JSON)</p>${tableHTML([{attributes: attrsObj}], {loc})}</div>
       </div>
       ${renderHistory(history)}
     </div>`;
-    document.getElementById("edit-loan").addEventListener("click", () => { state.editing = true; renderLoan(box, id, row, history); });
+    document.getElementById("edit-loan").addEventListener("click", () => { state.editing = true; renderLoan(box, id, row, history, database); });
     bindHistory(box, id);
     bindTables(box);
     return;
@@ -1853,7 +1861,7 @@ function renderLoan(box, id, row, history) {
     <div id="save-confirm"></div>
     ${renderHistory(history)}
   </div>`;
-  document.getElementById("cancel-edit").addEventListener("click", () => { state.editing = false; renderLoan(box, id, row, history); });
+  document.getElementById("cancel-edit").addEventListener("click", () => { state.editing = false; renderLoan(box, id, row, history, database); });
   document.getElementById("save-loan").addEventListener("click", () => {
     const changes = {};
     box.querySelectorAll("input[data-field]").forEach(inp => { changes[inp.dataset.field] = inp.value; });

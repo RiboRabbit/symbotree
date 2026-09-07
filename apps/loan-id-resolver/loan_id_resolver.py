@@ -547,16 +547,20 @@ def discover_candidate_columns(conn) -> List[Dict[str, str]]:
 # Lookup: find carbn_loan_id from ANY column, including attributes JSON keys
 # ---------------------------------------------------------------------------
 
-def discover_master_table_columns(shared_creds: Dict[str, Any]) -> List[Dict[str, str]]:
+def discover_master_table_columns(
+    shared_creds: Dict[str, Any],
+    db_name: Optional[str] = None,
+) -> List[Dict[str, str]]:
     """Return the list of real (top-level) column names on the master
     table, so the UI can offer a dropdown and so find_carbn_loan_ids() can
     search all of them without a hardcoded list."""
-    global _master_cols_cache
+    target = db_name or MASTER_DB
     now = time.monotonic()
     with _master_cols_lock:
-        if _master_cols_cache and now - _master_cols_cache[0] < _DISCOVERY_TTL_S:
-            return list(_master_cols_cache[1])
-    cfg = DBConfig(dbname=MASTER_DB, **shared_creds)
+        hit = _master_cols_cache.get(target)
+        if hit and now - hit[0] < _DISCOVERY_TTL_S:
+            return list(hit[1])
+    cfg = DBConfig(dbname=target, **shared_creds)
     with connect(cfg) as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -570,7 +574,7 @@ def discover_master_table_columns(shared_creds: Dict[str, Any]) -> List[Dict[str
             )
             cols = [{"name": r[0], "data_type": r[1]} for r in cur.fetchall()]
     with _master_cols_lock:
-        _master_cols_cache = (time.monotonic(), cols)
+        _master_cols_cache[target] = (time.monotonic(), cols)
     return cols
 
 
@@ -583,78 +587,61 @@ def discover_master_table_columns(shared_creds: Dict[str, Any]) -> List[Dict[str
 COMPARABLE_COLUMN_TYPES = ("uuid", "text", "character varying", "character", "citext")
 
 
-def fetch_loan_folder_mapping_row(shared_creds: Dict[str, Any], carbn_loan_id: str) -> Optional[Dict[str, Any]]:
+def fetch_loan_folder_mapping_row(
+    shared_creds: Dict[str, Any],
+    carbn_loan_id: str,
+    db_name: Optional[str] = None,
+    fallback_dbs: Optional[Iterable[str]] = None,
+) -> Optional[Dict[str, Any]]:
     """Fetch the single cam.loan_folder_mapping row for one carbn_loan_id
     directly -- used by the UI so clicking a resolved carbn_loan_id can
     show its master record on demand without having to dig through the
     full match list (which might not even include it if the static fast
     path didn't happen to probe this table for some reason)."""
-    cfg = DBConfig(dbname=MASTER_DB, **shared_creds)
-    try:
-        with connect(cfg) as conn:
-            conn.set_session(readonly=True, autocommit=True)
-            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                query = psycopg2.sql.SQL(
-                    "SELECT * FROM {}.{} WHERE {} = %s"
-                ).format(
-                    psycopg2.sql.Identifier(MASTER_SCHEMA),
-                    psycopg2.sql.Identifier(MASTER_TABLE),
-                    psycopg2.sql.Identifier(MASTER_KEY_COLUMN),
-                )
-                cur.execute(query, (carbn_loan_id,))
-                row = cur.fetchone()
-                return dict(row) if row else None
-    except psycopg2.Error as exc:
-        log.error("Could not fetch loan_folder_mapping row for %s: %s", carbn_loan_id, exc)
-        return None
+    tried: List[str] = []
+    for name in (db_name, MASTER_DB, *(fallback_dbs or [])):
+        if not name or name in tried:
+            continue
+        tried.append(name)
+        cfg = DBConfig(dbname=name, **shared_creds)
+        try:
+            with connect(cfg) as conn:
+                conn.set_session(readonly=True, autocommit=True)
+                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                    query = psycopg2.sql.SQL(
+                        "SELECT * FROM {}.{} WHERE {} = %s"
+                    ).format(
+                        psycopg2.sql.Identifier(MASTER_SCHEMA),
+                        psycopg2.sql.Identifier(MASTER_TABLE),
+                        psycopg2.sql.Identifier(MASTER_KEY_COLUMN),
+                    )
+                    cur.execute(query, (carbn_loan_id,))
+                    row = cur.fetchone()
+                    if row:
+                        out = dict(row)
+                        out["_database"] = name
+                        return out
+        except psycopg2.Error as exc:
+            log.error(
+                "Could not fetch loan_folder_mapping row for %s in %s: %s",
+                carbn_loan_id, name, exc,
+            )
+    return None
 
 
-def find_carbn_loan_ids(
+def _lookup_carbn_loan_ids_in_db(
     shared_creds: Dict[str, Any],
+    db_name: str,
     search_value: str,
     field_name: Optional[str] = None,
 ) -> List[str]:
-    """Find carbn_loan_id(s) in the master table matching `search_value`.
-
-    Two modes:
-      - field_name given and it's a real top-level column
-        (e.g. "record_name", "carbn_company_id", "status"): exact match
-        on that column, cast to text. Fastest option.
-      - field_name omitted: treated as a value that might live *anywhere*
-        -- any comparable top-level column OR any key inside the
-        `attributes` JSONB blob (senderLoanId, transferId,
-        investorLoanNumber, recordName-inside-attributes, etc).
-
-        Performance note: this broad mode used to run one query per
-        column (N+1 round trips, each a full sequential scan). It now
-        builds all of those checks into a SINGLE query
-        (`col1::text = %s OR col2::text = %s OR ... OR EXISTS (...
-        jsonb_each_text ...)`) so the table is scanned once instead of
-        once per column -- this is the main lever for making "any field"
-        search fast without needing an index.
-
-    Always returns a de-duplicated list of carbn_loan_id strings (possibly
-    more than one, e.g. if a record_name isn't unique).
-    """
-    if field_name == MASTER_KEY_COLUMN:
-        # Already searching by the id itself -- nothing to resolve.
-        return [search_value]
-
-    cfg = DBConfig(dbname=MASTER_DB, **shared_creds)
+    """Resolve carbn_loan_id(s) from cam.loan_folder_mapping in one database."""
+    cfg = DBConfig(dbname=db_name, **shared_creds)
     found: List[str] = []
-
     with connect(cfg) as conn:
         conn.set_session(readonly=True, autocommit=True)
 
         if field_name == "attributes":
-            # Special case: "attributes" is a JSONB blob, not a scalar
-            # column. Casting it to text (`attributes::text = %s`) would
-            # compare against the WHOLE serialized JSON object and can
-            # never match a bare value like a senderLoanId -- that was
-            # the bug. What the user actually means by "search by
-            # attributes" is "search inside the JSON", so this runs the
-            # same jsonb_each_text existence check used in broad mode,
-            # just scoped to this one column for speed.
             with conn.cursor() as cur:
                 try:
                     query = psycopg2.sql.SQL(
@@ -674,15 +661,10 @@ def find_carbn_loan_ids(
                     cur.execute(query, (search_value,))
                     found = [r[0] for r in cur.fetchall()]
                 except psycopg2.Error as exc:
-                    log.error("attributes JSON lookup failed: %s", exc)
+                    log.error("attributes JSON lookup failed in %s: %s", db_name, exc)
             return found
 
         if field_name:
-            # Targeted search on one specific real scalar column -- single
-            # query. Not valid for JSONB columns (see the attributes
-            # special case above); this ::text cast is correct for
-            # uuid/varchar/char/citext but would silently never match on
-            # a jsonb column, which is exactly the bug being fixed here.
             with conn.cursor() as cur:
                 try:
                     query = psycopg2.sql.SQL(
@@ -696,15 +678,13 @@ def find_carbn_loan_ids(
                     cur.execute(query, (search_value,))
                     found = [r[0] for r in cur.fetchall()]
                 except psycopg2.Error as exc:
-                    log.error("Lookup by column %s failed: %s", field_name, exc)
+                    log.error("Lookup by column %s failed in %s: %s", field_name, db_name, exc)
             return found
 
-        # Broad mode: one single query covering every comparable column
-        # plus the attributes JSON, instead of N+1 separate round trips.
         try:
-            columns = discover_master_table_columns(shared_creds)
+            columns = discover_master_table_columns(shared_creds, db_name)
         except psycopg2.Error as exc:
-            log.error("Could not discover master table columns: %s", exc)
+            log.error("Could not discover master table columns in %s: %s", db_name, exc)
             columns = []
 
         comparable_cols = [
@@ -712,19 +692,15 @@ def find_carbn_loan_ids(
             if c["name"] != "attributes"
             and (c["data_type"] in COMPARABLE_COLUMN_TYPES or "char" in c["data_type"])
         ]
-
         predicates = [
             psycopg2.sql.SQL("{}::text = %s").format(psycopg2.sql.Identifier(col))
             for col in comparable_cols
         ]
-        # attributes JSONB: match if ANY key's value equals the search
-        # value, regardless of key name (senderLoanId, transferId, etc.)
         predicates.append(
             psycopg2.sql.SQL(
                 "EXISTS (SELECT 1 FROM jsonb_each_text(t.attributes) AS kv WHERE kv.value = %s)"
             )
         )
-
         where_clause = psycopg2.sql.SQL(" OR ").join(predicates)
         query = psycopg2.sql.SQL(
             "SELECT DISTINCT t.{key_col} FROM {schema}.{table} AS t WHERE {where}"
@@ -734,18 +710,51 @@ def find_carbn_loan_ids(
             table=psycopg2.sql.Identifier(MASTER_TABLE),
             where=where_clause,
         )
-
-        # One value per predicate (same search_value repeated).
         params = tuple(search_value for _ in predicates)
-
         with conn.cursor() as cur:
             try:
                 cur.execute(query, params)
                 found = [r[0] for r in cur.fetchall()]
             except psycopg2.Error as exc:
-                log.error("Broad master-table search failed: %s", exc)
+                log.error("Broad master-table search failed in %s: %s", db_name, exc)
+    return found
 
-    return sorted(set(found))
+
+def find_carbn_loan_ids(
+    shared_creds: Dict[str, Any],
+    search_value: str,
+    field_name: Optional[str] = None,
+    databases: Optional[List[str]] = None,
+) -> Tuple[List[str], Dict[str, str]]:
+    """Find carbn_loan_id(s) in cam.loan_folder_mapping matching `search_value`.
+
+    Searches every selected database (not only carbn_qa). Returns
+    ``(ids, {id: database})`` where database is the first catalog that
+    contained that id.
+    """
+    if field_name == MASTER_KEY_COLUMN:
+        return [search_value], {}
+
+    seen: List[str] = []
+    origins: Dict[str, str] = {}
+    for db_name in list(dict.fromkeys(databases or [MASTER_DB])):
+        try:
+            found = _lookup_carbn_loan_ids_in_db(
+                shared_creds, db_name, search_value, field_name,
+            )
+        except psycopg2.OperationalError as exc:
+            log.error("Skipping master lookup in %s: %s", db_name, exc)
+            continue
+        except psycopg2.Error as exc:
+            log.error("Master lookup failed in %s: %s", db_name, exc)
+            continue
+        for cid in found:
+            key = str(cid)
+            if key in origins:
+                continue
+            origins[key] = db_name
+            seen.append(key)
+    return seen, origins
 
 
 # ---------------------------------------------------------------------------
@@ -986,7 +995,7 @@ def connect_postgres(cfg: DBConfig, *, readonly: bool = False):
 _DISCOVERY_TTL_S = 300.0
 _discovery_cache: Dict[str, Tuple[float, List[Dict[str, str]]]] = {}
 _discovery_lock = threading.Lock()
-_master_cols_cache: Tuple[float, List[Dict[str, str]]] | None = None
+_master_cols_cache: Dict[str, Tuple[float, List[Dict[str, str]]]] = {}
 _master_cols_lock = threading.Lock()
 _column_cache: Dict[Tuple[str, str, str], Tuple[float, List[Dict[str, str]]]] = {}
 _column_lock = threading.Lock()
@@ -996,7 +1005,6 @@ _listen_stop = threading.Event()
 
 def invalidate_schema_cache(db_name: Optional[str] = None) -> None:
     """Drop cached information_schema results (NOTIFY or explicit)."""
-    global _master_cols_cache
     with _discovery_lock:
         if db_name:
             _discovery_cache.pop(db_name, None)
@@ -1008,9 +1016,11 @@ def invalidate_schema_cache(db_name: Optional[str] = None) -> None:
                 _column_cache.pop(key, None)
         else:
             _column_cache.clear()
-    if db_name in (None, MASTER_DB):
-        with _master_cols_lock:
-            _master_cols_cache = None
+    with _master_cols_lock:
+        if db_name:
+            _master_cols_cache.pop(db_name, None)
+        else:
+            _master_cols_cache.clear()
 
 
 def _ensure_schema_listener(cfg: DBConfig) -> None:
@@ -1164,12 +1174,16 @@ def build_probe_sql(
 # Master ID resolution
 # ---------------------------------------------------------------------------
 
-def resolve_secondary_ids(shared_creds: Dict[str, Any], carbn_loan_id: str) -> List[str]:
+def resolve_secondary_ids(
+    shared_creds: Dict[str, Any],
+    carbn_loan_id: str,
+    db_name: Optional[str] = None,
+) -> List[str]:
     """Query the master mapping table for the given carbn_loan_id and return
     the list of distinct id values (carbn_loan_id + any secondary ids found
     in its `attributes` JSON payload, e.g. attributes->>'loanId') that
     downstream services key on."""
-    cfg = DBConfig(dbname=MASTER_DB, **shared_creds)
+    cfg = DBConfig(dbname=db_name or MASTER_DB, **shared_creds)
     ids = {carbn_loan_id}
 
     try:
@@ -1390,28 +1404,25 @@ def run_search(
     usable by a UI."""
     databases = databases or [MASTER_DB]
 
-    log.info("Looking up carbn_loan_id for value=%r field=%r", search_value, field_name)
-    carbn_loan_ids = find_carbn_loan_ids(shared_creds, search_value, field_name)
-
-    if not carbn_loan_ids:
-        return {
-            "input_value": search_value,
-            "input_field": field_name or "(any column / attributes key)",
-            "resolved_carbn_loan_ids": [],
-            "resolved_ids": [],
-            "databases_searched": databases,
-            "match_count": 0,
-            "failure_count": 0,
-            "matches": [],
-            "failures": [],
-            "hops_followed": 0,
-            "search_mode": search_mode,
-            "message": "No carbn_loan_id found matching that value.",
-        }
+    log.info("Looking up carbn_loan_id for value=%r field=%r dbs=%s", search_value, field_name, databases)
+    carbn_loan_ids, origins = find_carbn_loan_ids(
+        shared_creds, search_value, field_name, databases=databases,
+    )
 
     seed_ids: List[str] = []
-    for cid in carbn_loan_ids:
-        seed_ids.extend(resolve_secondary_ids(shared_creds, cid))
+    if carbn_loan_ids:
+        for cid in carbn_loan_ids:
+            seed_ids.extend(
+                resolve_secondary_ids(shared_creds, cid, db_name=origins.get(cid) or MASTER_DB)
+            )
+    else:
+        # Mapping miss in every selected DB — still fan out so a DEV-only
+        # loan_id is found when QA+DEV are checked.
+        log.warning(
+            "No cam.loan_folder_mapping hit for %r in %s — searching selected databases with the typed value",
+            search_value, databases,
+        )
+        seed_ids = [search_value]
     seed_ids = sorted(set(seed_ids))
 
     all_matches: List[MatchResult] = []
@@ -1502,10 +1513,45 @@ def run_search(
         hop += 1
         hops_followed = hop
 
+    if not carbn_loan_ids:
+        from_mapping = []
+        for m in all_matches:
+            if m.schema == MASTER_SCHEMA and m.table == MASTER_TABLE:
+                for row in m.rows:
+                    cid = row.get(MASTER_KEY_COLUMN)
+                    if cid is None:
+                        continue
+                    key = str(cid)
+                    if key not in origins:
+                        origins[key] = m.database
+                        from_mapping.append(key)
+        carbn_loan_ids = from_mapping or ([search_value] if all_matches else [])
+        if carbn_loan_ids and search_value not in origins and all_matches:
+            origins.setdefault(carbn_loan_ids[0], all_matches[0].database)
+
+    if not carbn_loan_ids and not all_matches:
+        return {
+            "input_value": search_value,
+            "input_field": field_name or "(any column / attributes key)",
+            "resolved_carbn_loan_ids": [],
+            "resolved_ids": sorted(visited_ids),
+            "databases_searched": databases,
+            "match_count": 0,
+            "failure_count": len(all_failures),
+            "matches": [],
+            "failures": [asdict(f) for f in all_failures],
+            "hops_followed": hops_followed,
+            "search_mode": search_mode,
+            "escalated_databases": sorted(escalated_dbs),
+            "resolved_id_databases": {},
+            "message": "No carbn_loan_id found matching that value.",
+        }
+
     return {
         "input_value": search_value,
         "input_field": field_name or "(any column / attributes key)",
         "resolved_carbn_loan_ids": carbn_loan_ids,
+        "resolved_id_databases": origins,
         "resolved_ids": sorted(visited_ids),
         "search_mode": search_mode,
         "escalated_databases": sorted(escalated_dbs),
