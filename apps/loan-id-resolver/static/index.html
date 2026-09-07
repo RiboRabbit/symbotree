@@ -1294,13 +1294,10 @@ function bindOneTable(frame) {
   frame.querySelector("[data-insert-sql]")?.addEventListener("click", async () => {
     const sql = sqlInsertForRows(visibleTableRows(frame), store.loc);
     if (!sql) return;
-    await copyText(sql);
     const btn = frame.querySelector("[data-insert-sql]");
-    if (btn) {
-      const old = btn.textContent;
-      btn.textContent = "Copied";
-      setTimeout(() => { btn.textContent = old; }, 1200);
-    }
+    if (btn) btn.textContent = "Copied";
+    await copyText(sql);
+    if (btn) setTimeout(() => { btn.textContent = "INSERT"; }, 1200);
   });
   const exp = frame.querySelector("[data-expand-table]");
   exp?.addEventListener("click", () => {
