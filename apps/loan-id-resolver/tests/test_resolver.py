@@ -931,6 +931,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"function focusQueryConsole" in page.content
         assert b"function setResultFullscreen" in page.content
         assert b"cq-result-fs-on" in page.content
+        assert b"flex: 1 1 0" in page.content
+        assert b'store.inspectMode = opts.inspectMode || "cell"' in page.content
         assert b"#cq-recents-card" in page.content
         assert b"#cq-recents {" in page.content
         assert b"max-height: min(40vh, 22rem)" in page.content
