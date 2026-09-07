@@ -4451,15 +4451,17 @@ function confirmCqSave(row, keyCol, keyVal) {
 
 function bindTypedConfirm(box, phraseId, keyId, goId, expectedPhrase, expectedKey, onGo) {
   const phrase = (box && box.querySelector("#" + phraseId)) || document.getElementById(phraseId);
-  const key = (box && box.querySelector("#" + keyId)) || document.getElementById(keyId);
+  const key = keyId ? ((box && box.querySelector("#" + keyId)) || document.getElementById(keyId)) : null;
   const go = (box && box.querySelector("#" + goId)) || document.getElementById(goId);
   function sync() {
-    go.disabled = phrase.value !== expectedPhrase || key.value !== String(expectedKey);
+    const phraseOk = phrase && phrase.value === expectedPhrase;
+    const keyOk = !key || key.value === String(expectedKey);
+    if (go) go.disabled = !(phraseOk && keyOk);
   }
-  phrase.oninput = sync;
-  key.oninput = sync;
+  if (phrase) phrase.oninput = sync;
+  if (key) key.oninput = sync;
   sync();
-  go.onclick = onGo;
+  if (go) go.onclick = onGo;
 }
 
 function confirmCqDelete(row, keyCol, keyVal, box, loc, onDone, opts = {}) {
@@ -4467,14 +4469,13 @@ function confirmCqDelete(row, keyCol, keyVal, box, loc, onDone, opts = {}) {
   const frame = opts.frame || (box && box.closest("[data-result-table]")) || document.querySelector("[data-result-table]");
   const body = `<div class="warnbox">
     <p><b>Delete this row permanently</b> from <code>${esc(loc.database)}.${esc(loc.schema)}.${esc(loc.table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
-    <p class="muted">Type <code>DELETE</code> and the key value to confirm. One row is removed; history can restore it.</p>
+    <p class="muted">Type <code>DELETE</code> to confirm. One row is removed; restore it from history if this was a mistake.</p>
     <details>
       <summary class="muted">Row snapshot</summary>
       <pre>${esc(prettyJson(row))}</pre>
     </details>
     <div class="fields">
       <label>Type DELETE<input id="cq-del-phrase" autocomplete="off" spellcheck="false" /></label>
-      <label>Type ${esc(keyCol)}<input id="cq-del-key" autocomplete="off" spellcheck="false" /></label>
     </div>
     <div class="row" style="margin-top:8px">
       <button class="btn danger" id="cq-del-yes" disabled>Confirm delete</button>
@@ -4494,14 +4495,13 @@ function confirmCqDelete(row, keyCol, keyVal, box, loc, onDone, opts = {}) {
   box = (pop && (pop.querySelector(".cell-pop-body") || pop)) || box;
   if (!box) return;
   box.querySelector("#cq-del-no")?.addEventListener("click", hideCellPop);
-  bindTypedConfirm(box, "cq-del-phrase", "cq-del-key", "cq-del-yes", "DELETE", keyVal, async () => {
+  bindTypedConfirm(box, "cq-del-phrase", null, "cq-del-yes", "DELETE", "", async () => {
     try {
       if (!loc.demo) {
         await api("/api/generic-row/delete", {method: "POST", body: JSON.stringify({
           database: loc.database, schema: loc.schema, table: loc.table,
           key_column: keyCol, key_value: String(keyVal),
           confirm_phrase: box.querySelector("#cq-del-phrase").value,
-          confirm_key: box.querySelector("#cq-del-key").value,
           row,
         })});
       }
