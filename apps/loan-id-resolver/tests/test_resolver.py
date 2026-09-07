@@ -954,6 +954,8 @@ def test_health_and_meta_without_database() -> None:
         assert b'querySelector("[data-pop-close]")?.addEventListener("click", hideCellPop)' not in page.content
         assert b"function focusConfirmBox" in page.content
         assert b'focusConfirmBox(box, "#cq-del-phrase")' in page.content
+        assert b'id="cq-del-key"' not in page.content
+        assert b"Type <code>DELETE</code> to confirm" in page.content
         assert b"Double-click a cell to edit in a popup" in page.content
         assert b"data-row-inspect" in page.content
         assert b"data-inspect-body" in page.content
@@ -1217,8 +1219,6 @@ def test_generic_delete_restore_integration() -> None:
             denied = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "delete", "confirm_key": "L-99"})
             assert denied.status_code == 400
             assert "DELETE" in denied.json()["detail"]
-            wrong_key = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "DELETE", "confirm_key": "nope"})
-            assert wrong_key.status_code == 400
             missing_row = client.post(
                 "/api/generic-row/delete",
                 json={**body, "row": {}, "confirm_phrase": "DELETE", "confirm_key": "L-99"},
@@ -1231,7 +1231,7 @@ def test_generic_delete_restore_integration() -> None:
             assert no_col.status_code == 400
             assert "key column" in no_col.json()["detail"].lower()
 
-            ok = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "DELETE", "confirm_key": "L-99"})
+            ok = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "DELETE", "confirm_key": "nope"})
             assert ok.status_code == 200, ok.text
             assert ok.json()["deleted"] == 1
             assert cur.executed, "delete must hit the fake cursor"
@@ -1546,12 +1546,20 @@ def test_require_typed_confirmation_and_snapshot() -> None:
     )
 
     require_typed_confirmation("DELETE", DELETE_CONFIRM_PHRASE, "k1", "k1")
+    require_typed_confirmation("DELETE", DELETE_CONFIRM_PHRASE, require_key=False)
+    require_typed_confirmation("DELETE", DELETE_CONFIRM_PHRASE, "wrong", "k1", require_key=False)
     try:
         require_typed_confirmation("delete", DELETE_CONFIRM_PHRASE, "k1", "k1")
     except ValueError:
         pass
     else:
         raise AssertionError("lowercase phrase must fail")
+    try:
+        require_typed_confirmation("DELETE", DELETE_CONFIRM_PHRASE, "wrong", "k1")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("mismatched key must fail when require_key")
     diffs = snapshot_row_diffs({"id": 1, "name": "a"})
     assert diffs["id"]["old"] == 1
     assert diffs["name"]["new"] is None

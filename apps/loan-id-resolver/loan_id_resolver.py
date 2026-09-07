@@ -1785,10 +1785,10 @@ def build_crud_templates(
             "hint": "Import Read, run it, then Save changes on the selected row.",
         },
         "delete": {
-            "sql": f"-- Row delete only for {ident}. Tables cannot be dropped.\n-- Run Read, pick a key, then type DELETE + the key to confirm.",
+            "sql": f"-- Row delete only for {ident}. Tables cannot be dropped.\n-- Run Read, pick a row, then type DELETE to confirm. Restore from history if needed.",
             "runnable": False,
             "row_only": True,
-            "hint": "Deletes one row after typed DELETE + key. Tables cannot be dropped.",
+            "hint": "Deletes one row after typed DELETE. Restore from history if needed. Tables cannot be dropped.",
         },
     }
     return {
@@ -2276,11 +2276,18 @@ RESTORE_CONFIRM_PHRASE = "RESTORE"
 CREATE_CONFIRM_PHRASE = "CREATE"
 
 
-def require_typed_confirmation(phrase: str, expected_phrase: str, confirm_key: str, key_value: Any) -> None:
+def require_typed_confirmation(
+    phrase: str,
+    expected_phrase: str,
+    confirm_key: str = "",
+    key_value: Any = None,
+    *,
+    require_key: bool = True,
+) -> None:
     """Strict type-to-confirm for destructive generic-row actions."""
     if (phrase or "").strip() != expected_phrase:
         raise ValueError(f"Type {expected_phrase} (all caps) to confirm.")
-    if str(confirm_key) != str(key_value):
+    if require_key and str(confirm_key) != str(key_value):
         raise ValueError("Typed key does not match the selected row key.")
 
 
