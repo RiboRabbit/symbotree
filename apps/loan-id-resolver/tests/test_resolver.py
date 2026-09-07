@@ -710,6 +710,13 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"cq-fs\"" in page.content or b'id="cq-fs"' in page.content
         assert b"id=\"cq-pop-layer\"" in page.content or b'id="cq-pop-layer"' in page.content
         assert b"result-wrap" in page.content
+        assert b"classifyValue" in page.content
+        assert b"sqlInsertForRows" in page.content
+        assert b"data-result-table" in page.content
+        assert b"id=\"cell-tip\"" in page.content
+        assert b"id=\"cell-pop\"" in page.content
+        assert b"data-insert-sql" in page.content
+        assert b"data-find-toggle" in page.content
         assert b"saveConsoleDraft" in page.content or b"persistConsoleDraft" in page.content
         assert b"openResultPopup" in page.content
         assert b"identPathAt" in page.content
