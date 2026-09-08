@@ -174,6 +174,9 @@ class UiContractTests(unittest.TestCase):
             "lb-full",
             ".lightbox.is-fill",
             ":fullscreen",
+            "paintLightboxImage",
+            'replaceWith(img)',
+            "data-src",
         ):
             self.assertTrue(needle in CSS or needle in APP or needle in HTML, needle)
 

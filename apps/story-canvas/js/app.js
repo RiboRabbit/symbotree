@@ -1023,15 +1023,40 @@
     $("#lightbox").hidden = false;
   }
 
+  function paintLightboxImage(frame) {
+    const old = $("#lb-img");
+    const src = frame.src || "";
+    if (old && old.getAttribute("data-src") === src && !old.hidden) {
+      old.classList.remove("is-swap");
+      void old.offsetWidth;
+      old.classList.add("is-swap");
+      return;
+    }
+    const img = document.createElement("img");
+    img.id = "lb-img";
+    img.alt = frame.name || "";
+    img.dataset.src = src;
+    img.hidden = false;
+    img.src = src;
+    if (old) old.replaceWith(img);
+    void img.offsetWidth;
+    img.classList.add("is-swap");
+  }
+
   function paintLightbox() {
     if (!lightbox) return;
     const frame = lightbox.seq.frames[lightbox.index];
     const img = $("#lb-img");
     const card = $("#lb-card");
     const isCard = frame.kind === "card";
-    img.hidden = isCard;
+    if (img) img.hidden = isCard;
     card.hidden = !isCard;
     if (isCard) {
+      if (img) {
+        img.removeAttribute("src");
+        img.removeAttribute("data-src");
+        img.classList.remove("is-swap");
+      }
       card.dataset.layout = frame.layout || "stage";
       card.dataset.tone = frame.tone || "neutral";
       card.innerHTML = M.renderCardHtml(frame);
@@ -1042,10 +1067,7 @@
       card.replaceChildren();
       delete card.dataset.layout;
       delete card.dataset.tone;
-      img.classList.remove("is-swap");
-      void img.offsetWidth;
-      img.classList.add("is-swap");
-      img.src = frame.src;
+      paintLightboxImage(frame);
     }
     $("#lb-name").textContent = frame.name;
     $("#lb-cap").textContent = frame.caption || frame.title || lightbox.seq.label;
@@ -1117,6 +1139,12 @@
     lb.classList.remove("is-fill");
     if (fsElement() === lb) exitFs().catch(() => {});
     lightbox = null;
+    const img = $("#lb-img");
+    if (img) {
+      img.removeAttribute("src");
+      img.removeAttribute("data-src");
+      img.classList.remove("is-swap");
+    }
     lb.hidden = true;
     syncLightboxFullscreenUi();
   }
