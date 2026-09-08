@@ -490,7 +490,7 @@ button.rail-head.fold {
 body.present .canvas {
   height: 100%;
   min-height: 0;
-  padding: 28px 6vw 88px;
+  padding: 0 6vw 88px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -509,9 +509,18 @@ body.present .present-hud {
   position: sticky;
   top: 0;
   z-index: 8;
-  padding: 12px 0 16px;
-  margin: 0 auto 8px;
-  background: linear-gradient(180deg, var(--stage) 0%, var(--stage) 72%, transparent 100%);
+  align-self: stretch;
+  width: auto;
+  max-width: none;
+  margin: 0 -6vw;
+  padding: 16px 6vw 18px;
+  background: linear-gradient(180deg, var(--stage) 0%, var(--stage) 70%, transparent 100%);
+}
+body.present .present-kicker,
+body.present .present-progress,
+body.present .present-meta {
+  width: min(880px, 100%);
+  justify-self: center;
 }
 .present-kicker {
   font: 650 15px/1.2 var(--font-ui);
