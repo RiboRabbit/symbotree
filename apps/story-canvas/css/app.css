@@ -513,14 +513,38 @@ body.present .present-hud {
   width: auto;
   max-width: none;
   margin: 0 -6vw;
-  padding: 16px 6vw 18px;
-  background: linear-gradient(180deg, var(--stage) 0%, var(--stage) 70%, transparent 100%);
+  padding: 12px 6vw 12px;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 880px) 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 0;
+  row-gap: 8px;
+  background: linear-gradient(180deg, var(--stage) 0%, var(--stage) 78%, transparent 100%);
 }
-body.present .present-kicker,
-body.present .present-progress,
+body.present .present-kicker {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+  align-self: end;
+  width: auto;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 body.present .present-meta {
-  width: min(880px, 100%);
-  justify-self: center;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  align-self: end;
+  width: auto;
+  gap: 18px;
+}
+body.present .present-progress {
+  grid-column: 2;
+  grid-row: 2;
+  width: 100%;
+  justify-self: stretch;
 }
 .present-kicker {
   font: 650 15px/1.2 var(--font-ui);
