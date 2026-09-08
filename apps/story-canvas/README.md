@@ -86,7 +86,7 @@ On this host after `serve.py` is up:
 | Name the story | Click the title on the empty page |
 | Add a block | Insert bar, or type `/` in an empty paragraph |
 | Attach pictures to a word | Select the word → **Image sequence** |
-| Play the sequence | Click the marked word; `←` `→` move; `Esc` closes |
+| Play the sequence | Click the marked word; `←` `→` move; **Full** or `f` fills the screen; `Esc` leaves full screen, then closes |
 | Present | **Present** in the header. Tick checklist items as you cover them |
 | Glance | Coverage ring: covered / remaining |
 | Keep it | **Export**. **Open** restores the same file |

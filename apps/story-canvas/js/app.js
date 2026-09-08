@@ -1068,9 +1068,57 @@
     paintLightbox();
   }
 
+  function fsElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function requestFs(el) {
+    const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!fn) return Promise.reject(new Error("fullscreen unsupported"));
+    return Promise.resolve(fn.call(el));
+  }
+
+  function exitFs() {
+    const fn = document.exitFullscreen || document.webkitExitFullscreen;
+    if (!fn) return Promise.resolve();
+    return Promise.resolve(fn.call(document));
+  }
+
+  function lightboxIsFs() {
+    const lb = $("#lightbox");
+    return fsElement() === lb || lb.classList.contains("is-fill");
+  }
+
+  function syncLightboxFullscreenUi() {
+    const btn = $("#lb-full");
+    if (!btn) return;
+    const on = lightboxIsFs();
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.classList.toggle("on", on);
+    btn.textContent = on ? "Exit" : "Full";
+    btn.title = on ? "Exit full screen (f or Esc)" : "Full screen (f)";
+  }
+
+  function toggleLightboxFullscreen() {
+    const lb = $("#lightbox");
+    if (lb.hidden) return Promise.resolve();
+    if (lightboxIsFs()) {
+      lb.classList.remove("is-fill");
+      const leaving = fsElement() === lb ? exitFs() : Promise.resolve();
+      return leaving.catch(() => {}).then(syncLightboxFullscreenUi);
+    }
+    return requestFs(lb).catch(() => {
+      lb.classList.add("is-fill");
+    }).then(syncLightboxFullscreenUi);
+  }
+
   function closeLightbox() {
+    const lb = $("#lightbox");
+    lb.classList.remove("is-fill");
+    if (fsElement() === lb) exitFs().catch(() => {});
     lightbox = null;
-    $("#lightbox").hidden = true;
+    lb.hidden = true;
+    syncLightboxFullscreenUi();
   }
 
   function exportDoc() {
@@ -1361,7 +1409,10 @@
   });
   $("#lb-prev").addEventListener("click", () => moveLightbox(-1));
   $("#lb-next").addEventListener("click", () => moveLightbox(1));
+  $("#lb-full").addEventListener("click", () => toggleLightboxFullscreen());
   $("#lb-close").addEventListener("click", closeLightbox);
+  document.addEventListener("fullscreenchange", syncLightboxFullscreenUi);
+  document.addEventListener("webkitfullscreenchange", syncLightboxFullscreenUi);
 
   document.addEventListener("keydown", (ev) => {
     const typing = /INPUT|TEXTAREA/.test((ev.target && ev.target.tagName) || "") || ev.target.isContentEditable;
@@ -1400,7 +1451,19 @@
     if (!$("#lightbox").hidden) {
       if (ev.key === "ArrowRight") moveLightbox(1);
       if (ev.key === "ArrowLeft") moveLightbox(-1);
-      if (ev.key === "Escape") closeLightbox();
+      if (!typing && ev.key.toLowerCase() === "f") {
+        ev.preventDefault();
+        toggleLightboxFullscreen();
+        return;
+      }
+      if (ev.key === "Escape") {
+        if (lightboxIsFs()) {
+          ev.preventDefault();
+          toggleLightboxFullscreen();
+          return;
+        }
+        closeLightbox();
+      }
       return;
     }
     if (doc.mode === "present" && !typing) {

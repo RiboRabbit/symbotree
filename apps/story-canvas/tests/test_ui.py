@@ -56,6 +56,7 @@ class UiContractTests(unittest.TestCase):
             "seq-add-card",
             "lb-card",
             "lb-link",
+            "lb-full",
         ):
             self.assertIn(f'id="{ident}"', HTML, ident)
         self.assertIn('rel="icon"', HTML)
@@ -169,6 +170,10 @@ class UiContractTests(unittest.TestCase):
             "is-enter",
             "frame-in",
             "dropzone",
+            "toggleLightboxFullscreen",
+            "lb-full",
+            ".lightbox.is-fill",
+            ":fullscreen",
         ):
             self.assertTrue(needle in CSS or needle in APP or needle in HTML, needle)
 

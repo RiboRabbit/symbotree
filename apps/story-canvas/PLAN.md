@@ -58,7 +58,7 @@ See `schema/v1.md`.
 2. Insert document elements: title, subtitle, paragraph, bullets, numbered, checklist, dropdown/reveal, callout, metric, divider.
 3. Type in place. Slash (`/`) or the insert bar.
 4. Select any word(s) → Highlight or **Image sequence** (named frames: “img one”, “img two”).
-5. Click a marked word → lightbox. `←` `→` move frames. `Esc` closes.
+5. Click a marked word → lightbox. `←` `→` move frames. **Full** or `f` fills the screen. `Esc` leaves full screen, then closes.
 6. Present mode: chrome recedes, type grows, checklist ticks coverage.
 7. Glance bar: points covered / remaining / percent.
 8. New, Open (`.story.json`), Export, Sample, Reset.
@@ -130,7 +130,7 @@ Now on the canvas: block reorder, undo, library search, theme cycle, present bea
 │ Glance     │   selection popover: Highlight · Sequence          │
 │ 3/8  38%   │                                                    │
 └────────────┴────────────────────────────────────────────────────┘
- lightbox: [←]  img two  [→]   2 / 3   Esc
+ lightbox: [←]  img two  [→]   2 / 3   Full   Esc
 ```
 
 ## Easy setup
