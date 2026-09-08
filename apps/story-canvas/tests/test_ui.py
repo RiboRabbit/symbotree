@@ -147,6 +147,8 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("body.present .app", CSS)
         self.assertIn("body.present .paper", CSS)
         self.assertIn("body.present .rail", CSS)
+        self.assertIn("body.present .present-hud", CSS)
+        self.assertIn("position: sticky", CSS)
         self.assertIn("justify-content: safe center", CSS)
         self.assertIn("flex: 0 0 auto", CSS)
         self.assertIn("body.present .block.on-stage", CSS)

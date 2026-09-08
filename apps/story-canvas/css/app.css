@@ -505,6 +505,14 @@ body.present.notes-on .canvas { padding-bottom: 168px; }
   gap: 12px;
   animation: fade-up 360ms var(--ease);
 }
+body.present .present-hud {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  padding: 12px 0 16px;
+  margin: 0 auto 8px;
+  background: linear-gradient(180deg, var(--stage) 0%, var(--stage) 72%, transparent 100%);
+}
 .present-kicker {
   font: 650 15px/1.2 var(--font-ui);
   letter-spacing: 0.16em;
