@@ -7125,3 +7125,116 @@ phases:
           false for L5.
         depends_on: [WORLD-4003, WORLD-4004, WORLD-4005]
 
+
+  - id: 52
+    name: Ultimate Catechism Kernel (pack-first physics)
+    goal: >
+      Turn the 3000-answer pack-first catechism into five kernel tickets that make
+      ultimate Symbotree behavior physics: one parse per epoch, private BoundPath,
+      public bin without mutators, frozen 20-id refuse table, required digest_id.
+      Exactly five tickets (Set 5 §496). No new MCP tool. Private plane only.
+      autonomy-edge byte-stable; never SYMBOTREE_ALLOW_TOOLS=all on public.
+      Product ask 2026-09-13 (Answer sheet integration).
+    tickets:
+      - id: KERNEL-4200
+        title: Catechism kernel epic charter + research integration + parking lot
+        epic: KERNEL-4200
+        priority: 247
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-pack-first-catechism-3000.md,
+            docs/project-files/08-ctxpack/CTXPACK-pack-first-catechism-3000-answers.txt,
+            docs/project-files/08-ctxpack/CTXPACK-pack-first-catechism-500.md,
+            docs/project-files/19-kernel/KERNEL-4200-ultimate-catechism-kernel-epic.md,
+            docs/project-files/19-kernel/KERNEL-4200-research-integration.md,
+            docs/project-files/19-kernel/KERNEL-4200-parking-lot.md,
+            docs/project-files/19-kernel/KERNEL-4200-charter-evidence.json,
+            python/symbotree_orchestrator/symbotree_orchestrator/kernel_catechism_validate.py,
+            python/symbotree_orchestrator/tests/test_kernel_catechism_validate.py,
+          ]
+        notes: >
+          IMPLEMENTED (charter). Stored 6×500 catechism; architect epic + gap research;
+          parking lot total triage; LangGraph structural validate node. Child tickets
+          4201–4205 remain pending. mcp_tools_new=0. next_open(52)=KERNEL-4201.
+        depends_on: [WORLD-4008, AGENT-3702, CTXPACK-1802]
+
+      - id: KERNEL-4201
+        title: one_parse_per_epoch (memo tree + reply stream; CI on parse_count)
+        epic: KERNEL-4200
+        priority: 248
+        status: pending
+        paths:
+          [
+            docs/project-files/19-kernel/KERNEL-4201-one-parse-per-epoch-notes.md,
+            crates/symbotree-daemon/src/platform.rs,
+          ]
+        notes: >
+          PENDING. Before: parse_count>1 per tool on same file/contract. After:
+          parse_count=1 per (file,contract,epoch); memo hits elsewhere; CI red on
+          regression. No STREAM math change. mcp_tools_new=0.
+        depends_on: [KERNEL-4200]
+
+      - id: KERNEL-4202
+        title: bound_path_private (BoundPath in-kernel only; MCP apply pathless)
+        epic: KERNEL-4200
+        priority: 249
+        status: pending
+        paths:
+          [
+            docs/project-files/19-kernel/KERNEL-4202-bound-path-private-notes.md,
+            crates/symbotree-daemon/src/platform.rs,
+          ]
+        notes: >
+          PENDING. Before: apply-family accepts/builds path strings. After: BoundPath
+          only from epoch list; string conversion fails to compile; MCP apply has no
+          path field. mcp_tools_new=0.
+        depends_on: [KERNEL-4201]
+
+      - id: KERNEL-4203
+        title: public_bin_no_mutator (nm zero mutators; env cannot enable apply)
+        epic: KERNEL-4200
+        priority: 252
+        status: pending
+        paths:
+          [
+            docs/project-files/19-kernel/KERNEL-4203-public-bin-no-mutator-notes.md,
+            crates/symbotree-daemon/src/allowlist.rs,
+          ]
+        notes: >
+          PENDING. Plane-track last. Before: public apply blocked by allowlist config.
+          After: nm shows zero mutator symbols; SYMBOTREE_ALLOW_TOOLS=all cannot apply
+          on public bin. autonomy-edge must not widen. mcp_tools_new=0.
+        depends_on: [KERNEL-4202]
+
+      - id: KERNEL-4204
+        title: error_id_table_20 (frozen refuse codes + soak lockstep CI)
+        epic: KERNEL-4200
+        priority: 250
+        status: pending
+        paths:
+          [
+            docs/project-files/19-kernel/KERNEL-4204-error-id-table-20-notes.md,
+            crates/symbotree-daemon/src/structured_refuse.rs,
+          ]
+        notes: >
+          PENDING. Before: per-tool prose errors. After: twenty frozen refuse ids each
+          with one soak; CI red if enum and soak table diverge. Agents key refuse_code.
+          mcp_tools_new=0.
+        depends_on: [KERNEL-4201]
+
+      - id: KERNEL-4205
+        title: digest_id_required (one digest per reply; get_session amortizes control plane)
+        epic: KERNEL-4200
+        priority: 251
+        status: pending
+        paths:
+          [
+            docs/project-files/19-kernel/KERNEL-4205-digest-id-required-notes.md,
+            crates/symbotree-daemon/src/platform.rs,
+          ]
+        notes: >
+          PENDING. Before: replies repeat session fields. After: one digest_id per reply;
+          get_session pays control plane once; schema/threshold mismatch fails closed.
+          mcp_tools_new=0.
+        depends_on: [KERNEL-4201, KERNEL-4204]
