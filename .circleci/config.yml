@@ -155,6 +155,17 @@ jobs:
           environment:
             SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
           command: cargo test --workspace
+      - run:
+          name: KERNEL-4203 public-edge no mutator
+          no_output_timeout: 20m
+          environment:
+            SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
+          command: |
+            set -euxo pipefail
+            unset SYMBOTREE_WORKSPACE_SESSION || true
+            cargo test -p symbotree-daemon --lib --features public-edge -- kernel_4203
+            cargo clippy -p symbotree-daemon --lib --features public-edge -- -D warnings
+            scripts/audit_public_edge_mutator_symbols.sh
       - save-cargo-cache
 
   py-unit:

@@ -80,6 +80,13 @@ path = "src/bin/k_agent_eval.rs"
 name = "symbotree-bref-fleet-gate"
 path = "src/bin/bref_fleet_gate.rs"
 
+# KERNEL-4203: public Cloud Run / edge artifact. Default (private plane) keeps
+# apply mutators. `--features public-edge` compiles them out so `nm` is zero
+# and `SYMBOTREE_ALLOW_TOOLS=all` cannot re-enable apply.
+[features]
+default = []
+public-edge = []
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "macros"] }

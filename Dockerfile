@@ -21,7 +21,10 @@ COPY crates ./crates
 COPY tests ./tests
 COPY samples ./samples
 
+# KERNEL-4203: public runtime image is the edge artifact (mutators compiled out).
+# Private plane builds omit `--features public-edge` so apply stays linked.
 RUN cargo build --release -p symbotree-cli -p symbotree-daemon \
+        --features symbotree-daemon/public-edge \
     && strip target/release/symbotree target/release/symbotreed \
     && ./target/release/symbotree --help >/dev/null \
     && ./target/release/symbotreed --help >/dev/null
