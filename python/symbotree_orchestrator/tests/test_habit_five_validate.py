@@ -55,10 +55,11 @@ def test_phase_53_catalog_shape():
     assert catalog.next_open(KERNEL_PHASE) is None
     nxt = catalog.next_open(PHASE)
     assert nxt is not None
-    assert nxt.id == "CTXPACK-4303"
+    assert nxt.id == "CTXPACK-4304"
     global_nxt = catalog.next_open()
     assert is_allowed_successor_next_open(None if global_nxt is None else global_nxt.id)
     assert is_allowed_successor_next_open("CTXPACK-4303")
+    assert is_allowed_successor_next_open("CTXPACK-4304")
 
 
 def test_phase_52_stays_closed():
@@ -87,6 +88,18 @@ def test_habit_4302_implemented_gate():
     catalog = load_catalog(root)
     t = catalog.get("CTXPACK-4302")
     assert t is not None and t.is_done
+
+
+def test_habit_4303_implemented_gate():
+    root = _root()
+    result = verify_habit_five(root, ticket_id="CTXPACK-4303")
+    assert result["ok"] is True, result["errors"]
+    assert result["mcp_tools_new"] == 0
+    assert result["error_id_cap"] == 20
+    catalog = load_catalog(root)
+    t = catalog.get("CTXPACK-4303")
+    assert t is not None and t.is_done
+    assert result["next_open_53"] == "CTXPACK-4304"
 
 
 def test_habit_five_evidence_roundtrip():

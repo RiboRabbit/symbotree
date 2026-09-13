@@ -31,9 +31,9 @@
   },
   "ponytail": {
     "ceiling": "TLS omitted-kind sidecar taken immediately after serialize; reply bounded; 4205 sketch string unchanged",
-    "upgrade": "CTXPACK-4303 session_pack_reuse"
+    "upgrade": "CTXPACK-4303 session_pack_reuse (landed); CTXPACK-4304 would_have_raw_tokens"
   },
-  "next": "CTXPACK-4303",
+  "next": "CTXPACK-4304",
   "verified": {
     "lib_tests": [
       "parse_epoch::tests::ctxpack_4302_bound_is_top5_plus_other",

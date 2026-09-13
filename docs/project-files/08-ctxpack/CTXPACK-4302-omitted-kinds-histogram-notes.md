@@ -38,4 +38,4 @@ Upgrade = CTXPACK-4303 session pack-reuse.
 
 ## Next
 
-CTXPACK-4303 `session_pack_reuse` (chartered only). Do not implement 4303 / 4304 / 4305 here.
+CTXPACK-4303 `session_pack_reuse` is implemented. Next: CTXPACK-4304 `would_have_raw_tokens` (chartered only).
