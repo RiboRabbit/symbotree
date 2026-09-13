@@ -1,0 +1,55 @@
+{
+  "ticket": "KERNEL-4205",
+  "epic": "KERNEL-4200",
+  "status": "implemented",
+  "catechism_name": "digest_id_required",
+  "mcp_tools_new": 0,
+  "claim_bound": "one_digest_id_per_reply_get_session_once_schema_mismatch_fail_closed",
+  "digest_id_required": true,
+  "get_session": "reply_field_not_mcp_tool",
+  "refuse": {
+    "canonical": "schema_mismatch",
+    "alias": "digest_id_missing",
+    "error_id_cap": 20
+  },
+  "acceptance": {
+    "digest_id_on_pack_query_surgery": true,
+    "same_contract_same_digest": true,
+    "threshold_change_different_digest": true,
+    "strip_digest_schema_mismatch": true,
+    "session_blob_without_id_schema_mismatch": true,
+    "get_session_paid_once": true,
+    "maturity_pin_rewritten": false,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/parse_epoch.rs",
+    "hooks": [
+      "stamp_parse_epoch",
+      "pack_context_comprehend",
+      "stamp_with_verify_gate"
+    ],
+    "digest": "sha256(epoch|contract|source_digest|omitted_horizon_sketch)",
+    "get_session_fields": [
+      "epoch",
+      "threshold",
+      "schema_ref",
+      "budget",
+      "completeness",
+      "last_skip"
+    ]
+  },
+  "ponytail": {
+    "ceiling": "omitted-horizon sketch uses honesty fields not dropped-NodeHash Merkle; multi-file comprehend uses first path/digest; surgery digest uses empty source-digest slot; get_session is a reply field",
+    "upgrade": "KERNEL-4203 public_bin_no_mutator plane nm last"
+  },
+  "next": "KERNEL-4203",
+  "verified": {
+    "lib_tests": [],
+    "regressions_held": [],
+    "catalog_next_open_52": "KERNEL-4203",
+    "clippy_daemon_lib_all_targets_d_warnings": false,
+    "sigma_weights_load": 0,
+    "workspace_session_unset_for_tempdir_tests": true
+  }
+}

@@ -1,4 +1,5 @@
-//! KERNEL-4201 `one_parse_per_epoch` + KERNEL-4202 `bound_path_private`.
+//! KERNEL-4201 `one_parse_per_epoch` + KERNEL-4202 `bound_path_private`
+//! + KERNEL-4205 `digest_id_required`.
 //!
 //! One Tree-sitter parse per `(file, contract, epoch, digest)`. Warm hash
 //! hits (CTXPACK-2102 / OPT-query-warm-parse-skip) memo the tree and must
@@ -9,13 +10,17 @@
 //! [`all_epoch_paths`]. There is no `From<String>`. MCP apply has no path
 //! field (see `execute_ast_surgery` dispatch).
 //!
+//! KERNEL-4205: every pack/query/surgery reply stamps one [`digest_id`].
+//! Control-plane fields ride `get_session` once per session. Missing /
+//! stripped digest refuses as 4204 `schema_mismatch` — never a 21st ErrorId.
+//!
 //! Ponytail: process-local `Mutex<HashMap>` like the existing warm-tree LRU.
-//! Ceiling: not durable across processes; upgrade = 4205 `digest_id` +
-//! `get_session` control plane. KERNEL-4204 froze Fluency apply `next_call`
-//! as `node_id`+`hash` (never `path`); `apply_path_forbidden` /
-//! `bound_path_unresolved` alias `capability_denied` / `epoch_mismatch`.
+//! Ceiling: digest is in-process (not durable across daemons); omitted-horizon
+//! sketch uses reply honesty fields, not a Merkle of dropped NodeHash values.
+//! Upgrade = KERNEL-4203 `public_bin_no_mutator` (plane `nm`).
 
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -32,6 +37,12 @@ pub const KERNEL_4202_CLAIM_BOUND: &str =
     "bound_path_from_epoch_list_only_no_from_string_mcp_apply_pathless";
 /// In-process apply epoch used when tests note a path then mint BoundPath.
 pub const KERNEL_4202_APPLY_EPOCH: &str = "kernel-4202-apply";
+
+/// KERNEL-4205 catalog / soak ticket id.
+pub const KERNEL_4205_TICKET: &str = "KERNEL-4205";
+/// Honesty claim: one digest_id per reply; get_session once; mismatch fail-closed.
+pub const KERNEL_4205_CLAIM_BOUND: &str =
+    "one_digest_id_per_reply_get_session_once_schema_mismatch_fail_closed";
 
 const LEDGER_CAP: usize = 256;
 const PATH_CAP: usize = 256;
@@ -69,6 +80,11 @@ pub fn contract_pack(mode: &str) -> String {
 /// Observation contract for `query_ast_node`.
 pub fn contract_query() -> String {
     "query".to_string()
+}
+
+/// Observation contract for `execute_ast_surgery`.
+pub fn contract_surgery() -> String {
+    "surgery".to_string()
 }
 
 /// Epoch id: session + schema + threshold (threshold change ⇒ new epoch).
@@ -263,6 +279,119 @@ pub fn stamp_parse_epoch(payload: &mut Value, key: &ParseEpochKey) {
             json!(KERNEL_4201_CLAIM_BOUND),
         );
     }
+    stamp_digest_id(payload, key);
+}
+
+/// Sketch of the omitted horizon (Set 5 §496 / 4205 notes).
+///
+/// Ponytail ceiling: first-file honesty fields stand in for a Merkle of
+/// dropped NodeHash values. Upgrade = persist omitted hashes when PARK-S1-1
+/// (`omitted_kinds_histogram`) leaves the parking lot.
+pub fn omitted_horizon_sketch(payload: &Value) -> String {
+    let context_loss = payload
+        .get("context_loss")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let reduction = payload
+        .get("reduction_ratio")
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0);
+    let file0 = payload
+        .get("files")
+        .and_then(Value::as_array)
+        .and_then(|files| files.first());
+    let pre = file0
+        .and_then(|f| f.get("pre_threshold_symbols"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let retained = file0
+        .and_then(|f| f.get("retained_symbols"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    format!("cl={context_loss}|rr={reduction:.6}|pre={pre}|ret={retained}")
+}
+
+/// Observation `digest_id`: schema + threshold (in epoch) + context kind
+/// (`contract`) + source digest + omitted-horizon sketch.
+pub fn observation_digest_id(key: &ParseEpochKey, omitted_horizon: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(key.epoch.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(key.contract.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(key.digest.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(omitted_horizon.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+fn get_session_registry() -> &'static Mutex<HashSet<String>> {
+    static REGISTRY: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    REGISTRY.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+fn claim_get_session(session: &str) -> bool {
+    let mut sessions = get_session_registry()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    sessions.insert(session.to_string())
+}
+
+fn session_from_epoch(epoch: &str) -> &str {
+    epoch.split('|').next().unwrap_or(epoch)
+}
+
+fn threshold_from_epoch(epoch: &str) -> Option<f64> {
+    epoch
+        .split('|')
+        .find_map(|part| part.strip_prefix("t=")?.parse().ok())
+}
+
+fn schema_from_epoch(epoch: &str) -> &str {
+    epoch
+        .split('|')
+        .nth(1)
+        .unwrap_or("symbotree-stream-schema-v1")
+}
+
+/// Stamp required `digest_id`. Emit `get_session` once per session (Set 3 §301–§304).
+pub fn stamp_digest_id(payload: &mut Value, key: &ParseEpochKey) {
+    let sketch = omitted_horizon_sketch(payload);
+    let digest_id = observation_digest_id(key, &sketch);
+    let session = session_from_epoch(&key.epoch);
+    let emit_session = claim_get_session(session);
+    let threshold = threshold_from_epoch(&key.epoch);
+    let schema_ref = schema_from_epoch(&key.epoch).to_string();
+    let budget = payload.get("budget_tokens").cloned();
+    let completeness = !payload
+        .get("context_loss")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let last_skip = payload
+        .get("parse_skipped")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("digest_id".into(), json!(digest_id));
+        obj.insert("digest_id_ticket".into(), json!(KERNEL_4205_TICKET));
+        obj.insert(
+            "digest_id_claim_bound".into(),
+            json!(KERNEL_4205_CLAIM_BOUND),
+        );
+        if emit_session {
+            obj.insert(
+                "get_session".into(),
+                json!({
+                    "epoch": key.epoch,
+                    "threshold": threshold,
+                    "schema_ref": schema_ref,
+                    "budget": budget,
+                    "completeness": completeness,
+                    "last_skip": last_skip,
+                }),
+            );
+        }
+    }
 }
 
 /// Test isolation: drop process-local counters.
@@ -271,6 +400,9 @@ pub fn reset_parse_epoch_ledger() {
         g.clear();
     }
     if let Ok(mut g) = epoch_path_map().lock() {
+        g.clear();
+    }
+    if let Ok(mut g) = get_session_registry().lock() {
         g.clear();
     }
 }
@@ -384,5 +516,70 @@ mod tests {
         assert_eq!(payload["parse_count"], 1);
         assert_eq!(payload["one_parse_per_epoch"], true);
         assert_eq!(payload["parse_epoch_ticket"], KERNEL_4201_TICKET);
+        assert!(
+            payload["digest_id"]
+                .as_str()
+                .map(|s| s.len() == 64)
+                .unwrap_or(false),
+            "KERNEL-4205: stamp must emit digest_id: {payload}"
+        );
+        assert!(payload.get("get_session").is_some(), "{payload}");
+    }
+
+    #[test]
+    fn kernel_4205_same_contract_same_digest_id() {
+        reset_parse_epoch_ledger();
+        let key = ParseEpochKey::new(
+            "samples/hello/hello.py",
+            contract_pack("comprehend"),
+            epoch_id("s", "symbotree-stream-schema-v1", 80.0),
+            "src-a",
+        );
+        let sketch = "cl=false|rr=0.900000|pre=100|ret=10";
+        let a = observation_digest_id(&key, sketch);
+        let b = observation_digest_id(&key, sketch);
+        assert_eq!(a, b, "same contract must be deterministic");
+        assert_eq!(a.len(), 64);
+    }
+
+    #[test]
+    fn kernel_4205_threshold_change_changes_digest_id() {
+        reset_parse_epoch_ledger();
+        let file = "samples/hello/hello.py";
+        let contract = contract_pack("comprehend");
+        let k80 = ParseEpochKey::new(
+            file,
+            &contract,
+            epoch_id("s", "symbotree-stream-schema-v1", 80.0),
+            "src-a",
+        );
+        let k40 = ParseEpochKey::new(
+            file,
+            &contract,
+            epoch_id("s", "symbotree-stream-schema-v1", 40.0),
+            "src-a",
+        );
+        let sketch = omitted_horizon_sketch(&json!({"ok": true}));
+        assert_ne!(
+            observation_digest_id(&k80, &sketch),
+            observation_digest_id(&k40, &sketch),
+            "threshold change must fail closed (no silent equality)"
+        );
+    }
+
+    #[test]
+    fn kernel_4205_get_session_paid_once() {
+        reset_parse_epoch_ledger();
+        let key = isolated_key("digest-session");
+        let mut first = json!({"ok": true});
+        stamp_digest_id(&mut first, &key);
+        let mut second = json!({"ok": true});
+        stamp_digest_id(&mut second, &key);
+        assert!(first.get("get_session").is_some(), "{first}");
+        assert!(
+            second.get("get_session").is_none(),
+            "control plane paid once: {second}"
+        );
+        assert_eq!(first["digest_id"], second["digest_id"]);
     }
 }

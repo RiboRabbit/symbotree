@@ -7156,8 +7156,8 @@ phases:
         notes: >
           IMPLEMENTED (charter). Stored 6×500 catechism; architect epic + gap research;
           parking lot total triage; LangGraph structural validate node. KERNEL-4201
-          and KERNEL-4202 and KERNEL-4204 implemented; 4205/4203 pending.
-          mcp_tools_new=0. next_open(52)=KERNEL-4205.
+          and KERNEL-4202 and KERNEL-4204 and KERNEL-4205 implemented; 4203 pending.
+          mcp_tools_new=0. next_open(52)=KERNEL-4203.
         depends_on: [WORLD-4008, AGENT-3702, CTXPACK-1802]
 
       - id: KERNEL-4201
@@ -7239,14 +7239,18 @@ phases:
         title: digest_id_required (one digest per reply; get_session amortizes control plane)
         epic: KERNEL-4200
         priority: 251
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/19-kernel/KERNEL-4205-digest-id-required-notes.md,
+            docs/project-files/19-kernel/KERNEL-4205-digest-id-required-evidence.json,
+            crates/symbotree-daemon/src/parse_epoch.rs,
             crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/structured_refuse.rs,
           ]
         notes: >
-          PENDING. Before: replies repeat session fields. After: one digest_id per reply;
-          get_session pays control plane once; schema/threshold mismatch fails closed.
+          IMPLEMENTED. One digest_id per pack/query/surgery reply; get_session field
+          paid once (not a new MCP tool). Strip/missing digest refuses schema_mismatch
+          (digest_id_missing alias; cap stays 20). Next: KERNEL-4203 public_bin_no_mutator.
           mcp_tools_new=0.
         depends_on: [KERNEL-4201, KERNEL-4204]

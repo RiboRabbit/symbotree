@@ -103,7 +103,7 @@
     {
       "id": "schema_mismatch",
       "recovery": "repack",
-      "aliases": ["world_id_blank", "query_name_blank"],
+      "aliases": ["world_id_blank", "query_name_blank", "digest_id_missing"],
       "soak": "world_id_blank_alias"
     },
     {
