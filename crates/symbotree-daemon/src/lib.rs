@@ -113,6 +113,10 @@ pub use fs_identity::{
     FS_IDENTITY_LOCAL, FS_IDENTITY_PLANE_SPLIT, FS_IDENTITY_SESSION,
 };
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
+pub use parse_epoch::{
+    note_and_bind_for_apply, BoundPath, BoundPathError, KERNEL_4201_TICKET, KERNEL_4202_TICKET,
+    KERNEL_4202_APPLY_EPOCH,
+};
 pub use platform::{
     attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, drain_probe_telemetry,
     execute_ast_surgery, ingest_heal_queue, inject_usdt_markers, list_heal_queue,

@@ -744,6 +744,49 @@ fn execute_ast_surgery_via_mcp() {
     let cache_dir = TempDir::new().unwrap();
     let cache = cache_dir.path().join("cache.db");
 
+    // KERNEL-4202: hostile path string on apply → structured refuse (not coerce).
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let hostile = rpc_call(
+        &mut stream,
+        &daemon.token,
+        30,
+        "tools/call",
+        json!({
+            "name": "execute_ast_surgery",
+            "arguments": {
+                "path": "/etc/passwd",
+                "target_name": "RawSQLExecution",
+                "dry_run": true
+            }
+        }),
+    );
+    let hostile_content = structured_content(&hostile);
+    assert_eq!(hostile_content["ok"], false, "hostile={hostile}");
+    assert_eq!(hostile_content["refuse_code"], "apply_path_forbidden");
+    assert_eq!(hostile_content["ticket"], "KERNEL-4202");
+    assert_eq!(hostile_content["applied"], 0);
+
+    // Observe first (path is legal on query), then apply by node_id/hash.
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let query = rpc_call(
+        &mut stream,
+        &daemon.token,
+        31,
+        "tools/call",
+        json!({
+            "name": "query_ast_node",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "name": "RawSQLExecution",
+                "cache": cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let q = structured_content(&query);
+    assert_eq!(q["ok"], true, "query={query}");
+    let node_id = q["matches"][0]["node_id"].as_u64().expect("node_id");
+    let hash = q["matches"][0]["hash"].as_str().unwrap().to_string();
+
     // Default MCP dry_run=true: inspection only; fixture bytes unchanged.
     let mut stream = UnixStream::connect(&daemon.socket).unwrap();
     let response = rpc_call(
@@ -754,7 +797,8 @@ fn execute_ast_surgery_via_mcp() {
         json!({
             "name": "execute_ast_surgery",
             "arguments": {
-                "path": fixture.to_str().unwrap(),
+                "node_id": node_id,
+                "hash": hash,
                 "target_name": "RawSQLExecution",
                 "replacement_kind": "parameterized_query",
                 "compile": true,
@@ -793,10 +837,35 @@ fn execute_ast_surgery_via_mcp() {
         "dry_run must leave fixture bytes unchanged"
     );
 
-    // Explicit apply on a temp copy: durable re-read must match modified_source.
+    // Explicit apply on a temp copy: observe the copy, then persist by node_id.
     let tmp = TempDir::new().unwrap();
     let apply_path = tmp.path().join("raw_sql_apply.c");
     std::fs::write(&apply_path, &original).unwrap();
+    let apply_cache = cache_dir.path().join("apply-cache.db");
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let apply_q = rpc_call(
+        &mut stream,
+        &daemon.token,
+        32,
+        "tools/call",
+        json!({
+            "name": "query_ast_node",
+            "arguments": {
+                "path": apply_path.to_str().unwrap(),
+                "name": "RawSQLExecution",
+                "cache": apply_cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let apply_q_content = structured_content(&apply_q);
+    assert_eq!(apply_q_content["ok"], true, "apply_q={apply_q}");
+    let apply_node = apply_q_content["matches"][0]["node_id"]
+        .as_u64()
+        .expect("apply node_id");
+    let apply_hash = apply_q_content["matches"][0]["hash"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let mut stream = UnixStream::connect(&daemon.socket).unwrap();
     let applied = rpc_call(
         &mut stream,
@@ -806,12 +875,13 @@ fn execute_ast_surgery_via_mcp() {
         json!({
             "name": "execute_ast_surgery",
             "arguments": {
-                "path": apply_path.to_str().unwrap(),
+                "node_id": apply_node,
+                "hash": apply_hash,
                 "target_name": "RawSQLExecution",
                 "replacement_kind": "parameterized_query",
                 "compile": true,
                 "apply": true,
-                "cache": cache.to_str().unwrap(),
+                "cache": apply_cache.to_str().unwrap(),
             }
         }),
     );

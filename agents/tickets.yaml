@@ -7156,8 +7156,8 @@ phases:
         notes: >
           IMPLEMENTED (charter). Stored 6×500 catechism; architect epic + gap research;
           parking lot total triage; LangGraph structural validate node. KERNEL-4201
-          implemented; 4202/4204/4205/4203 pending. mcp_tools_new=0.
-          next_open(52)=KERNEL-4202.
+          and KERNEL-4202 implemented; 4204/4205/4203 pending. mcp_tools_new=0.
+          next_open(52)=KERNEL-4204.
         depends_on: [WORLD-4008, AGENT-3702, CTXPACK-1802]
 
       - id: KERNEL-4201
@@ -7182,16 +7182,21 @@ phases:
         title: bound_path_private (BoundPath in-kernel only; MCP apply pathless)
         epic: KERNEL-4200
         priority: 249
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/19-kernel/KERNEL-4202-bound-path-private-notes.md,
+            docs/project-files/19-kernel/KERNEL-4202-bound-path-private-evidence.json,
+            crates/symbotree-daemon/src/parse_epoch.rs,
             crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/structured_refuse.rs,
           ]
         notes: >
-          PENDING. Before: apply-family accepts/builds path strings. After: BoundPath
-          only from epoch list; string conversion fails to compile; MCP apply has no
-          path field. mcp_tools_new=0.
+          IMPLEMENTED. BoundPath only from epoch_paths(); no From<String>; MCP
+          execute_ast_surgery has no path field (node_id/hash). Hostile JSON
+          refuse_code=apply_path_forbidden. Next: KERNEL-4204 error_id_table_20.
+          mcp_tools_new=0.
         depends_on: [KERNEL-4201]
 
       - id: KERNEL-4203

@@ -13,6 +13,7 @@ use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
 use symbotree_daemon::mission_compiler::{compile_mission, MissionGoal, MATURITY_SHA256_PIN};
+use symbotree_daemon::parse_epoch::note_and_bind_for_apply;
 use symbotree_daemon::platform::{execute_ast_surgery, ExecuteAstSurgeryRequest};
 use symbotree_decoder::{
     default_verify_fixtures, knapsack_evict_b, media_cost_tokens, run_adapter_verify_suite,
@@ -33,7 +34,9 @@ fn media_req(
     budget_tokens: Option<usize>,
 ) -> ExecuteAstSurgeryRequest {
     ExecuteAstSurgeryRequest {
-        path: path.into(),
+        bound_path: Some(note_and_bind_for_apply(path)),
+        node_id: None,
+        hash: None,
         intent_json: None,
         target_name: "n/a".into(),
         replacement_kind: MEDIA_ADAPTER_KIND.into(),
@@ -96,7 +99,9 @@ fn agent_3707_lockfile_mutate_refuse_rate_one() {
         let path_s = path.to_string_lossy().into_owned();
         // Lockfile refuse happens even without media_patch (any mutate attempt).
         let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
-            path: path_s,
+            bound_path: Some(note_and_bind_for_apply(&path_s)),
+            node_id: None,
+            hash: None,
             intent_json: None,
             target_name: "RawSQLExecution".into(),
             replacement_kind: "parameterized_query".into(),

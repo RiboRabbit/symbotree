@@ -4,14 +4,14 @@
   "epic": "KERNEL-4200",
   "errors": [],
   "implemented_children": [
-    "KERNEL-4201"
+    "KERNEL-4201",
+    "KERNEL-4202"
   ],
   "mcp_tools_new": 0,
-  "next_open_52": "KERNEL-4202",
-  "next_open_global": "KERNEL-4202",
+  "next_open_52": "KERNEL-4204",
+  "next_open_global": "KERNEL-4204",
   "ok": true,
   "pending_children": [
-    "KERNEL-4202",
     "KERNEL-4204",
     "KERNEL-4205",
     "KERNEL-4203"

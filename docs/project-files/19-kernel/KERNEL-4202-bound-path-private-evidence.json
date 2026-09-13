@@ -1,0 +1,53 @@
+{
+  "ticket": "KERNEL-4202",
+  "epic": "KERNEL-4200",
+  "status": "implemented",
+  "catechism_name": "bound_path_private",
+  "mcp_tools_new": 0,
+  "claim_bound": "bound_path_from_epoch_list_only_no_from_string_mcp_apply_pathless",
+  "bound_path_private": true,
+  "acceptance": {
+    "from_string_compile_fail": true,
+    "mcp_apply_schema_has_path": false,
+    "mcp_apply_schema_has_node_id_hash": true,
+    "hostile_path_json_refuse_code": "apply_path_forbidden",
+    "missing_epoch_refuse_code": "bound_path_unresolved",
+    "observe_then_apply_by_node_id": true,
+    "maturity_pin_rewritten": false,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/parse_epoch.rs",
+    "type": "BoundPath",
+    "factory": ["try_from_epoch", "try_from_noted"],
+    "hooks": [
+      "execute_ast_surgery_dispatch_path_refuse",
+      "resolve_surgery_bound_path"
+    ],
+    "observe_stays_pathful": ["pack_context", "query_ast_node"]
+  },
+  "ponytail": {
+    "ceiling": "Fluency planned next_call.path on surgery is a hint; MCP refuses the field. Ambiguous multi-path node_id refuses. note_and_bind_for_apply is in-process observe+mint.",
+    "upgrade": "KERNEL-4204 error_id_table_20 freeze of apply_path_forbidden/bound_path_unresolved; KERNEL-4205 digest_id"
+  },
+  "next": "KERNEL-4204",
+  "verified": {
+    "lib_tests": [
+      "parse_epoch::tests::bound_path_mints_only_from_epoch_list",
+      "parse_epoch::tests::bound_path_missing_epoch_list_refuses",
+      "mcp::tests::kernel_4202_execute_ast_surgery_schema_has_no_path",
+      "platform::pack_context_tests::kernel_4202_hostile_path_json_structured_refuse",
+      "platform::pack_context_tests::kernel_4202_missing_epoch_list_refuses",
+      "platform::pack_context_tests::kernel_4202_observe_then_apply_by_node_id"
+    ],
+    "regressions_held": [
+      "parse_epoch::tests::first_parse_is_one_second_same_digest_is_regression",
+      "platform::pack_context_tests::kernel_4201_one_parse_per_epoch_pack_and_query",
+      "test_kernel_catechism_validate"
+    ],
+    "compile_fail_doctest": true,
+    "clippy_daemon_lib_all_targets_d_warnings": true,
+    "sigma_weights_load": 0,
+    "workspace_session_unset_for_tempdir_tests": true
+  }
+}

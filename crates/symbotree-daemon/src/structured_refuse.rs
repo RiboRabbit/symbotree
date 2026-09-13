@@ -64,6 +64,14 @@ pub const LIVE_0007_TICKET: &str = "LIVE-0007";
 /// (LIVE-0011 residual that previously escaped as opaque `-32000`).
 pub const LIVE_0013_TICKET: &str = "LIVE-0013";
 
+/// KERNEL-4202: hostile apply `path` / missing epoch BoundPath. Not yet a
+/// KERNEL-4204 frozen table row — upgrade = `error_id_table_20`.
+pub const KERNEL_4202_TICKET: &str = "KERNEL-4202";
+/// Wire `path`/`paths` on `execute_ast_surgery` — refuse, never coerce.
+pub const APPLY_PATH_FORBIDDEN: &str = "apply_path_forbidden";
+/// Apply selector could not mint a BoundPath from the epoch list.
+pub const BOUND_PATH_UNRESOLVED: &str = "bound_path_unresolved";
+
 /// Session-allowlisted JIT fixture path for USDT inject/attach smoke.
 pub const LIVE_0008_USDT_JIT_FIXTURE: &str = ".symbotree/fixtures/gc_heavy_app.js";
 
@@ -296,6 +304,62 @@ pub fn world_id_blank_refuse(mode: &str) -> Value {
             }
         }),
         Map::new(),
+    )
+}
+
+/// KERNEL-4202: MCP apply JSON still carried a path string.
+pub fn apply_path_forbidden_refuse(hostile_path: &Value) -> Value {
+    let mut extras = Map::new();
+    extras.insert("persisted".into(), json!(false));
+    extras.insert("applied".into(), json!(0));
+    extras.insert("write_pending".into(), json!(false));
+    extras.insert("dry_run".into(), json!(true));
+    extras.insert("hostile_path".into(), hostile_path.clone());
+    extras.insert("bound_path_private".into(), json!(true));
+    extras.insert(
+        "claim_bound_4202".into(),
+        json!(crate::parse_epoch::KERNEL_4202_CLAIM_BOUND),
+    );
+    tool_refuse(
+        "execute_ast_surgery",
+        APPLY_PATH_FORBIDDEN,
+        KERNEL_4202_TICKET,
+        "execute_ast_surgery has no path field; address apply by node_id/hash after observe (KERNEL-4202 bound_path_private)",
+        json!({
+            "action": "observe_then_apply_by_node_id",
+            "next_call": {
+                "tool": "query_ast_node",
+                "note": "KERNEL-4202: MCP apply is pathless. query_ast_node / pack_context still take path (observe). Then execute_ast_surgery with node_id and/or hash only — never path/paths."
+            }
+        }),
+        extras,
+    )
+}
+
+/// KERNEL-4202: no BoundPath could be minted (empty epoch list or no selector).
+pub fn bound_path_unresolved_refuse(reason: impl Into<String>) -> Value {
+    let mut extras = Map::new();
+    extras.insert("persisted".into(), json!(false));
+    extras.insert("applied".into(), json!(0));
+    extras.insert("write_pending".into(), json!(false));
+    extras.insert("bound_path_private".into(), json!(true));
+    extras.insert(
+        "claim_bound_4202".into(),
+        json!(crate::parse_epoch::KERNEL_4202_CLAIM_BOUND),
+    );
+    tool_refuse(
+        "execute_ast_surgery",
+        BOUND_PATH_UNRESOLVED,
+        KERNEL_4202_TICKET,
+        reason,
+        json!({
+            "action": "observe_file_then_retry_with_node_id",
+            "next_call": {
+                "tool": "query_ast_node",
+                "note": "KERNEL-4202: BoundPath is minted only from epoch_paths() after pack/query. Missing epoch list or missing node_id/hash → refuse (not coerce)."
+            }
+        }),
+        extras,
     )
 }
 

@@ -150,6 +150,16 @@ def verify_kernel_catechism(
         if not evidence.is_file():
             errors.append("missing_4201_evidence")
 
+    if ticket_id == "KERNEL-4202":
+        t4202 = phase_tickets.get("KERNEL-4202")
+        if t4202 is None or t4202.needs_work:
+            errors.append("KERNEL-4202_not_implemented")
+        evidence = (
+            root / "docs/project-files/19-kernel/KERNEL-4202-bound-path-private-evidence.json"
+        )
+        if not evidence.is_file():
+            errors.append("missing_4202_evidence")
+
     ok = not errors
     return {
         "ok": ok,

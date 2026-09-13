@@ -40,12 +40,13 @@ def test_phase_52_catalog_shape():
     tickets = {t.id: t for t in catalog.by_phase(PHASE)}
     assert tickets[EPIC].is_done
     assert tickets["KERNEL-4201"].is_done
+    assert tickets["KERNEL-4202"].is_done
     for cid in CHILD_TICKETS:
-        if cid == "KERNEL-4201":
+        if cid in {"KERNEL-4201", "KERNEL-4202"}:
             continue
         assert tickets[cid].needs_work
     nxt = catalog.next_open(PHASE)
-    assert nxt is not None and nxt.id == "KERNEL-4202"
+    assert nxt is not None and nxt.id == "KERNEL-4204"
     global_nxt = catalog.next_open()
     assert is_allowed_successor_next_open(None if global_nxt is None else global_nxt.id)
 
@@ -55,6 +56,14 @@ def test_kernel_4201_implemented_gate():
     result = verify_kernel_catechism(root, ticket_id="KERNEL-4201")
     assert result["ok"] is True, result["errors"]
     assert result["mcp_tools_new"] == 0
+
+
+def test_kernel_4202_implemented_gate():
+    root = _root()
+    result = verify_kernel_catechism(root, ticket_id="KERNEL-4202")
+    assert result["ok"] is True, result["errors"]
+    assert result["mcp_tools_new"] == 0
+    assert result["next_open_52"] == "KERNEL-4204"
 
 
 def test_charter_evidence_roundtrip():

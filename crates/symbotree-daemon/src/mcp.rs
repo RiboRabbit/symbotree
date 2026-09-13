@@ -51,14 +51,26 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 ENGINE-402/403 when smt_gate is true; Stage 4 Deny triggers \
                 O(1) rollback. MCP default dry_run=true returns modified_source \
                 without durable write; pass apply=true to persist. `applied` \
-                never claims durable success when bytes were not written."
+                never claims durable success when bytes were not written. \
+                KERNEL-4202: no `path` argument — address the file by `node_id` \
+                / `hash` after observe (`query_ast_node` / `pack_context`). \
+                Hostile `path`/`paths` JSON → ok=false refuse_code=apply_path_forbidden \
+                (not silent coerce). LIVE-0011: missing name → \
+                refuse_code=surgery_target_not_found."
                 .into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "path": {
+                    "node_id": {
+                        "type": "integer",
+                        "description": "KERNEL-4202: cached Tree-sitter node id from query_ast_node. \
+                            Required with hash when BoundPath is not already in-process. \
+                            Paths stay daemon-side (epoch list)."
+                    },
+                    "hash": {
                         "type": "string",
-                        "description": "Source file path to surgically rewrite"
+                        "description": "KERNEL-4202: structural H_node hex from query_ast_node / pack edit. \
+                            Combined with node_id to mint BoundPath from epoch_paths()."
                     },
                     "intent_json": {
                         "type": "string",
@@ -143,7 +155,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
                         "description": "AGENT-3706: novel splice IR when replacement_kind=ast_splice_v1"
                     }
                 },
-                "required": ["path"]
+                "required": []
             }),
         },
         McpTool {
@@ -1055,5 +1067,37 @@ mod tests {
         assert!(instructions.contains("Bearer token"));
         assert!(instructions.contains("clamped: true"));
         assert_eq!(result["protocolVersion"], MCP_PROTOCOL_VERSION);
+    }
+
+    /// KERNEL-4202: apply/surgery schema is pathless (node_id/hash only).
+    #[test]
+    fn kernel_4202_execute_ast_surgery_schema_has_no_path() {
+        let tool = mcp_tools()
+            .into_iter()
+            .find(|t| t.name == "execute_ast_surgery")
+            .expect("execute_ast_surgery");
+        let props = tool.input_schema["properties"]
+            .as_object()
+            .expect("object schema");
+        assert!(
+            !props.contains_key("path"),
+            "KERNEL-4202: MCP apply must not advertise path: {props:?}"
+        );
+        assert!(
+            !props.contains_key("paths"),
+            "KERNEL-4202: MCP apply must not advertise paths: {props:?}"
+        );
+        assert!(props.contains_key("node_id"), "node_id required in schema");
+        assert!(props.contains_key("hash"), "hash required in schema");
+        let required = tool.input_schema["required"]
+            .as_array()
+            .expect("required array");
+        assert!(
+            !required.iter().any(|v| v.as_str() == Some("path")),
+            "path must not be required"
+        );
+        assert!(tool.description.contains("KERNEL-4202"));
+        assert!(tool.description.contains("apply_path_forbidden"));
+        assert!(tool.description.contains("node_id"));
     }
 }

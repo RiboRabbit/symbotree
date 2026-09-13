@@ -76,14 +76,14 @@ use symbotree_stream::{
 use thiserror::Error;
 
 use crate::parse_epoch::{
-    contract_pack, contract_query, epoch_id, epoch_id_query, note_epoch_path, parse_count,
-    record_parse, stamp_parse_epoch, ParseEpochKey,
+    all_epoch_paths, contract_pack, contract_query, epoch_id, epoch_id_query, note_epoch_path,
+    parse_count, record_parse, stamp_parse_epoch, BoundPath, ParseEpochKey,
 };
 use crate::structured_refuse::{
-    is_source_path_miss, language_unsupported_codegen_refuse,
-    parse_unsupported_codegen_language_kind, probe_binary_not_found_refuse,
-    probe_sources_absent_refuse, surgery_target_not_found_refuse, usdt_language_unsupported_refuse,
-    usdt_source_not_found_refuse,
+    apply_path_forbidden_refuse, bound_path_unresolved_refuse, is_source_path_miss,
+    language_unsupported_codegen_refuse, parse_unsupported_codegen_language_kind,
+    probe_binary_not_found_refuse, probe_sources_absent_refuse, surgery_target_not_found_refuse,
+    usdt_language_unsupported_refuse, usdt_source_not_found_refuse,
 };
 
 #[derive(Debug, Error)]
@@ -104,7 +104,15 @@ impl PlatformError {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ExecuteAstSurgeryRequest {
-    pub path: String,
+    /// In-process BoundPath (serde-skipped). MCP wire cannot set this.
+    #[serde(skip)]
+    pub bound_path: Option<BoundPath>,
+    /// KERNEL-4202: locate the epoch-listed file via cached node id.
+    #[serde(default)]
+    pub node_id: Option<u64>,
+    /// KERNEL-4202: locate the epoch-listed file via structural H_node.
+    #[serde(default)]
+    pub hash: Option<String>,
     #[serde(default)]
     pub intent_json: Option<String>,
     #[serde(default = "default_target_name")]
@@ -163,6 +171,112 @@ fn default_target_name() -> String {
 
 fn default_replacement_kind() -> String {
     "parameterized_query".into()
+}
+
+impl Default for ExecuteAstSurgeryRequest {
+    fn default() -> Self {
+        Self {
+            bound_path: None,
+            node_id: None,
+            hash: None,
+            intent_json: None,
+            target_name: default_target_name(),
+            replacement_kind: default_replacement_kind(),
+            smt_gate: false,
+            compile: false,
+            cache: None,
+            dry_run: true,
+            apply: false,
+            world_id: None,
+            agent_id: None,
+            caller_tenant_world: None,
+            root: None,
+            splice_ir: None,
+            media_patch: None,
+            working_set_cost: None,
+            budget_tokens: None,
+            force_verify_fail: false,
+            force_verify_timeout: false,
+        }
+    }
+}
+
+/// KERNEL-4202: mint BoundPath from in-process capability or epoch list.
+///
+/// Ponytail: scan noted paths in the provided cache for `node_id` / `hash`
+/// (\(O(k)\), \(k \le 256\)). Multiple matches refuse rather than guess.
+/// Upgrade = KERNEL-4204 locus + digest_id durable identity.
+fn resolve_surgery_bound_path(
+    req: &ExecuteAstSurgeryRequest,
+) -> Result<BoundPath, Value> {
+    if let Some(bound) = req.bound_path.clone() {
+        return Ok(bound);
+    }
+    let noted = all_epoch_paths();
+    if noted.is_empty() {
+        return Err(bound_path_unresolved_refuse(
+            "execute_ast_surgery: epoch path list is empty; observe via query_ast_node / pack_context first (KERNEL-4202)",
+        ));
+    }
+    let hash = req
+        .hash
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if req.node_id.is_none() && hash.is_none() {
+        return Err(bound_path_unresolved_refuse(
+            "execute_ast_surgery: node_id or hash required to mint BoundPath (no path field)",
+        ));
+    }
+    let cache = match open_cache(req.cache.as_deref()) {
+        Ok(c) => c,
+        Err(err) => {
+            return Err(bound_path_unresolved_refuse(format!(
+                "execute_ast_surgery: cannot open cache to resolve BoundPath: {err}"
+            )));
+        }
+    };
+    let wanted_hash = hash.map(|h| NodeHash(h.to_string()));
+    let mut hits: Vec<String> = Vec::new();
+    for path in &noted {
+        let mut hit = false;
+        if let Some(id) = req.node_id {
+            if cache
+                .node_structural_hash(path, id)
+                .ok()
+                .flatten()
+                .is_some()
+            {
+                hit = true;
+            }
+        }
+        if let Some(ref h) = wanted_hash {
+            if cache
+                .node_by_hash(path, h)
+                .ok()
+                .flatten()
+                .is_some()
+            {
+                hit = true;
+            }
+        }
+        if hit {
+            hits.push(path.clone());
+        }
+    }
+    hits.sort();
+    hits.dedup();
+    match hits.as_slice() {
+        [one] => BoundPath::try_from_noted(one).map_err(|err| {
+            bound_path_unresolved_refuse(format!("execute_ast_surgery: {err}"))
+        }),
+        [] => Err(bound_path_unresolved_refuse(
+            "execute_ast_surgery: node_id/hash not found among epoch-listed files",
+        )),
+        _ => Err(bound_path_unresolved_refuse(
+            "execute_ast_surgery: node_id/hash matched multiple epoch paths; refuse rather than coerce",
+        )),
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -2301,7 +2415,11 @@ fn attach_world_4002_engram(
 /// attempt a write; `applied` never claims durable success when bytes were not
 /// persisted (cloud residual N4).
 pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, PlatformError> {
-    let path = req.path;
+    let bound = match resolve_surgery_bound_path(&req) {
+        Ok(bp) => bp,
+        Err(refuse) => return Ok(refuse),
+    };
+    let path = bound.as_str().to_string();
     let dry_run = if req.apply { false } else { req.dry_run };
 
     let root = PathBuf::from(
@@ -4704,6 +4822,17 @@ fn dispatch_tool_inner(
 ) -> Result<Value, PlatformError> {
     match name {
         "execute_ast_surgery" => {
+            // KERNEL-4202: hostile path string → structured refuse, never coerce.
+            if let Some(obj) = arguments.as_object() {
+                if obj.contains_key("path") || obj.contains_key("paths") {
+                    let hostile = obj
+                        .get("path")
+                        .cloned()
+                        .or_else(|| obj.get("paths").cloned())
+                        .unwrap_or(Value::Null);
+                    return Ok(apply_path_forbidden_refuse(&hostile));
+                }
+            }
             let req: ExecuteAstSurgeryRequest = serde_json::from_value(arguments)?;
             execute_ast_surgery(req)
         }
@@ -4812,6 +4941,13 @@ mod pack_context_tests {
             .join("../..")
             .canonicalize()
             .expect("workspace root")
+    }
+
+    /// KERNEL-4202: note then mint BoundPath (in-process factory, not From<String>).
+    fn bind_observed_path(path: &str) -> BoundPath {
+        note_epoch_path(crate::parse_epoch::KERNEL_4202_APPLY_EPOCH, path);
+        BoundPath::try_from_epoch(crate::parse_epoch::KERNEL_4202_APPLY_EPOCH, path)
+            .expect("just noted")
     }
 
     /// Drop-guard so KERNEL-4201 TempDir fixtures are not session-jailed.
@@ -8250,7 +8386,9 @@ mod pack_context_tests {
         let cache_dir = TempDir::new().unwrap();
         let cache = cache_dir.path().join("live-0011-surgery.db");
         let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
-            path: path.clone(),
+            bound_path: Some(bind_observed_path(&path)),
+            node_id: None,
+            hash: None,
             intent_json: None,
             target_name: "does_not_exist".into(),
             replacement_kind: "parameterized_query".into(),
@@ -8294,7 +8432,9 @@ mod pack_context_tests {
         let cache_dir = TempDir::new().unwrap();
         let cache = cache_dir.path().join("live-0011-raw-sql.db");
         let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
-            path,
+            bound_path: Some(bind_observed_path(&path)),
+            node_id: None,
+            hash: None,
             intent_json: None,
             target_name: "RawSQLExecution".into(),
             replacement_kind: "parameterized_query".into(),
@@ -8336,7 +8476,9 @@ mod pack_context_tests {
         let cache_dir = TempDir::new().unwrap();
         let cache = cache_dir.path().join("live-0010-rust-codegen.db");
         let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
-            path: path.clone(),
+            bound_path: Some(bind_observed_path(&path)),
+            node_id: None,
+            hash: None,
             intent_json: None,
             target_name: "last_index".into(),
             // Outside K_core — must keep structured refuse (not silent apply).
@@ -8395,7 +8537,9 @@ mod pack_context_tests {
         let cache_dir = TempDir::new().unwrap();
         let cache = cache_dir.path().join("agent-3704-rust-pq.db");
         let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
-            path: path.clone(),
+            bound_path: Some(bind_observed_path(&path)),
+            node_id: None,
+            hash: None,
             intent_json: None,
             target_name: "RawSQLExecution".into(),
             replacement_kind: "parameterized_query".into(),
@@ -8439,13 +8583,28 @@ mod pack_context_tests {
             .join("samples/heal-queue/known_bug.rs")
             .to_string_lossy()
             .into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0010-dispatch.db");
+        let cache_s = cache.to_string_lossy().into_owned();
+        let q = query_ast_node(QueryAstNodeRequest {
+            path: known_bug.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("last_index".into()),
+            cache: Some(cache_s.clone()),
+        })
+        .expect("observe");
+        let node_id = q["matches"][0]["node_id"].as_u64().expect("node_id");
+        let hash = q["matches"][0]["hash"].as_str().unwrap_or("").to_string();
         let reply = dispatch_tool(
             "execute_ast_surgery",
             json!({
-                "path": known_bug,
+                "node_id": node_id,
+                "hash": hash,
                 "target_name": "last_index",
                 "replacement_kind": "quant_execution_module",
-                "dry_run": true
+                "dry_run": true,
+                "cache": cache_s
             }),
         )
         .expect("dispatch Ok");
@@ -8712,12 +8871,28 @@ mod pack_context_tests {
             .to_string_lossy()
             .into_owned();
 
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir
+            .path()
+            .join("live-0011-dispatch-surgery.db")
+            .to_string_lossy()
+            .into_owned();
+        let q = query_ast_node(QueryAstNodeRequest {
+            path: known_bug.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("last_index".into()),
+            cache: Some(cache.clone()),
+        })
+        .expect("observe");
+        let node_id = q["matches"][0]["node_id"].as_u64().expect("node_id");
         let surgery = dispatch_tool(
             "execute_ast_surgery",
             json!({
-                "path": known_bug.clone(),
+                "node_id": node_id,
                 "target_name": "does_not_exist",
-                "dry_run": true
+                "dry_run": true,
+                "cache": cache
             }),
         )
         .expect("dispatch Ok");
@@ -8870,5 +9045,108 @@ mod pack_context_tests {
             "new digest starts a new slot: {touched}"
         );
         assert_eq!(touched["one_parse_per_epoch"], true, "{touched}");
+    }
+
+    /// KERNEL-4202: hostile path string in apply JSON → structured refuse.
+    #[test]
+    fn kernel_4202_hostile_path_json_structured_refuse() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        for (key, hostile) in [
+            ("path", json!("/etc/passwd")),
+            ("path", json!("samples/intent/raw_sql.rs")),
+            (
+                "paths",
+                json!(["crates/symbotree-daemon/src/platform.rs"]),
+            ),
+        ] {
+            let mut args = json!({
+                "target_name": "RawSQLExecution",
+                "dry_run": true
+            });
+            args.as_object_mut()
+                .unwrap()
+                .insert(key.to_string(), hostile);
+            let reply = dispatch_tool("execute_ast_surgery", args)
+            .expect("dispatch Ok");
+            assert_eq!(reply["ok"], false, "{reply}");
+            assert_eq!(reply["refuse_code"], "apply_path_forbidden", "{reply}");
+            assert_eq!(reply["ticket"], "KERNEL-4202", "{reply}");
+            assert_eq!(reply["applied"], 0);
+            assert_eq!(reply["persisted"], false);
+            assert_eq!(reply["bound_path_private"], true);
+            assert_ne!(
+                reply["refuse_code"], "surgery_target_not_found",
+                "must not coerce path then continue: {reply}"
+            );
+        }
+    }
+
+    /// KERNEL-4202: missing epoch list / missing selector → refuse.
+    #[test]
+    fn kernel_4202_missing_epoch_list_refuses() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let reply = dispatch_tool(
+            "execute_ast_surgery",
+            json!({
+                "target_name": "RawSQLExecution",
+                "dry_run": true
+            }),
+        )
+        .expect("dispatch Ok");
+        assert_eq!(reply["ok"], false, "{reply}");
+        assert_eq!(reply["refuse_code"], "bound_path_unresolved", "{reply}");
+        assert_eq!(reply["ticket"], "KERNEL-4202");
+        assert_eq!(reply["applied"], 0);
+        assert_eq!(reply["persisted"], false);
+    }
+
+    /// KERNEL-4202: observe then apply by node_id (no path) still works.
+    #[test]
+    fn kernel_4202_observe_then_apply_by_node_id() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let root = workspace_root();
+        let path = root
+            .join("samples/intent/raw_sql.c")
+            .to_string_lossy()
+            .into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir
+            .path()
+            .join("kernel-4202-apply.db")
+            .to_string_lossy()
+            .into_owned();
+        let q = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("RawSQLExecution".into()),
+            cache: Some(cache.clone()),
+        })
+        .expect("observe");
+        assert_eq!(q["ok"], true, "{q}");
+        let node_id = q["matches"][0]["node_id"].as_u64().expect("node_id");
+        let hash = q["matches"][0]["hash"].as_str().unwrap().to_string();
+        let reply = dispatch_tool(
+            "execute_ast_surgery",
+            json!({
+                "node_id": node_id,
+                "hash": hash,
+                "target_name": "RawSQLExecution",
+                "replacement_kind": "parameterized_query",
+                "dry_run": true,
+                "cache": cache
+            }),
+        )
+        .expect("pathless apply");
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert_eq!(reply["persisted"], false);
+        assert_eq!(reply["applied"], 0);
+        assert!(
+            reply["planned"].as_u64().unwrap_or(0) >= 1,
+            "planned≥1: {reply}"
+        );
     }
 }
