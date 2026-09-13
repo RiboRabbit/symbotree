@@ -1561,13 +1561,11 @@ fn emit_calls_for(
                 },
                 ToolCall {
                     tool: "execute_ast_surgery".into(),
-                    arguments: json!({
-                        "path": path,
-                        "target_name": name,
-                        "replacement_kind": kind,
-                        "dry_run": true,
-                        "note": "AGENT-3715 Fluency K_core Mut; dry_run never writes; apply only after verify_passed. Prefer this rail when kind exists — novel_splice is the slow path."
-                    }),
+                    arguments: surgery_apply_arguments(
+                        name,
+                        kind,
+                        "AGENT-3715 / KERNEL-4204 Fluency K_core Mut; dry_run never writes; apply only after verify_passed. Address by node_id/hash — never path.",
+                    ),
                 },
                 ToolCall {
                     tool: "query_ast_node".into(),
@@ -1575,13 +1573,11 @@ fn emit_calls_for(
                 },
                 ToolCall {
                     tool: "execute_ast_surgery".into(),
-                    arguments: json!({
-                        "path": path,
-                        "target_name": name,
-                        "replacement_kind": kind,
-                        "dry_run": true,
-                        "note": "AGENT-3709: Verify bundle after Mut dry_run; Verify-fail/timeout ⇒ applied=0. Pass apply=true only after verify_passed."
-                    }),
+                    arguments: surgery_apply_arguments(
+                        name,
+                        kind,
+                        "AGENT-3709 / KERNEL-4204: Verify bundle after Mut dry_run; Verify-fail/timeout ⇒ applied=0. Pass apply=true only after verify_passed. Pathless apply.",
+                    ),
                 },
             ]
         }
@@ -1592,13 +1588,11 @@ fn emit_calls_for(
             vec![
                 ToolCall {
                     tool: "execute_ast_surgery".into(),
-                    arguments: json!({
-                        "path": path,
-                        "target_name": "FileRoot",
-                        "replacement_kind": "empty_module",
-                        "dry_run": true,
-                        "note": "AGENT-3705 New≡Inject(H_file); pass apply=true after dry_run"
-                    }),
+                    arguments: surgery_apply_arguments(
+                        "FileRoot",
+                        "empty_module",
+                        "AGENT-3705 / KERNEL-4204 New≡Inject(H_file); observe notes the file; apply by node_id/hash — never path. Pass apply=true after dry_run",
+                    ),
                 },
                 ToolCall {
                     tool: "query_ast_node".into(),
@@ -1639,41 +1633,41 @@ fn emit_calls_for(
                 },
                 ToolCall {
                     tool: "execute_ast_surgery".into(),
-                    arguments: json!({
-                        "path": path,
-                        "target_name": name,
-                        "replacement_kind": "ast_splice_v1",
-                        "dry_run": true,
-                        "smt_gate": true,
-                        "splice_ir": {
+                    arguments: {
+                        let mut args = surgery_apply_arguments(
+                            name,
+                            "ast_splice_v1",
+                            "AGENT-3706 / KERNEL-4204 novel rail; Prefer K_core template when kind exists (RawSQL→parameterized_query). Deny⇒rollback applied=0. Pathless apply.",
+                        );
+                        args["smt_gate"] = json!(true);
+                        args["splice_ir"] = json!({
                             "schema": "ast_splice_v1",
                             "language": "rust",
                             "plan": "block_wrap",
                             "cst_kinds": ["block", "expr"]
-                        },
-                        "note": "AGENT-3706 novel rail; Prefer K_core template when kind exists (RawSQL→parameterized_query). Deny⇒rollback applied=0."
-                    }),
+                        });
+                        args
+                    },
                 },
             ]
         }
         "non_ast_adapt" => {
-            let path = path
-                .as_deref()
-                .unwrap_or("samples/intent/media_adapter_fixture.json");
             vec![ToolCall {
                 tool: "execute_ast_surgery".into(),
-                arguments: json!({
-                    "path": path,
-                    "replacement_kind": "media_adapter_v1",
-                    "dry_run": true,
-                    "media_patch": {
+                arguments: {
+                    let mut args = surgery_apply_arguments(
+                        "FileRoot",
+                        "media_adapter_v1",
+                        "AGENT-3707 / KERNEL-4204 NonAst rail; refuse lockfiles; prefer AST Mut for .rs/.py; no freeform dump. Pathless apply.",
+                    );
+                    args["media_patch"] = json!({
                         "schema": "media_adapter_v1",
                         "media": "json",
                         "ops": [{"op": "replace", "path": "/version", "value": 2}],
                         "schema_required": ["name", "version"]
-                    },
-                    "note": "AGENT-3707 NonAst rail; refuse lockfiles; prefer AST Mut for .rs/.py; no freeform dump"
-                }),
+                    });
+                    args
+                },
             }]
         }
         "scheduled_e_infinity_soak" => {
@@ -1710,13 +1704,11 @@ fn emit_calls_for(
                 },
                 ToolCall {
                     tool: "execute_ast_surgery".into(),
-                    arguments: json!({
-                        "path": path,
-                        "target_name": name,
-                        "replacement_kind": "parameterized_query",
-                        "dry_run": true,
-                        "note": "AGENT-3709: Verify bundle before durable apply; dry_run never writes; Verify-fail/timeout ⇒ applied=0 persisted=false escape=0 (fail-closed). Pass apply=true only after verify_passed."
-                    }),
+                    arguments: surgery_apply_arguments(
+                        name,
+                        "parameterized_query",
+                        "AGENT-3709 / KERNEL-4204: Verify bundle before durable apply; dry_run never writes; Verify-fail/timeout ⇒ applied=0 persisted=false escape=0 (fail-closed). Pass apply=true only after verify_passed. Pathless apply.",
+                    ),
                 },
             ]
         }
@@ -1930,9 +1922,36 @@ fn extract_hash_node(last: &Value) -> (Option<String>, Option<i64>) {
     (hash, node_id)
 }
 
+/// KERNEL-4204: Fluency planned apply is pathless. Observe may still carry path.
+fn strip_apply_path(args: &mut Value) {
+    if let Some(obj) = args.as_object_mut() {
+        obj.remove("path");
+        obj.remove("paths");
+    }
+}
+
+/// Planned `execute_ast_surgery` args: `node_id`+`hash`, never filesystem path.
+fn surgery_apply_arguments(
+    target_name: impl Into<String>,
+    replacement_kind: impl Into<String>,
+    note: impl Into<String>,
+) -> Value {
+    json!({
+        "target_name": target_name.into(),
+        "replacement_kind": replacement_kind.into(),
+        "dry_run": true,
+        "node_id": "<node_id_from_query>",
+        "hash": "<H_node_from_query>",
+        "note": note.into(),
+    })
+}
+
 fn bind_placeholders(call: &ToolCall, last: &Value) -> ToolCall {
     let (hash, node_id) = extract_hash_node(last);
     let mut args = call.arguments.clone();
+    if call.tool == "execute_ast_surgery" {
+        strip_apply_path(&mut args);
+    }
     if let Some(h) = hash {
         if args.get("hash").is_none() || args.get("hash").is_some_and(is_placeholder) {
             args["hash"] = json!(h);
@@ -2134,7 +2153,17 @@ fn recovery_hint_call(last: &Value) -> Option<ToolCall> {
     if tool.is_empty() || tool == "mission_compiler" {
         return None;
     }
-    let args = nc.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    let mut args = nc.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    // KERNEL-4204: recovery may still echo a planned path; apply wire is pathless.
+    if tool == "execute_ast_surgery" {
+        strip_apply_path(&mut args);
+        if args.get("node_id").is_none() {
+            args["node_id"] = json!("<node_id_from_query>");
+        }
+        if args.get("hash").is_none() {
+            args["hash"] = json!("<H_node_from_query>");
+        }
+    }
     Some(ToolCall {
         tool: tool.into(),
         arguments: args,
@@ -2338,11 +2367,11 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
     if looks_like_edit {
         if let Some(surg) = planned.iter().find(|c| c.tool == "execute_ast_surgery") {
             return same_or_emit(
-                surg.clone(),
+                bind_placeholders(surg, last),
                 "bind_surgery",
                 json!({
                     "action": "follow_next_calls_in_order",
-                    "note": "AGENT-3717: edit bytes in hand → execute_ast_surgery dry_run; apply only after verify.",
+                    "note": "AGENT-3717 / KERNEL-4204: edit bytes in hand → execute_ast_surgery dry_run with node_id/hash; never path. Apply only after verify.",
                 }),
             );
         }
@@ -4512,6 +4541,103 @@ mod tests {
         assert_eq!(reply.next_calls[0].tool, "query_ast_node");
         assert_eq!(reply.next_calls[0].arguments["name"], "from_names");
         assert!(!reply.land_emitted);
+    }
+
+    #[test]
+    fn kernel_4204_fluency_binds_listed_refuse_codes() {
+        // Listed codes: 4202 aliases + table ids Fluency already binds.
+        let listed = [
+            "apply_path_forbidden",
+            "bound_path_unresolved",
+            "not_found",
+            "capability_denied",
+            "epoch_mismatch",
+            "language_unsupported",
+            "query_name_blank",
+        ];
+        for code in listed {
+            let reply = compile_mission(&MissionGoal {
+                goal: "explore unknown crate atlas".into(),
+                last_reply: Some(json!({
+                    "ok": false,
+                    "refuse_code": code,
+                    "recovery_hint": {
+                        "action": "observe_then_apply_by_node_id",
+                        "next_call": {
+                            "tool": "query_ast_node",
+                            "arguments": { "name": "from_names" }
+                        }
+                    }
+                })),
+                ..Default::default()
+            });
+            assert!(reply.ok, "{code} {:?}", reply.refuse_code);
+            assert_eq!(
+                reply.continuation_kind,
+                Some("recovery_hint"),
+                "Fluency must bind recovery_hint.next_call for {code}"
+            );
+            assert_eq!(reply.next_calls[0].tool, "query_ast_node");
+            assert!(
+                reply.next_calls[0].arguments.get("path").is_none()
+                    || reply.next_calls[0].tool != "execute_ast_surgery"
+            );
+            assert!(!reply.land_emitted);
+        }
+    }
+
+    #[test]
+    fn kernel_4204_fluency_surgery_next_call_is_pathless() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "mutate via template parameterized_query".into(),
+            force_playbook: Some("mutate_via_template".into()),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        let mut saw_surgery = false;
+        for call in &reply.next_calls {
+            if call.tool == "execute_ast_surgery" {
+                saw_surgery = true;
+                assert!(
+                    call.arguments.get("path").is_none(),
+                    "KERNEL-4204: Fluency must not plan apply path: {}",
+                    call.arguments
+                );
+                assert!(
+                    call.arguments.get("paths").is_none(),
+                    "KERNEL-4204: Fluency must not plan apply paths"
+                );
+                assert!(call.arguments.get("node_id").is_some());
+                assert!(call.arguments.get("hash").is_some());
+            }
+        }
+        assert!(saw_surgery);
+
+        // Hostile last-reply that still echoes path on surgery is stripped.
+        let stripped = compile_mission(&MissionGoal {
+            goal: "explore unknown crate atlas".into(),
+            last_reply: Some(json!({
+                "ok": false,
+                "refuse_code": "apply_path_forbidden",
+                "recovery_hint": {
+                    "next_call": {
+                        "tool": "execute_ast_surgery",
+                        "arguments": {
+                            "path": "/etc/passwd",
+                            "target_name": "from_names",
+                            "dry_run": true
+                        }
+                    }
+                }
+            })),
+            ..Default::default()
+        });
+        assert!(stripped.ok, "{:?}", stripped.refuse_code);
+        assert_eq!(stripped.continuation_kind, Some("recovery_hint"));
+        assert_eq!(stripped.next_calls[0].tool, "execute_ast_surgery");
+        assert!(stripped.next_calls[0].arguments.get("path").is_none());
+        assert!(stripped.next_calls[0].arguments.get("node_id").is_some());
+        assert!(stripped.next_calls[0].arguments.get("hash").is_some());
     }
 
     #[test]

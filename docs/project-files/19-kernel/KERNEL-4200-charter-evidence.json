@@ -5,14 +5,14 @@
   "errors": [],
   "implemented_children": [
     "KERNEL-4201",
-    "KERNEL-4202"
+    "KERNEL-4202",
+    "KERNEL-4204"
   ],
   "mcp_tools_new": 0,
-  "next_open_52": "KERNEL-4204",
-  "next_open_global": "KERNEL-4204",
+  "next_open_52": "KERNEL-4205",
+  "next_open_global": "KERNEL-4205",
   "ok": true,
   "pending_children": [
-    "KERNEL-4204",
     "KERNEL-4205",
     "KERNEL-4203"
   ],
