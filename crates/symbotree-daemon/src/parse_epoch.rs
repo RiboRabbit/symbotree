@@ -1,5 +1,5 @@
 //! KERNEL-4201 `one_parse_per_epoch` + KERNEL-4202 `bound_path_private`
-//! + KERNEL-4205 `digest_id_required`.
+//! + KERNEL-4205 `digest_id_required` + CTXPACK-4301 `first_tool_telemetry`.
 //!
 //! One Tree-sitter parse per `(file, contract, epoch, digest)`. Warm hash
 //! hits (CTXPACK-2102 / OPT-query-warm-parse-skip) memo the tree and must
@@ -17,7 +17,7 @@
 //! Ponytail: process-local `Mutex<HashMap>` like the existing warm-tree LRU.
 //! Ceiling: digest is in-process (not durable across daemons); omitted-horizon
 //! sketch uses reply honesty fields, not a Merkle of dropped NodeHash values.
-//! Upgrade = KERNEL-4203 `public_bin_no_mutator` (plane `nm`).
+//! Upgrade = CTXPACK-4302 histogram / 4305 flag-off refuse (Phase 52 hang-off only).
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -43,6 +43,14 @@ pub const KERNEL_4205_TICKET: &str = "KERNEL-4205";
 /// Honesty claim: one digest_id per reply; get_session once; mismatch fail-closed.
 pub const KERNEL_4205_CLAIM_BOUND: &str =
     "one_digest_id_per_reply_get_session_once_schema_mismatch_fail_closed";
+
+/// CTXPACK-4301 / PARK-S1-2 catalog id.
+pub const CTXPACK_4301_TICKET: &str = "CTXPACK-4301";
+/// Honesty: first tool × tokens-per-goal; `would_refuse` is shadow-only.
+pub const CTXPACK_4301_CLAIM_BOUND: &str =
+    "first_tool_per_goal_tokens_per_goal_would_refuse_shadow_never_refuses";
+/// Catechism §498 size floor. Ticket 5 will refuse above this; ticket 1 only logs.
+pub const RAW_REFUSE_BYTE_FLOOR: u64 = 8 * 1024;
 
 const LEDGER_CAP: usize = 256;
 const PATH_CAP: usize = 256;
@@ -392,6 +400,148 @@ pub fn stamp_digest_id(payload: &mut Value, key: &ParseEpochKey) {
             );
         }
     }
+    stamp_first_tool_telemetry(payload, session);
+}
+
+#[derive(Debug, Clone, Default)]
+struct FirstToolState {
+    first_tool: Option<String>,
+    tokens_per_goal: u64,
+    would_refuse: bool,
+    would_refuse_count: u64,
+}
+
+fn first_tool_ledger() -> &'static Mutex<HashMap<String, FirstToolState>> {
+    static LEDGER: OnceLock<Mutex<HashMap<String, FirstToolState>>> = OnceLock::new();
+    LEDGER.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn with_first_tool<R>(session: &str, f: impl FnOnce(&mut FirstToolState) -> R) -> R {
+    let mut g = first_tool_ledger()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if g.len() >= LEDGER_CAP && !g.contains_key(session) {
+        g.clear();
+    }
+    let entry = g.entry(session.to_string()).or_default();
+    f(entry)
+}
+
+/// Record the first MCP tool for `session`. Later tools do not overwrite.
+pub fn note_first_tool(session: &str, tool: &str) {
+    if tool.is_empty() {
+        return;
+    }
+    with_first_tool(session, |state| {
+        if state.first_tool.is_none() {
+            state.first_tool = Some(tool.to_string());
+        }
+    });
+}
+
+/// Accumulate billed tokens for the goal. Monotone.
+pub fn add_tokens_per_goal(session: &str, n: u64) {
+    if n == 0 {
+        return;
+    }
+    with_first_tool(session, |state| {
+        state.tokens_per_goal = state.tokens_per_goal.saturating_add(n);
+    });
+}
+
+/// Shadow fire: set the bit and increment. Never changes reply `ok`.
+pub fn note_would_refuse(session: &str, fired: bool) {
+    if !fired {
+        return;
+    }
+    with_first_tool(session, |state| {
+        state.would_refuse = true;
+        state.would_refuse_count = state.would_refuse_count.saturating_add(1);
+    });
+}
+
+/// Catechism §498 predicate. Ticket 5 will refuse; ticket 1 only measures.
+pub fn shadow_would_refuse_raw(
+    language: Option<&str>,
+    byte_len: u64,
+    explicit_verbatim: bool,
+    pack_context_available: bool,
+) -> bool {
+    packable_language(language)
+        && byte_len > RAW_REFUSE_BYTE_FLOOR
+        && !explicit_verbatim
+        && pack_context_available
+}
+
+/// Packable iff the language is a recognized (non-unknown) Tree-sitter row.
+pub fn packable_language(language: Option<&str>) -> bool {
+    match language.map(str::trim).filter(|s| !s.is_empty()) {
+        None => false,
+        Some(lang) => !lang.eq_ignore_ascii_case("unknown"),
+    }
+}
+
+pub fn peek_first_tool(session: &str) -> Option<String> {
+    with_first_tool(session, |state| state.first_tool.clone())
+}
+
+pub fn peek_tokens_per_goal(session: &str) -> u64 {
+    with_first_tool(session, |state| state.tokens_per_goal)
+}
+
+pub fn peek_would_refuse(session: &str) -> bool {
+    with_first_tool(session, |state| state.would_refuse)
+}
+
+pub fn peek_would_refuse_count(session: &str) -> u64 {
+    with_first_tool(session, |state| state.would_refuse_count)
+}
+
+fn write_first_tool_fields(payload: &mut Value, session: &str) {
+    let (first_tool, tokens, would_refuse, would_refuse_count) = with_first_tool(session, |state| {
+        (
+            state.first_tool.clone(),
+            state.tokens_per_goal,
+            state.would_refuse,
+            state.would_refuse_count,
+        )
+    });
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert(
+            "first_tool".into(),
+            json!(first_tool.as_deref().unwrap_or("")),
+        );
+        obj.insert("tokens_per_goal".into(), json!(tokens));
+        obj.insert("would_refuse".into(), json!(would_refuse));
+        obj.insert("would_refuse_count".into(), json!(would_refuse_count));
+        obj.insert("first_tool_ticket".into(), json!(CTXPACK_4301_TICKET));
+        obj.insert(
+            "first_tool_claim_bound".into(),
+            json!(CTXPACK_4301_CLAIM_BOUND),
+        );
+        if let Some(gs) = obj.get_mut("get_session").and_then(Value::as_object_mut) {
+            gs.insert(
+                "first_tool".into(),
+                json!(first_tool.as_deref().unwrap_or("")),
+            );
+            gs.insert("tokens_per_goal".into(), json!(tokens));
+            gs.insert("would_refuse".into(), json!(would_refuse));
+            gs.insert("would_refuse_count".into(), json!(would_refuse_count));
+        }
+    }
+}
+
+/// Stamp CTXPACK-4301 honesty. Adds this reply's tokens once; never refuses.
+pub fn stamp_first_tool_telemetry(payload: &mut Value, session: &str) {
+    if payload.get("first_tool_ticket").is_none() {
+        let tokens = payload
+            .get("stream_tokens")
+            .and_then(Value::as_u64)
+            .or_else(|| payload.get("raw_tokens").and_then(Value::as_u64))
+            .unwrap_or(0);
+        add_tokens_per_goal(session, tokens);
+    }
+    write_first_tool_fields(payload, session);
 }
 
 /// Test isolation: drop process-local counters.
@@ -403,6 +553,9 @@ pub fn reset_parse_epoch_ledger() {
         g.clear();
     }
     if let Ok(mut g) = get_session_registry().lock() {
+        g.clear();
+    }
+    if let Ok(mut g) = first_tool_ledger().lock() {
         g.clear();
     }
 }
@@ -581,5 +734,79 @@ mod tests {
             "control plane paid once: {second}"
         );
         assert_eq!(first["digest_id"], second["digest_id"]);
+    }
+
+    #[test]
+    fn ctxpack_4301_first_tool_not_overwritten() {
+        reset_parse_epoch_ledger();
+        let session = "habit-4301-first";
+        note_first_tool(session, "pack_context");
+        note_first_tool(session, "query_ast_node");
+        assert_eq!(peek_first_tool(session).as_deref(), Some("pack_context"));
+    }
+
+    #[test]
+    fn ctxpack_4301_tokens_per_goal_is_monotone() {
+        reset_parse_epoch_ledger();
+        let session = "habit-4301-tokens";
+        add_tokens_per_goal(session, 10);
+        add_tokens_per_goal(session, 7);
+        assert_eq!(peek_tokens_per_goal(session), 17);
+        add_tokens_per_goal(session, 0);
+        assert_eq!(peek_tokens_per_goal(session), 17);
+    }
+
+    #[test]
+    fn ctxpack_4301_would_refuse_shadow_does_not_refuse() {
+        reset_parse_epoch_ledger();
+        let session = "habit-4301-shadow";
+        assert!(shadow_would_refuse_raw(
+            Some("rust"),
+            RAW_REFUSE_BYTE_FLOOR + 1,
+            false,
+            true
+        ));
+        assert!(!shadow_would_refuse_raw(
+            Some("rust"),
+            RAW_REFUSE_BYTE_FLOOR,
+            false,
+            true
+        ));
+        assert!(!shadow_would_refuse_raw(
+            Some("rust"),
+            RAW_REFUSE_BYTE_FLOOR + 1,
+            true,
+            true
+        ));
+        assert!(!shadow_would_refuse_raw(
+            Some("unknown"),
+            RAW_REFUSE_BYTE_FLOOR + 1,
+            false,
+            true
+        ));
+        assert!(!shadow_would_refuse_raw(
+            Some("rust"),
+            RAW_REFUSE_BYTE_FLOOR + 1,
+            false,
+            false
+        ));
+        note_would_refuse(session, true);
+        let mut payload = json!({"ok": true, "stream_tokens": 12});
+        note_first_tool(session, "pack_context");
+        stamp_first_tool_telemetry(&mut payload, session);
+        assert_eq!(payload["ok"], true, "shadow must not refuse: {payload}");
+        assert_eq!(payload["would_refuse"], true, "{payload}");
+        assert_eq!(payload["would_refuse_count"], 1, "{payload}");
+        assert_eq!(payload["first_tool"], "pack_context");
+        assert_eq!(payload["tokens_per_goal"], 12);
+        assert_eq!(payload["first_tool_ticket"], CTXPACK_4301_TICKET);
+        assert!(
+            !payload.to_string().contains("CVE"),
+            "kinds+counts only; no security-name claims: {payload}"
+        );
+        assert!(
+            !payload.to_string().to_ascii_lowercase().contains("vulnerab"),
+            "no vulnerability claims: {payload}"
+        );
     }
 }

@@ -3,7 +3,9 @@
 **Rule (Set 5 §491–§497):** parking has **no dates** and is not a roadmap.  
 If an idea is not one of KERNEL-4201..4205, it lives here or as a **red grep**. Triage is total.
 
-**Phase 52 close (KERNEL-4203):** the five children are shipped. Nothing here is promoted. Do **not** open a sixth Phase-52 ticket.
+**Phase 52 close (KERNEL-4203):** the five children are shipped. Do **not** open a sixth Phase-52 ticket.
+
+**Phase 53 (CTXPACK-4300):** Set 1 habit five promoted here as **exactly five** tickets. §B–§E stay parked.
 
 **Tattoo reminder:** Bytes only at the splice, structure everywhere else.
 
@@ -11,15 +13,15 @@ If an idea is not one of KERNEL-4201..4205, it lives here or as a **red grep**. 
 
 ## A. Set 1 habit five (next release candidate, not Phase 52)
 
-| Park id | Name | One-line aim | Touched area |
-|---------|------|--------------|--------------|
-| PARK-S1-1 | omitted_kinds_histogram | Top-5 omitted Tree-sitter kinds + other_count; no security-name claims | `stream` / pack reply |
-| PARK-S1-2 | first_tool_telemetry | Daemon counters of first tool per goal × tokens-per-goal | daemon session |
-| PARK-S1-3 | session_pack_reuse | Cache hit when digest+threshold+context match; touch-miss / no-touch-hit tests | pack session |
-| PARK-S1-4 | use_pack_context_refuse | Refuse raw of packable ∧ >8KB ∧ not carve-out; recovery_hint = exact pack call | platform dispatch |
-| PARK-S1-5 | would_have_raw_tokens | One integer counterfactual on pack reply / session | pack honesty fields |
+| Park id | Name | Catalog | Status |
+|---------|------|---------|--------|
+| PARK-S1-2 | first_tool_telemetry | CTXPACK-4301 | **implemented** (this phase; shadow `would_refuse`) |
+| PARK-S1-1 | omitted_kinds_histogram | CTXPACK-4302 | chartered, pending |
+| PARK-S1-3 | session_pack_reuse | CTXPACK-4303 | chartered, pending |
+| PARK-S1-5 | would_have_raw_tokens | CTXPACK-4304 | chartered, pending |
+| PARK-S1-4 | use_pack_context_refuse | CTXPACK-4305 | chartered, pending (flag-off; alias existing ErrorId) |
 
-Ship predicate: Phase 52 K1–K5 green; then open a new phase with **at most five** of these (likely all five as CTXPACK-27xx).
+Ship order: 4301 → 4302 → 4303 → 4304 → 4305. No sixth habit child. Not CTXPACK-2700. Phase 52 `next_open` stays empty.
 
 ---
 
