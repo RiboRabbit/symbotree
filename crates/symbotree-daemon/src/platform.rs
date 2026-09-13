@@ -9732,7 +9732,9 @@ mod pack_context_tests {
         let file = dir.path().join("reuse.py");
         let mut body = format!("def {marker}():\n    return 0\n");
         for i in 0..24 {
-            body.push_str(&format!("def helper_{marker}_{i}():\n    x = {i}\n    return x\n"));
+            body.push_str(&format!(
+                "def helper_{marker}_{i}():\n    x = {i}\n    return x\n"
+            ));
         }
         std::fs::write(&file, &body).unwrap();
         let cache = dir.path().join("habit-4303.db");
@@ -9791,7 +9793,9 @@ mod pack_context_tests {
             assert!(kinds.len() <= crate::parse_epoch::OMITTED_KINDS_TOP_N);
             for row in kinds {
                 let kind = row["kind"].as_str().unwrap_or("");
-                assert!(!crate::parse_epoch::omitted_kind_slot_is_security_claim(kind));
+                assert!(!crate::parse_epoch::omitted_kind_slot_is_security_claim(
+                    kind
+                ));
             }
         }
         let dumped = second.to_string();

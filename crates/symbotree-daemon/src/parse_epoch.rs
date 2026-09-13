@@ -697,11 +697,7 @@ fn with_pack_reuse<R>(
 }
 
 /// Hit when the same 4205 content digest ‖ cutoff ‖ schema was already packed.
-pub fn lookup_session_pack(
-    digest: &str,
-    cutoff: f64,
-    schema: &str,
-) -> Option<CachedSessionPack> {
+pub fn lookup_session_pack(digest: &str, cutoff: f64, schema: &str) -> Option<CachedSessionPack> {
     with_pack_reuse(digest, cutoff, schema, |g, key| g.get(&key).cloned())
 }
 
