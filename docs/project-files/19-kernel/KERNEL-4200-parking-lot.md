@@ -51,7 +51,7 @@ certify, novel-in-private, per-file locks, span retention, Dijkstra, LSP client 
 - Open ranker trait implementable outside kernel  
 - Debug dumps that print structure/source on public edge  
 - Error snippets / heal diffs / gate dumps leaking source on public  
-- Pathful apply after BoundPath ships (should be compile-impossible). KERNEL-4202 closed MCP `execute_ast_surgery.path`; remaining pathful mutators (USDT `write`, heal ingest) stay parked as this red-grep. Fluency planned `next_call.path` on surgery is a hint until KERNEL-4204.
+- Pathful apply after BoundPath ships (should be compile-impossible). KERNEL-4202 closed MCP `execute_ast_surgery.path`; KERNEL-4204 froze Fluency apply `next_call` as `node_id`+`hash`. Remaining pathful mutators (USDT `write`, heal ingest) stay parked as this red-grep.
 
 ---
 

@@ -1,0 +1,83 @@
+{
+  "ticket": "KERNEL-4204",
+  "epic": "KERNEL-4200",
+  "status": "implemented",
+  "catechism_name": "error_id_table_20",
+  "mcp_tools_new": 0,
+  "claim_bound": "exactly_20_refuse_ids_enum_bijection_one_soak_each_no_silent_append",
+  "error_id_table_20": true,
+  "cap": 20,
+  "canonical_ids": [
+    "capability_denied",
+    "skip_matched",
+    "deadline_exceeded",
+    "rss_guard",
+    "node_limit",
+    "epoch_mismatch",
+    "context_loss",
+    "clamped",
+    "same_payload_retry",
+    "not_found",
+    "no_supported_match",
+    "stale_hash",
+    "verify_failed",
+    "gate_unavailable",
+    "apply_shed",
+    "schema_mismatch",
+    "session_reset",
+    "path_out_of_workspace",
+    "language_unsupported",
+    "build_mismatch"
+  ],
+  "aliases": {
+    "apply_path_forbidden": "capability_denied",
+    "bound_path_unresolved": "epoch_mismatch",
+    "surgery_target_not_found": "not_found",
+    "probe_binary_not_found": "not_found",
+    "probe_sources_absent": "not_found",
+    "roam_focus_absent": "not_found",
+    "usdt_source_not_found": "not_found",
+    "language_unsupported_codegen": "language_unsupported",
+    "usdt_language_unsupported": "language_unsupported",
+    "land_budget_floor": "node_limit",
+    "world_id_blank": "schema_mismatch",
+    "query_name_blank": "schema_mismatch",
+    "roam_focus_not_file": "path_out_of_workspace"
+  },
+  "non_table_strings": [
+    "goal_blank",
+    "land_on_known_symbol",
+    "playbook_stub_not_yet",
+    "mission_mcp_locked"
+  ],
+  "acceptance": {
+    "enum_table_bijection": true,
+    "soak_count": 20,
+    "fluency_binds_listed_codes": true,
+    "fluency_surgery_next_call_pathless": true,
+    "apply_path_forbidden_wire_stable": true,
+    "bound_path_unresolved_wire_stable": true,
+    "live_0010_0011_wire_stable": true,
+    "maturity_pin_rewritten": false,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/structured_refuse.rs",
+    "enum": "ErrorId",
+    "table": "docs/project-files/19-kernel/KERNEL-4204-error-id-table-20.json",
+    "canonicalizer": "canonical_error_id",
+    "fluency": "pathless execute_ast_surgery next_call (node_id+hash)"
+  },
+  "ponytail": {
+    "ceiling": "Constructed soaks for ids without live dispatch. LIVE constructors keep alias wire strings. Fluency compiler-internal refuses stay non-table.",
+    "upgrade": "KERNEL-4205 digest_id_required reuses schema_mismatch; KERNEL-4203 plane nm last"
+  },
+  "next": "KERNEL-4205",
+  "verified": {
+    "lib_tests": [],
+    "regressions_held": [],
+    "catalog_next_open_52": "KERNEL-4205",
+    "sigma_weights_load": 0,
+    "workspace_session_unset_for_tempdir_tests": true
+  }
+}

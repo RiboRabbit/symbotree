@@ -160,6 +160,19 @@ def verify_kernel_catechism(
         if not evidence.is_file():
             errors.append("missing_4202_evidence")
 
+    if ticket_id == "KERNEL-4204":
+        t4204 = phase_tickets.get("KERNEL-4204")
+        if t4204 is None or t4204.needs_work:
+            errors.append("KERNEL-4204_not_implemented")
+        evidence = (
+            root / "docs/project-files/19-kernel/KERNEL-4204-error-id-table-20-evidence.json"
+        )
+        table = root / "docs/project-files/19-kernel/KERNEL-4204-error-id-table-20.json"
+        if not evidence.is_file():
+            errors.append("missing_4204_evidence")
+        if not table.is_file():
+            errors.append("missing_4204_table")
+
     ok = not errors
     return {
         "ok": ok,

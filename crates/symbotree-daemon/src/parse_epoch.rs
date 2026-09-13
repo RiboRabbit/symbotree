@@ -11,8 +11,9 @@
 //!
 //! Ponytail: process-local `Mutex<HashMap>` like the existing warm-tree LRU.
 //! Ceiling: not durable across processes; upgrade = 4205 `digest_id` +
-//! `get_session` control plane. Fluency planned `next_call.path` on surgery
-//! stays a recovery hint until KERNEL-4204 freezes the 20-id table.
+//! `get_session` control plane. KERNEL-4204 froze Fluency apply `next_call`
+//! as `node_id`+`hash` (never `path`); `apply_path_forbidden` /
+//! `bound_path_unresolved` alias `capability_denied` / `epoch_mismatch`.
 
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};

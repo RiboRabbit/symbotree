@@ -7156,8 +7156,8 @@ phases:
         notes: >
           IMPLEMENTED (charter). Stored 6×500 catechism; architect epic + gap research;
           parking lot total triage; LangGraph structural validate node. KERNEL-4201
-          and KERNEL-4202 implemented; 4204/4205/4203 pending. mcp_tools_new=0.
-          next_open(52)=KERNEL-4204.
+          and KERNEL-4202 and KERNEL-4204 implemented; 4205/4203 pending.
+          mcp_tools_new=0. next_open(52)=KERNEL-4205.
         depends_on: [WORLD-4008, AGENT-3702, CTXPACK-1802]
 
       - id: KERNEL-4201
@@ -7219,17 +7219,21 @@ phases:
         title: error_id_table_20 (frozen refuse codes + soak lockstep CI)
         epic: KERNEL-4200
         priority: 250
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/19-kernel/KERNEL-4204-error-id-table-20-notes.md,
+            docs/project-files/19-kernel/KERNEL-4204-error-id-table-20.json,
+            docs/project-files/19-kernel/KERNEL-4204-error-id-table-20-evidence.json,
             crates/symbotree-daemon/src/structured_refuse.rs,
+            crates/symbotree-daemon/src/mission_compiler.rs,
           ]
         notes: >
-          PENDING. Before: per-tool prose errors. After: twenty frozen refuse ids each
-          with one soak; CI red if enum and soak table diverge. Agents key refuse_code.
-          mcp_tools_new=0.
-        depends_on: [KERNEL-4201]
+          IMPLEMENTED. Twenty frozen ErrorId rows (Set 4 §108) + JSON table bijection;
+          one soak each; LIVE-*/4202 wires alias (apply_path_forbidden→capability_denied,
+          bound_path_unresolved→epoch_mismatch). Fluency apply next_call is node_id+hash.
+          Next: KERNEL-4205 digest_id_required. mcp_tools_new=0.
+        depends_on: [KERNEL-4201, KERNEL-4202]
 
       - id: KERNEL-4205
         title: digest_id_required (one digest per reply; get_session amortizes control plane)

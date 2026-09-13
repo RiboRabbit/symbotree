@@ -1,0 +1,134 @@
+{
+  "ticket": "KERNEL-4204",
+  "cap": 20,
+  "source": "Set 4 §108 / Set 5 §496–§498",
+  "claim_bound": "exactly_20_refuse_ids_enum_bijection_one_soak_each_no_silent_append",
+  "ids": [
+    {
+      "id": "capability_denied",
+      "recovery": "never",
+      "aliases": ["apply_path_forbidden"],
+      "soak": "hostile_apply_path_json"
+    },
+    {
+      "id": "skip_matched",
+      "recovery": "never",
+      "aliases": [],
+      "soak": "constructed_skip_matched"
+    },
+    {
+      "id": "deadline_exceeded",
+      "recovery": "wait",
+      "aliases": [],
+      "soak": "constructed_deadline_exceeded"
+    },
+    {
+      "id": "rss_guard",
+      "recovery": "wait",
+      "aliases": [],
+      "soak": "constructed_rss_guard"
+    },
+    {
+      "id": "node_limit",
+      "recovery": "narrow",
+      "aliases": ["land_budget_floor"],
+      "soak": "land_budget_floor_alias"
+    },
+    {
+      "id": "epoch_mismatch",
+      "recovery": "repack",
+      "aliases": ["bound_path_unresolved"],
+      "soak": "missing_epoch_bound_path"
+    },
+    {
+      "id": "context_loss",
+      "recovery": "narrow",
+      "aliases": [],
+      "soak": "constructed_context_loss"
+    },
+    {
+      "id": "clamped",
+      "recovery": "narrow",
+      "aliases": [],
+      "soak": "constructed_clamped"
+    },
+    {
+      "id": "same_payload_retry",
+      "recovery": "never",
+      "aliases": [],
+      "soak": "fluency_same_payload_retry"
+    },
+    {
+      "id": "not_found",
+      "recovery": "repack",
+      "aliases": [
+        "surgery_target_not_found",
+        "probe_binary_not_found",
+        "probe_sources_absent",
+        "roam_focus_absent",
+        "usdt_source_not_found"
+      ],
+      "soak": "surgery_named_miss"
+    },
+    {
+      "id": "no_supported_match",
+      "recovery": "never",
+      "aliases": [],
+      "soak": "constructed_no_supported_match"
+    },
+    {
+      "id": "stale_hash",
+      "recovery": "repack",
+      "aliases": [],
+      "soak": "constructed_stale_hash"
+    },
+    {
+      "id": "verify_failed",
+      "recovery": "recompile",
+      "aliases": [],
+      "soak": "constructed_verify_failed"
+    },
+    {
+      "id": "gate_unavailable",
+      "recovery": "wait",
+      "aliases": [],
+      "soak": "constructed_gate_unavailable"
+    },
+    {
+      "id": "apply_shed",
+      "recovery": "wait",
+      "aliases": [],
+      "soak": "constructed_apply_shed"
+    },
+    {
+      "id": "schema_mismatch",
+      "recovery": "repack",
+      "aliases": ["world_id_blank", "query_name_blank"],
+      "soak": "world_id_blank_alias"
+    },
+    {
+      "id": "session_reset",
+      "recovery": "repack",
+      "aliases": [],
+      "soak": "constructed_session_reset"
+    },
+    {
+      "id": "path_out_of_workspace",
+      "recovery": "never",
+      "aliases": ["roam_focus_not_file"],
+      "soak": "roam_directory_focus"
+    },
+    {
+      "id": "language_unsupported",
+      "recovery": "never",
+      "aliases": ["language_unsupported_codegen", "usdt_language_unsupported"],
+      "soak": "codegen_template_miss"
+    },
+    {
+      "id": "build_mismatch",
+      "recovery": "recompile",
+      "aliases": [],
+      "soak": "constructed_build_mismatch"
+    }
+  ]
+}

@@ -72,6 +72,244 @@ pub const APPLY_PATH_FORBIDDEN: &str = "apply_path_forbidden";
 /// Apply selector could not mint a BoundPath from the epoch list.
 pub const BOUND_PATH_UNRESOLVED: &str = "bound_path_unresolved";
 
+/// KERNEL-4204: Set 4 §108 frozen twenty. Growth is a new ticket, not silent append.
+pub const KERNEL_4204_TICKET: &str = "KERNEL-4204";
+/// Phase-52 owned cap. A 21st variant without a new ticket must fail CI.
+pub const ERROR_ID_CAP: usize = 20;
+/// Machine table (enum ↔ rows bijection). `include_str` so CI sees the bytes.
+pub const ERROR_ID_TABLE_JSON: &str =
+    include_str!("../../../docs/project-files/19-kernel/KERNEL-4204-error-id-table-20.json");
+
+/// Phase-52 owned refuse identities (Set 4 §108). LIVE-* / 4202 wires alias these.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ErrorId {
+    CapabilityDenied,
+    SkipMatched,
+    DeadlineExceeded,
+    RssGuard,
+    NodeLimit,
+    EpochMismatch,
+    ContextLoss,
+    Clamped,
+    SamePayloadRetry,
+    NotFound,
+    NoSupportedMatch,
+    StaleHash,
+    VerifyFailed,
+    GateUnavailable,
+    ApplyShed,
+    SchemaMismatch,
+    SessionReset,
+    PathOutOfWorkspace,
+    LanguageUnsupported,
+    BuildMismatch,
+}
+
+impl ErrorId {
+    pub const ALL: [ErrorId; ERROR_ID_CAP] = [
+        Self::CapabilityDenied,
+        Self::SkipMatched,
+        Self::DeadlineExceeded,
+        Self::RssGuard,
+        Self::NodeLimit,
+        Self::EpochMismatch,
+        Self::ContextLoss,
+        Self::Clamped,
+        Self::SamePayloadRetry,
+        Self::NotFound,
+        Self::NoSupportedMatch,
+        Self::StaleHash,
+        Self::VerifyFailed,
+        Self::GateUnavailable,
+        Self::ApplyShed,
+        Self::SchemaMismatch,
+        Self::SessionReset,
+        Self::PathOutOfWorkspace,
+        Self::LanguageUnsupported,
+        Self::BuildMismatch,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::CapabilityDenied => "capability_denied",
+            Self::SkipMatched => "skip_matched",
+            Self::DeadlineExceeded => "deadline_exceeded",
+            Self::RssGuard => "rss_guard",
+            Self::NodeLimit => "node_limit",
+            Self::EpochMismatch => "epoch_mismatch",
+            Self::ContextLoss => "context_loss",
+            Self::Clamped => "clamped",
+            Self::SamePayloadRetry => "same_payload_retry",
+            Self::NotFound => "not_found",
+            Self::NoSupportedMatch => "no_supported_match",
+            Self::StaleHash => "stale_hash",
+            Self::VerifyFailed => "verify_failed",
+            Self::GateUnavailable => "gate_unavailable",
+            Self::ApplyShed => "apply_shed",
+            Self::SchemaMismatch => "schema_mismatch",
+            Self::SessionReset => "session_reset",
+            Self::PathOutOfWorkspace => "path_out_of_workspace",
+            Self::LanguageUnsupported => "language_unsupported",
+            Self::BuildMismatch => "build_mismatch",
+        }
+    }
+
+    pub fn from_canonical(s: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|id| id.as_str() == s)
+    }
+
+    /// Set 4 §113 recovery verb rendered into `recovery_hint.next_call`.
+    pub fn recovery(self) -> &'static str {
+        match self {
+            Self::DeadlineExceeded | Self::RssGuard | Self::GateUnavailable | Self::ApplyShed => {
+                "wait"
+            }
+            Self::ContextLoss | Self::Clamped | Self::NodeLimit => "narrow",
+            Self::EpochMismatch
+            | Self::NotFound
+            | Self::StaleHash
+            | Self::SchemaMismatch
+            | Self::SessionReset => "repack",
+            Self::VerifyFailed | Self::BuildMismatch => "recompile",
+            Self::CapabilityDenied
+            | Self::SkipMatched
+            | Self::SamePayloadRetry
+            | Self::NoSupportedMatch
+            | Self::PathOutOfWorkspace
+            | Self::LanguageUnsupported => "never",
+        }
+    }
+}
+
+/// One JSON table row (KERNEL-4204 soak lockstep).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErrorIdTableRow {
+    pub id: String,
+    pub recovery: String,
+    pub aliases: Vec<String>,
+    pub soak: String,
+}
+
+/// Parsed KERNEL-4204 table. Once per process; never on the happy path of ok=true.
+pub fn error_id_table() -> &'static [ErrorIdTableRow] {
+    use std::sync::OnceLock;
+    static TABLE: OnceLock<Vec<ErrorIdTableRow>> = OnceLock::new();
+    TABLE.get_or_init(|| {
+        let v: Value =
+            serde_json::from_str(ERROR_ID_TABLE_JSON).expect("KERNEL-4204 table JSON must parse");
+        let ids = v
+            .get("ids")
+            .and_then(|x| x.as_array())
+            .expect("KERNEL-4204 table needs ids[]");
+        ids.iter()
+            .map(|row| ErrorIdTableRow {
+                id: row["id"].as_str().unwrap_or("").to_string(),
+                recovery: row["recovery"].as_str().unwrap_or("").to_string(),
+                aliases: row
+                    .get("aliases")
+                    .and_then(|a| a.as_array())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|x| x.as_str().map(str::to_string))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                soak: row["soak"].as_str().unwrap_or("").to_string(),
+            })
+            .collect()
+    })
+}
+
+/// Map a wire `refuse_code` (canonical or declared alias) onto the frozen twenty.
+/// Fluency compiler-internal / PEG / L5 / docs-plane strings return `None`.
+pub fn canonical_error_id(wire: &str) -> Option<ErrorId> {
+    if let Some(id) = ErrorId::from_canonical(wire) {
+        return Some(id);
+    }
+    for row in error_id_table() {
+        if row.aliases.iter().any(|a| a == wire) {
+            return ErrorId::from_canonical(&row.id);
+        }
+    }
+    None
+}
+
+/// Generated `next_call` (Set 4 §115–§117). Apply never receives `path`.
+pub fn error_id_next_call(id: ErrorId) -> Value {
+    match id {
+        ErrorId::CapabilityDenied | ErrorId::EpochMismatch | ErrorId::NotFound => json!({
+            "tool": "query_ast_node",
+            "arguments": {
+                "name": "<existing_symbol>"
+            },
+            "note": "KERNEL-4204: observe then execute_ast_surgery with node_id/hash only — never path/paths"
+        }),
+        ErrorId::ContextLoss | ErrorId::Clamped | ErrorId::NodeLimit => json!({
+            "tool": "pack_context",
+            "arguments": { "mode": "comprehend", "threshold": 60 },
+            "note": "KERNEL-4204: narrow (lower threshold / raise budget); do not retry the same payload"
+        }),
+        ErrorId::SamePayloadRetry => json!({
+            "tool": "query_ast_node",
+            "arguments": { "name": "<existing_symbol>" },
+            "note": "KERNEL-4204: same_payload_retry → never retry the same call"
+        }),
+        ErrorId::StaleHash | ErrorId::SchemaMismatch | ErrorId::SessionReset => json!({
+            "tool": "pack_context",
+            "arguments": { "mode": "comprehend" },
+            "note": "KERNEL-4204: repack / re-read after identity change"
+        }),
+        ErrorId::VerifyFailed | ErrorId::BuildMismatch => json!({
+            "tool": "query_ast_node",
+            "arguments": { "name": "<existing_symbol>" },
+            "note": "KERNEL-4204: recompile / fix intent; apply only after verify_passed"
+        }),
+        ErrorId::DeadlineExceeded
+        | ErrorId::RssGuard
+        | ErrorId::GateUnavailable
+        | ErrorId::ApplyShed => json!({
+            "tool": "pack_context",
+            "arguments": { "mode": "comprehend" },
+            "note": "KERNEL-4204: wait, then retry a different or later call"
+        }),
+        ErrorId::SkipMatched | ErrorId::NoSupportedMatch => json!({
+            "tool": "query_ast_node",
+            "arguments": { "name": "<existing_symbol>" },
+            "note": "KERNEL-4204: no recovery — treat as terminal skip / empty-success"
+        }),
+        ErrorId::PathOutOfWorkspace | ErrorId::LanguageUnsupported => json!({
+            "tool": "query_ast_node",
+            "arguments": { "name": "<existing_symbol>" },
+            "note": "KERNEL-4204: never retry the forbidden path / unsupported language pair"
+        }),
+    }
+}
+
+/// One soak envelope per frozen id (Set 5 §341–§344). Constructed, O(1).
+pub fn error_id_soak(id: ErrorId) -> Value {
+    let row = error_id_table()
+        .iter()
+        .find(|r| r.id == id.as_str())
+        .expect("KERNEL-4204 soak row missing — bijection test should have failed first");
+    let mut extras = Map::new();
+    extras.insert("error_id_table_20".into(), json!(true));
+    extras.insert("soak".into(), json!(row.soak));
+    extras.insert("recovery".into(), json!(id.recovery()));
+    extras.insert("aliases".into(), json!(row.aliases));
+    extras.insert("canonical".into(), json!(id.as_str()));
+    tool_refuse(
+        "error_id_table_20",
+        id.as_str(),
+        KERNEL_4204_TICKET,
+        format!("KERNEL-4204 soak `{}` for `{}`", row.soak, id.as_str()),
+        json!({
+            "action": id.recovery(),
+            "next_call": error_id_next_call(id)
+        }),
+        extras,
+    )
+}
+
 /// Session-allowlisted JIT fixture path for USDT inject/attach smoke.
 pub const LIVE_0008_USDT_JIT_FIXTURE: &str = ".symbotree/fixtures/gc_heavy_app.js";
 
@@ -860,5 +1098,131 @@ mod tests {
             ClientRefuseCode::UsdtSourceNotFound.as_str(),
             "usdt_source_not_found"
         );
+    }
+
+    #[test]
+    fn kernel_4204_enum_table_bijection_and_cap() {
+        let table = error_id_table();
+        assert_eq!(ERROR_ID_CAP, 20, "cap is frozen; growth is a new ticket");
+        assert_eq!(ErrorId::ALL.len(), ERROR_ID_CAP);
+        assert_eq!(table.len(), ERROR_ID_CAP);
+        let v: Value = serde_json::from_str(ERROR_ID_TABLE_JSON).unwrap();
+        assert_eq!(v["cap"], 20);
+        assert_eq!(v["ids"].as_array().map(|a| a.len()), Some(20));
+
+        let enum_ids: Vec<&str> = ErrorId::ALL.iter().map(|id| id.as_str()).collect();
+        let table_ids: Vec<&str> = table.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(
+            enum_ids, table_ids,
+            "enum ALL order/names must match table ids[] (bijection)"
+        );
+
+        for (id, row) in ErrorId::ALL.iter().zip(table.iter()) {
+            assert_eq!(
+                id.recovery(),
+                row.recovery,
+                "recovery lockstep for {}",
+                id.as_str()
+            );
+            assert!(!row.soak.is_empty(), "one soak name per id");
+        }
+
+        let mut seen = std::collections::HashSet::new();
+        for row in table {
+            assert!(
+                seen.insert(row.id.as_str()),
+                "duplicate table id {}",
+                row.id
+            );
+            for alias in &row.aliases {
+                assert!(
+                    ErrorId::from_canonical(alias).is_none(),
+                    "alias `{alias}` must not collide with a canonical id (would be a 21st)"
+                );
+                assert_eq!(
+                    canonical_error_id(alias).map(|id| id.as_str()),
+                    Some(row.id.as_str()),
+                    "alias `{alias}` must map to {}",
+                    row.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn kernel_4204_twenty_soaks_each_have_next_call() {
+        for id in ErrorId::ALL {
+            let v = error_id_soak(id);
+            assert_required_fields(&v, "error_id_table_20", id.as_str(), KERNEL_4204_TICKET);
+            assert_eq!(v["canonical"], id.as_str());
+            assert_eq!(v["recovery"], id.recovery());
+            let nc = &v["recovery_hint"]["next_call"];
+            assert!(nc.is_object(), "generated next_call for {}", id.as_str());
+            let tool = nc["tool"].as_str().unwrap_or("");
+            assert!(
+                tool == "query_ast_node" || tool == "pack_context",
+                "soak next_call must be observe, not apply: {tool}"
+            );
+            assert!(
+                nc.get("path").is_none(),
+                "KERNEL-4204: soak next_call must not put path on the apply wire: {nc}"
+            );
+            if tool == "query_ast_node" {
+                assert!(nc["arguments"].get("path").is_none() || tool != "execute_ast_surgery");
+            }
+            assert_ne!(nc["tool"], "execute_ast_surgery");
+        }
+        assert_eq!(ErrorId::ALL.len(), 20);
+    }
+
+    #[test]
+    fn kernel_4204_4202_and_live_wires_stay_stable_aliases() {
+        assert_eq!(APPLY_PATH_FORBIDDEN, "apply_path_forbidden");
+        assert_eq!(BOUND_PATH_UNRESOLVED, "bound_path_unresolved");
+        assert_eq!(
+            canonical_error_id(APPLY_PATH_FORBIDDEN),
+            Some(ErrorId::CapabilityDenied)
+        );
+        assert_eq!(
+            canonical_error_id(BOUND_PATH_UNRESOLVED),
+            Some(ErrorId::EpochMismatch)
+        );
+        let hostile = apply_path_forbidden_refuse(&json!("/etc/passwd"));
+        assert_eq!(hostile["refuse_code"], "apply_path_forbidden");
+        assert_eq!(
+            canonical_error_id(hostile["refuse_code"].as_str().unwrap()),
+            Some(ErrorId::CapabilityDenied)
+        );
+        assert_eq!(
+            hostile["recovery_hint"]["next_call"]["tool"],
+            "query_ast_node"
+        );
+        assert!(hostile["recovery_hint"]["next_call"].get("path").is_none());
+
+        let missing = bound_path_unresolved_refuse("no epoch list");
+        assert_eq!(missing["refuse_code"], "bound_path_unresolved");
+        assert_eq!(
+            canonical_error_id(missing["refuse_code"].as_str().unwrap()),
+            Some(ErrorId::EpochMismatch)
+        );
+
+        assert_eq!(
+            ClientRefuseCode::LanguageUnsupportedCodegen.as_str(),
+            "language_unsupported_codegen"
+        );
+        assert_eq!(
+            canonical_error_id("language_unsupported_codegen"),
+            Some(ErrorId::LanguageUnsupported)
+        );
+        assert_eq!(
+            canonical_error_id("usdt_language_unsupported"),
+            Some(ErrorId::LanguageUnsupported)
+        );
+        assert_eq!(
+            canonical_error_id("surgery_target_not_found"),
+            Some(ErrorId::NotFound)
+        );
+        assert_eq!(canonical_error_id("goal_blank"), None);
+        assert_eq!(canonical_error_id("land_on_known_symbol"), None);
     }
 }
