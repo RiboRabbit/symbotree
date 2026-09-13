@@ -1,0 +1,58 @@
+{
+  "ticket": "KERNEL-4203",
+  "epic": "KERNEL-4200",
+  "status": "implemented",
+  "catechism_name": "public_bin_no_mutator",
+  "mcp_tools_new": 0,
+  "claim_bound": "public_edge_nm_zero_mutator_text_symbols_allow_all_cannot_apply",
+  "public_bin_no_mutator": true,
+  "feature": "public-edge",
+  "public_artifact": "symbotreed --features public-edge",
+  "private_artifact": "symbotreed default features",
+  "nm_tokens": [
+    "execute_ast_surgery",
+    "execute_greenfield_inject",
+    "stamp_surgery_persist_honesty"
+  ],
+  "refuse": {
+    "canonical": "capability_denied",
+    "error_id_cap": 20,
+    "new_error_id": false
+  },
+  "acceptance": {
+    "nm_mutator_text_symbol_count": 0,
+    "allow_all_on_public_refuses_apply": true,
+    "private_pathless_apply_still_works": true,
+    "autonomy_edge_list_byte_stable": true,
+    "autonomy_edge_widened": false,
+    "maturity_pin_rewritten": false
+  },
+  "mechanism": {
+    "compile_out": "cfg(not(feature = public-edge)) on execute_ast_surgery + persist/greenfield helpers",
+    "allow_all": "ToolAllowlist::all / parse(all) collapse to autonomy-edge",
+    "dispatch": "public_bin_apply_refused after 4202 hostile-path check"
+  },
+  "ponytail": {
+    "ceiling": "nm tokens are apply/persist/greenfield rustc last-path names not every EDGE_MUTATOR_DENYLIST handler; closed_loop/probe/heal ingest stay linked but allow-all cannot enable them on the public artifact",
+    "upgrade": "none in Phase 52; parking-lot items stay parked (no sixth ticket)"
+  },
+  "next_open_52": null,
+  "phase_52_children_pending": [],
+  "verified": {
+    "lib_tests_public_edge": [
+      "allowlist::tests::kernel_4203_autonomy_edge_list_byte_stable",
+      "allowlist::tests::kernel_4203_allow_all_cannot_enable_apply",
+      "platform::pack_context_tests::kernel_4203_allow_all_dispatch_still_refuses_apply",
+      "platform::pack_context_tests::kernel_4203_nm_text_symbol_count_is_zero",
+      "structured_refuse::tests::kernel_4203_public_bin_apply_reuses_capability_denied"
+    ],
+    "lib_tests_private": [
+      "platform::pack_context_tests::kernel_4203_private_plane_pathless_apply_still_works"
+    ],
+    "regressions_held": [],
+    "catalog_next_open_52": null,
+    "clippy_public_edge_lib_d_warnings": false,
+    "sigma_weights_load": 0,
+    "workspace_session_unset_for_tempdir_tests": true
+  }
+}
