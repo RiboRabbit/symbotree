@@ -43,4 +43,4 @@ Daemon counters: first MCP tool per goal × tokens-per-goal, plus a `would_refus
 
 ## Next (Ponytail)
 
-CTXPACK-4302 `omitted_kinds_histogram`: top-5 Tree-sitter kinds + `other_count`; kinds+counts only.
+CTXPACK-4302 `omitted_kinds_histogram` is implemented. Next: CTXPACK-4303 `session_pack_reuse`.

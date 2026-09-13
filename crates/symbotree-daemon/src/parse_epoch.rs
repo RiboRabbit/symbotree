@@ -1,5 +1,6 @@
 //! KERNEL-4201 `one_parse_per_epoch` + KERNEL-4202 `bound_path_private`
-//! + KERNEL-4205 `digest_id_required` + CTXPACK-4301 `first_tool_telemetry`.
+//! + KERNEL-4205 `digest_id_required` + CTXPACK-4301 `first_tool_telemetry`
+//! + CTXPACK-4302 `omitted_kinds_histogram`.
 //!
 //! One Tree-sitter parse per `(file, contract, epoch, digest)`. Warm hash
 //! hits (CTXPACK-2102 / OPT-query-warm-parse-skip) memo the tree and must
@@ -16,8 +17,9 @@
 //!
 //! Ponytail: process-local `Mutex<HashMap>` like the existing warm-tree LRU.
 //! Ceiling: digest is in-process (not durable across daemons); omitted-horizon
-//! sketch uses reply honesty fields, not a Merkle of dropped NodeHash values.
-//! Upgrade = CTXPACK-4302 histogram / 4305 flag-off refuse (Phase 52 hang-off only).
+//! sketch stays 4205 honesty fields (not a Merkle of dropped NodeHash values).
+//! 4302 stamps a bounded pack-reply histogram beside that sketch.
+//! Upgrade = CTXPACK-4303 session pack-reuse (Phase 52 hang-off only).
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -51,6 +53,14 @@ pub const CTXPACK_4301_CLAIM_BOUND: &str =
     "first_tool_per_goal_tokens_per_goal_would_refuse_shadow_never_refuses";
 /// Catechism §498 size floor. Ticket 5 will refuse above this; ticket 1 only logs.
 pub const RAW_REFUSE_BYTE_FLOOR: u64 = 8 * 1024;
+
+/// CTXPACK-4302 / PARK-S1-1 catalog id.
+pub const CTXPACK_4302_TICKET: &str = "CTXPACK-4302";
+/// Honesty: top-5 Tree-sitter kinds + other_count; no security-name claims.
+pub const CTXPACK_4302_CLAIM_BOUND: &str =
+    "omitted_kinds_top5_plus_other_count_no_security_name_claims";
+/// Set 1 §470: fixed-width histogram. Never an unbounded kind map on the reply.
+pub const OMITTED_KINDS_TOP_N: usize = 5;
 
 const LEDGER_CAP: usize = 256;
 const PATH_CAP: usize = 256;
@@ -293,8 +303,9 @@ pub fn stamp_parse_epoch(payload: &mut Value, key: &ParseEpochKey) {
 /// Sketch of the omitted horizon (Set 5 §496 / 4205 notes).
 ///
 /// Ponytail ceiling: first-file honesty fields stand in for a Merkle of
-/// dropped NodeHash values. Upgrade = persist omitted hashes when PARK-S1-1
-/// (`omitted_kinds_histogram`) leaves the parking lot.
+/// dropped NodeHash values. CTXPACK-4302 stamps kinds+counts on the pack
+/// reply; this sketch stays digest-stable (do not fold the histogram in —
+/// that would switch the 4205 input). Upgrade = 4303 reuse key.
 pub fn omitted_horizon_sketch(payload: &Value) -> String {
     let context_loss = payload
         .get("context_loss")
@@ -317,6 +328,80 @@ pub fn omitted_horizon_sketch(payload: &Value) -> String {
         .and_then(Value::as_u64)
         .unwrap_or(0);
     format!("cl={context_loss}|rr={reduction:.6}|pre={pre}|ret={retained}")
+}
+
+/// True when a histogram kind slot is a security / CVE / smell claim.
+/// Tree-sitter kinds never match; CI goes red if a slot is inverted.
+pub fn omitted_kind_slot_is_security_claim(kind: &str) -> bool {
+    let k = kind.to_ascii_lowercase();
+    k.contains("cve")
+        || k.contains("cwe")
+        || k.contains("vulnerab")
+        || k.contains("insecure")
+        || k.contains("smell")
+        || k.contains("exploit")
+}
+
+/// Bound omitted-kind counts to top-5 + `other_count` (Set 1 §470).
+/// Sort by count desc, then kind asc so replay cannot flap.
+pub fn bound_omitted_kinds(
+    counts: impl IntoIterator<Item = (String, u32)>,
+) -> (Vec<(String, u32)>, u32) {
+    let mut rows: Vec<(String, u32)> = counts
+        .into_iter()
+        .filter(|(kind, n)| *n > 0 && !omitted_kind_slot_is_security_claim(kind))
+        .collect();
+    rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let other_count = if rows.len() > OMITTED_KINDS_TOP_N {
+        rows.drain(OMITTED_KINDS_TOP_N..).map(|(_, n)| n).sum()
+    } else {
+        0
+    };
+    (rows, other_count)
+}
+
+/// Merge per-file omitted-kind maps (in-memory; reply stays bounded).
+pub fn merge_omitted_kind_counts(
+    dest: &mut HashMap<String, u32>,
+    src: impl IntoIterator<Item = (String, u32)>,
+) {
+    for (kind, n) in src {
+        if n == 0 || omitted_kind_slot_is_security_claim(&kind) {
+            continue;
+        }
+        let slot = dest.entry(kind).or_insert(0);
+        *slot = slot.saturating_add(n);
+    }
+}
+
+/// Stamp CTXPACK-4302 honesty. Empty-silent when nothing was omitted.
+pub fn stamp_omitted_kinds_histogram(
+    payload: &mut Value,
+    counts: impl IntoIterator<Item = (String, u32)>,
+    cutoff: f64,
+    schema: &str,
+) {
+    let (kinds, other_count) = bound_omitted_kinds(counts);
+    if kinds.is_empty() && other_count == 0 {
+        return;
+    }
+    let kinds_json: Vec<Value> = kinds
+        .iter()
+        .map(|(kind, n)| json!({"kind": kind, "n": n}))
+        .collect();
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert(
+            "omitted_kinds_histogram".into(),
+            json!({
+                "kinds": kinds_json,
+                "other_count": other_count,
+                "cutoff": cutoff,
+                "schema": schema,
+                "ticket": CTXPACK_4302_TICKET,
+                "claim_bound": CTXPACK_4302_CLAIM_BOUND,
+            }),
+        );
+    }
 }
 
 /// Observation `digest_id`: schema + threshold (in epoch) + context kind
@@ -498,14 +583,15 @@ pub fn peek_would_refuse_count(session: &str) -> u64 {
 }
 
 fn write_first_tool_fields(payload: &mut Value, session: &str) {
-    let (first_tool, tokens, would_refuse, would_refuse_count) = with_first_tool(session, |state| {
-        (
-            state.first_tool.clone(),
-            state.tokens_per_goal,
-            state.would_refuse,
-            state.would_refuse_count,
-        )
-    });
+    let (first_tool, tokens, would_refuse, would_refuse_count) =
+        with_first_tool(session, |state| {
+            (
+                state.first_tool.clone(),
+                state.tokens_per_goal,
+                state.would_refuse,
+                state.would_refuse_count,
+            )
+        });
     if let Some(obj) = payload.as_object_mut() {
         obj.insert(
             "first_tool".into(),
@@ -730,7 +816,10 @@ mod tests {
         let key = ParseEpochKey::new(
             "samples/hello/hello.py",
             contract_query(),
-            epoch_id_query(&unique_session("kernel-4205-gs"), "symbotree-stream-schema-v1"),
+            epoch_id_query(
+                &unique_session("kernel-4205-gs"),
+                "symbotree-stream-schema-v1",
+            ),
             "digest-session",
         );
         let mut first = json!({"ok": true});
@@ -811,8 +900,76 @@ mod tests {
             "kinds+counts only; no security-name claims: {payload}"
         );
         assert!(
-            !payload.to_string().to_ascii_lowercase().contains("vulnerab"),
+            !payload
+                .to_string()
+                .to_ascii_lowercase()
+                .contains("vulnerab"),
             "no vulnerability claims: {payload}"
+        );
+    }
+
+    #[test]
+    fn ctxpack_4302_bound_is_top5_plus_other() {
+        let counts = [
+            ("call_expression".into(), 14u32),
+            ("comment".into(), 9),
+            ("identifier".into(), 7),
+            ("string".into(), 5),
+            ("if_statement".into(), 4),
+            ("block".into(), 3),
+            ("else_clause".into(), 1),
+        ];
+        let (kinds, other) = bound_omitted_kinds(counts);
+        assert_eq!(kinds.len(), OMITTED_KINDS_TOP_N);
+        assert_eq!(kinds[0], ("call_expression".into(), 14));
+        assert_eq!(kinds[4], ("if_statement".into(), 4));
+        assert_eq!(other, 4, "block+else must fold into other_count");
+        assert!(kinds
+            .iter()
+            .all(|(k, _)| !omitted_kind_slot_is_security_claim(k)));
+    }
+
+    #[test]
+    fn ctxpack_4302_empty_silent_and_security_name_goes_red() {
+        assert!(omitted_kind_slot_is_security_claim("CVE-2024-1234"));
+        assert!(omitted_kind_slot_is_security_claim("vulnerability"));
+        assert!(omitted_kind_slot_is_security_claim("insecure_name_dropped"));
+        assert!(!omitted_kind_slot_is_security_claim("call_expression"));
+        let (kinds, other) =
+            bound_omitted_kinds([("CVE-2024-1234".into(), 9u32), ("vulnerability".into(), 2)]);
+        assert!(
+            kinds.is_empty(),
+            "security-name slots must not emit: {kinds:?}"
+        );
+        assert_eq!(other, 0);
+        let mut payload = json!({"ok": true});
+        stamp_omitted_kinds_histogram(
+            &mut payload,
+            Vec::<(String, u32)>::new(),
+            80.0,
+            "symbotree-stream-schema-v1",
+        );
+        assert!(
+            payload.get("omitted_kinds_histogram").is_none(),
+            "empty-silent: {payload}"
+        );
+        stamp_omitted_kinds_histogram(
+            &mut payload,
+            [("call_expression".into(), 3u32)],
+            80.0,
+            "symbotree-stream-schema-v1",
+        );
+        let hist = &payload["omitted_kinds_histogram"];
+        assert_eq!(hist["other_count"], 0);
+        assert_eq!(hist["cutoff"], 80.0);
+        assert_eq!(hist["schema"], "symbotree-stream-schema-v1");
+        assert_eq!(hist["kinds"].as_array().map(|a| a.len()), Some(1));
+        assert_eq!(hist["ticket"], CTXPACK_4302_TICKET);
+        let dumped = payload.to_string();
+        assert!(!dumped.contains("CVE"), "{payload}");
+        assert!(
+            !dumped.to_ascii_lowercase().contains("vulnerab"),
+            "{payload}"
         );
     }
 }

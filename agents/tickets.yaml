@@ -7288,9 +7288,9 @@ phases:
           ]
         notes: >
           IMPLEMENTED (charter). Phase 53 opened with exactly five habit children.
-          CTXPACK-4301 implemented; 4302–4305 chartered pending. Phase 52
-          next_open empty. Parking-lot §B–§E stay parked. successor prefix
-          CTXPACK-43. mcp_tools_new=0. ErrorId cap stays 20.
+          CTXPACK-4301 and CTXPACK-4302 implemented; 4303–4305 chartered
+          pending. Phase 52 next_open empty. Parking-lot §B–§E stay parked.
+          successor prefix CTXPACK-43. mcp_tools_new=0. ErrorId cap stays 20.
         depends_on: [KERNEL-4203]
 
       - id: CTXPACK-4301
@@ -7308,21 +7308,26 @@ phases:
         notes: >
           IMPLEMENTED. First MCP tool per session × tokens-per-goal; would_refuse
           shadow bit logs the §498 predicate and refuses nothing. Next:
-          CTXPACK-4302 omitted_kinds_histogram. mcp_tools_new=0.
+          CTXPACK-4303 session_pack_reuse. mcp_tools_new=0.
         depends_on: [CTXPACK-4300]
 
       - id: CTXPACK-4302
         title: omitted_kinds_histogram (top-5 kinds + other_count)
         epic: CTXPACK-4300
         priority: 255
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-4302-omitted-kinds-histogram-notes.md,
+            docs/project-files/08-ctxpack/CTXPACK-4302-omitted-kinds-histogram-evidence.json,
+            crates/symbotree-daemon/src/parse_epoch.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-stream/src/rank.rs,
           ]
         notes: >
-          CHARTERED. Top-5 omitted Tree-sitter kinds + other_count; no
-          security-name claims. Do not implement in the 4301 PR.
+          IMPLEMENTED. Top-5 omitted Tree-sitter kinds + other_count; no
+          security-name claims. 4205 sketch string unchanged. Next:
+          CTXPACK-4303 session_pack_reuse. mcp_tools_new=0.
         depends_on: [CTXPACK-4301]
 
       - id: CTXPACK-4303

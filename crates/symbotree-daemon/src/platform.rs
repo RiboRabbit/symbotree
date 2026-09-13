@@ -52,23 +52,22 @@ use symbotree_cache::{AstCache, CachedNode, HashMode};
 use symbotree_core::{mask_source, AstNode, Language, NodeHash};
 #[cfg(not(feature = "public-edge"))]
 use symbotree_core::{SurgeryIntent, SurgeryOp, AST_SPLICE_KIND};
-use symbotree_decoder::{
-    find_named_subtree, inject_usdt_nops_for_jit_source, is_jit_language, MediaPatch,
-};
 #[cfg(not(feature = "public-edge"))]
 use symbotree_decoder::{
     apply_media_adapter_source, attach_verify_honesty, greenfield_inject_intent,
     materialize_greenfield, parse_intent_batch_str, refuse_durable_on_verify_fail,
-    refuse_path_escape, run_verify_bundle, wants_crate_root, GreenfieldError,
-    VerifyBundleRequest, CRATE_ROOT_KIND, EMPTY_MODULE_KIND, FILE_ROOT_KIND,
-    GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET, MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_TICKET,
-    VERIFY_TICKET,
+    refuse_path_escape, run_verify_bundle, wants_crate_root, GreenfieldError, VerifyBundleRequest,
+    CRATE_ROOT_KIND, EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET,
+    MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_TICKET, VERIFY_TICKET,
 };
 #[cfg(not(feature = "public-edge"))]
 use symbotree_decoder::{
-    decode_with_rollback, is_greenfield_request, is_lockfile_path, is_stage4_deny, localize_intents,
-    report_to_json, resolve_under_root, run_ast_splice_v1, DecodeRequest, NativeCompiler,
-    SPLICE_TICKET,
+    decode_with_rollback, is_greenfield_request, is_lockfile_path, is_stage4_deny,
+    localize_intents, report_to_json, resolve_under_root, run_ast_splice_v1, DecodeRequest,
+    NativeCompiler, SPLICE_TICKET,
+};
+use symbotree_decoder::{
+    find_named_subtree, inject_usdt_nops_for_jit_source, is_jit_language, MediaPatch,
 };
 #[cfg(not(feature = "public-edge"))]
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
@@ -79,23 +78,24 @@ use symbotree_instrument::{
 use symbotree_parser::parse_masked_source;
 use symbotree_stream::{
     detect_context_loss, render_compact_stream_body, serialize_ranked_ast, serialize_ranked_cached,
-    take_last_stream_ingest_reserve, ApproxCl100kTokenizer, RankOptions, StreamOptions,
-    MIN_THRESHOLD_PRE_SYMBOLS, STATIC_STREAM_SCHEMA_PREFIX, STREAM_RANK_ORDER_TOLERANCE,
+    take_last_omitted_kind_counts, take_last_stream_ingest_reserve, ApproxCl100kTokenizer,
+    RankOptions, StreamOptions, MIN_THRESHOLD_PRE_SYMBOLS, STATIC_STREAM_SCHEMA_PREFIX,
+    STREAM_RANK_ORDER_TOLERANCE,
 };
 use thiserror::Error;
 
-use crate::parse_epoch::{
-    contract_pack, contract_query, epoch_id, epoch_id_query, note_epoch_path, note_first_tool,
-    note_would_refuse, parse_count, record_parse, shadow_would_refuse_raw,
-    stamp_digest_id, stamp_first_tool_telemetry, stamp_parse_epoch, BoundPath, ParseEpochKey,
-};
-use crate::structured_refuse::{
-    apply_path_forbidden_refuse, is_source_path_miss,
-    probe_binary_not_found_refuse, probe_sources_absent_refuse, usdt_language_unsupported_refuse,
-    usdt_source_not_found_refuse,
-};
 #[cfg(not(feature = "public-edge"))]
 use crate::parse_epoch::{all_epoch_paths, contract_surgery};
+use crate::parse_epoch::{
+    contract_pack, contract_query, epoch_id, epoch_id_query, merge_omitted_kind_counts,
+    note_epoch_path, note_first_tool, note_would_refuse, parse_count, record_parse,
+    shadow_would_refuse_raw, stamp_digest_id, stamp_first_tool_telemetry,
+    stamp_omitted_kinds_histogram, stamp_parse_epoch, BoundPath, ParseEpochKey,
+};
+use crate::structured_refuse::{
+    apply_path_forbidden_refuse, is_source_path_miss, probe_binary_not_found_refuse,
+    probe_sources_absent_refuse, usdt_language_unsupported_refuse, usdt_source_not_found_refuse,
+};
 #[cfg(not(feature = "public-edge"))]
 use crate::structured_refuse::{
     bound_path_unresolved_refuse, language_unsupported_codegen_refuse,
@@ -732,6 +732,9 @@ pub(crate) struct PackedFile {
     pub(crate) retained_symbols: usize,
     pub(crate) pre_threshold_symbols: usize,
     pub(crate) anchor_count: usize,
+    /// CTXPACK-4302: omitted Tree-sitter kinds from this file's keep-set.
+    /// Bounded on the pack reply, not here.
+    pub(crate) omitted_kind_counts: HashMap<String, u32>,
 }
 
 /// Pack one file at `threshold`, reporting whether thresholding lost structure.
@@ -750,6 +753,7 @@ pub(crate) fn pack_file_at_threshold(
     // walks the stream internally; the previous extra unranked pass existed
     // only to probe control-flow/`func` before cutoff. Those probes now live
     // on `RankedSymbolStream::pre_had_*` (recorded before percentile retain).
+    let _ = take_last_omitted_kind_counts();
     let ranked = serialize_ranked_cached(
         cache,
         path,
@@ -762,6 +766,7 @@ pub(crate) fn pack_file_at_threshold(
         },
     )
     .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let omitted_kind_counts = take_last_omitted_kind_counts().unwrap_or_default();
 
     let context_loss =
         detect_context_loss(&ranked, ranked.pre_had_control_flow, ranked.pre_had_func);
@@ -775,6 +780,7 @@ pub(crate) fn pack_file_at_threshold(
         retained_symbols: ranked.symbols.len(),
         pre_threshold_symbols: ranked.pre_threshold_count,
         anchor_count: ranked.anchor_count,
+        omitted_kind_counts,
     })
 }
 
@@ -807,6 +813,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     let mut context_loss_any = false;
     let mut escalated_paths = 0usize;
     let mut floored_paths = 0usize;
+    let mut omitted_kind_counts: HashMap<String, u32> = HashMap::new();
     let mut first_source_digest = String::new();
 
     // CTXPACK-2102: one AstCache per request; warm-skip parse/upsert when the
@@ -904,6 +911,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
 
         raw_tokens_total = raw_tokens_total.saturating_add(raw_tokens);
         stream_tokens_total = stream_tokens_total.saturating_add(packed.stream_tokens);
+        merge_omitted_kind_counts(&mut omitted_kind_counts, packed.omitted_kind_counts);
 
         files.push(PackFileReport {
             path: path.clone(),
@@ -995,6 +1003,12 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         first_source_digest,
     );
     stamp_digest_id(&mut payload, &digest_key);
+    stamp_omitted_kinds_histogram(
+        &mut payload,
+        omitted_kind_counts,
+        threshold,
+        PACK_SCHEMA_PREFIX_REF,
+    );
     Ok(payload)
 }
 
@@ -9438,11 +9452,9 @@ mod pack_context_tests {
             reply["planned"].as_u64().unwrap_or(0) >= 1,
             "planned≥1: {reply}"
         );
-        assert!(
-            crate::allowlist::ToolAllowlist::parse("all")
-                .unwrap()
-                .allows("execute_ast_surgery")
-        );
+        assert!(crate::allowlist::ToolAllowlist::parse("all")
+            .unwrap()
+            .allows("execute_ast_surgery"));
     }
 
     /// CTXPACK-4301: first tool + tokens; large packable sets shadow bit; still ok.
@@ -9482,7 +9494,10 @@ mod pack_context_tests {
             session,
         ))
         .expect("large pack");
-        assert_eq!(large_reply["ok"], true, "shadow must not refuse: {large_reply}");
+        assert_eq!(
+            large_reply["ok"], true,
+            "shadow must not refuse: {large_reply}"
+        );
         assert_eq!(large_reply["first_tool"], "pack_context", "{large_reply}");
         assert_eq!(large_reply["would_refuse"], true, "{large_reply}");
         assert!(
@@ -9496,7 +9511,10 @@ mod pack_context_tests {
         );
         let dumped = large_reply.to_string();
         assert!(!dumped.contains("CVE"), "{large_reply}");
-        assert!(!dumped.to_ascii_lowercase().contains("vulnerab"), "{large_reply}");
+        assert!(
+            !dumped.to_ascii_lowercase().contains("vulnerab"),
+            "{large_reply}"
+        );
 
         let q = query_ast_node(QueryAstNodeRequest {
             path: small.to_string_lossy().into_owned(),
@@ -9551,6 +9569,100 @@ mod pack_context_tests {
             crate::parse_epoch::peek_first_tool(session).as_deref(),
             Some("pack_context"),
             "second tool must not overwrite first"
+        );
+    }
+
+    /// CTXPACK-4302: pack reply is top-5 kinds + other_count; empty-silent;
+    /// no security-name slots; 4301 shadow still does not refuse.
+    #[test]
+    fn ctxpack_4302_omitted_kinds_histogram_is_bounded() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let small = dir.path().join("small.py");
+        std::fs::write(&small, "def greet():\n    return 1\n").unwrap();
+        let large = dir.path().join("large.py");
+        let mut body = String::from("def keep():\n    return 0\n");
+        for i in 0..40 {
+            body.push_str(&format!("def helper_{i}():\n    x = {i}\n    return x\n"));
+        }
+        std::fs::write(&large, &body).unwrap();
+        let cache = dir.path().join("habit-4302.db");
+        let session = "ctxpack-4302-pack";
+
+        let small_reply = pack_context(base_request(
+            vec![small.to_string_lossy().into_owned()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("small pack");
+        assert_eq!(small_reply["ok"], true, "{small_reply}");
+        let small_pre = small_reply["files"][0]["pre_threshold_symbols"]
+            .as_u64()
+            .unwrap_or(0);
+        let small_ret = small_reply["files"][0]["retained_symbols"]
+            .as_u64()
+            .unwrap_or(0);
+        if small_pre <= small_ret {
+            assert!(
+                small_reply.get("omitted_kinds_histogram").is_none(),
+                "empty-silent when nothing omitted: {small_reply}"
+            );
+        }
+        assert_eq!(small_reply["first_tool"], "pack_context", "{small_reply}");
+        assert_eq!(small_reply["would_refuse"], false, "{small_reply}");
+
+        let large_reply = pack_context(base_request(
+            vec![large.to_string_lossy().into_owned()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("large pack");
+        assert_eq!(
+            large_reply["ok"], true,
+            "4301 shadow must not refuse: {large_reply}"
+        );
+        assert_eq!(large_reply["first_tool"], "pack_context", "{large_reply}");
+        let large_pre = large_reply["files"][0]["pre_threshold_symbols"]
+            .as_u64()
+            .unwrap_or(0);
+        let large_ret = large_reply["files"][0]["retained_symbols"]
+            .as_u64()
+            .unwrap_or(0);
+        assert!(
+            large_pre > large_ret,
+            "fixture must omit symbols so the histogram has work: pre={large_pre} ret={large_ret} {large_reply}"
+        );
+        let hist = &large_reply["omitted_kinds_histogram"];
+        assert!(hist.is_object(), "histogram must be present: {large_reply}");
+        let kinds = hist["kinds"].as_array().expect("kinds array");
+        assert!(
+            kinds.len() <= crate::parse_epoch::OMITTED_KINDS_TOP_N,
+            "unbounded map must go red: {hist}"
+        );
+        assert!(hist["other_count"].as_u64().is_some(), "{hist}");
+        assert_eq!(hist["cutoff"], 80.0);
+        assert_eq!(hist["schema"], PACK_SCHEMA_PREFIX_REF);
+        assert_eq!(hist["ticket"], crate::parse_epoch::CTXPACK_4302_TICKET);
+        for row in kinds {
+            let kind = row["kind"].as_str().unwrap_or("");
+            assert!(
+                !crate::parse_epoch::omitted_kind_slot_is_security_claim(kind),
+                "security-name slot: {row}"
+            );
+            assert!(row["n"].as_u64().unwrap_or(0) >= 1, "{row}");
+        }
+        let dumped = large_reply.to_string();
+        assert!(!dumped.contains("CVE"), "{large_reply}");
+        assert!(
+            !dumped.to_ascii_lowercase().contains("vulnerab"),
+            "{large_reply}"
+        );
+        assert!(
+            large_reply.get("would_refuse").is_some(),
+            "4301 counters must still exist: {large_reply}"
         );
     }
 }
