@@ -75,6 +75,10 @@ use symbotree_stream::{
 };
 use thiserror::Error;
 
+use crate::parse_epoch::{
+    contract_pack, contract_query, epoch_id, epoch_id_query, note_epoch_path, parse_count,
+    record_parse, stamp_parse_epoch, ParseEpochKey,
+};
 use crate::structured_refuse::{
     is_source_path_miss, language_unsupported_codegen_refuse,
     parse_unsupported_codegen_language_kind, probe_binary_not_found_refuse,
@@ -671,6 +675,10 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         ));
     }
     let tokenizer = ApproxCl100kTokenizer;
+    let session = req.session_id.as_deref().unwrap_or(DEFAULT_PACK_SESSION);
+    let epoch = epoch_id(session, PACK_SCHEMA_PREFIX_REF, threshold);
+    let contract = contract_pack("comprehend");
+    let mut parse_counts = Vec::with_capacity(paths.len());
 
     let mut files = Vec::with_capacity(paths.len());
     let mut raw_tokens_total = 0usize;
@@ -696,13 +704,17 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
 
         let masked = mask_source(&raw_source);
         let masked_digest = NodeHash::from_bytes(masked.text.as_bytes());
+        let parse_key = ParseEpochKey::new(path, &contract, &epoch, masked_digest.0.clone());
         if cache.source_hash(path)?.as_ref() != Some(&masked_digest) {
             let parsed = parse_masked_source(path, masked.clone(), language)
                 .map_err(|err| PlatformError::msg(err.to_string()))?;
             cache
                 .upsert_parse_with_ident_source(&parsed, masked.text.as_str())
                 .map_err(|err| PlatformError::msg(err.to_string()))?;
+            record_parse(&parse_key);
         }
+        note_epoch_path(&epoch, path);
+        parse_counts.push(parse_count(&parse_key));
 
         // CTXPACK-1904: percentile thresholding is relative, so on a
         // snippet-sized file the requested cutoff can take the last
@@ -781,8 +793,8 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         1.0 - (stream_tokens_total as f64 / raw_tokens_total as f64)
     };
 
-    let session = req.session_id.as_deref().unwrap_or(DEFAULT_PACK_SESSION);
     let schema_emitted = claim_schema_prefix(session);
+    let epoch_parse_count = parse_counts.iter().copied().max().unwrap_or(0);
 
     let mut payload = json!({
         "ok": true,
@@ -797,6 +809,10 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         "stream_tokens": stream_tokens_total,
         "reduction_ratio": reduction_ratio,
         "context_loss": context_loss_any,
+        "parse_count": epoch_parse_count,
+        "one_parse_per_epoch": parse_counts.iter().all(|&c| c <= 1),
+        "parse_epoch_ticket": crate::parse_epoch::KERNEL_4201_TICKET,
+        "parse_epoch_claim_bound": crate::parse_epoch::KERNEL_4201_CLAIM_BOUND,
     });
     // CTXPACK-1904: only announced when it happened, so an unescalated reply is
     // byte-for-byte what CTXPACK-1802 measured.
@@ -956,12 +972,38 @@ fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
         })?;
 
     let path = &paths[0];
-    let (language, raw_source, parsed) = parse_source_file(path)?;
-    let masked_text = mask_source(&raw_source).text;
+    let raw_source = read_source_text(path)?;
+    let language = Language::from_path(path);
+    if matches!(language, Language::Unknown) {
+        return Err(PlatformError::msg(format!(
+            "unsupported language for path: {path}"
+        )));
+    }
+    let masked = mask_source(&raw_source);
+    let masked_text = masked.text.clone();
+    let masked_digest = NodeHash::from_bytes(masked_text.as_bytes());
+    let session = req.session_id.as_deref().unwrap_or(DEFAULT_PACK_SESSION);
+    let edit_threshold = req.threshold.unwrap_or(DEFAULT_PACK_THRESHOLD_PERCENTILE);
+    let edit_epoch = epoch_id(session, PACK_SCHEMA_PREFIX_REF, edit_threshold);
+    let edit_key = ParseEpochKey::new(
+        path,
+        contract_pack("edit"),
+        &edit_epoch,
+        masked_digest.0.clone(),
+    );
     let mut cache = open_cache(req.cache.as_deref())?;
-    cache
-        .upsert_parse(&parsed)
-        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    // KERNEL-4201: reuse the cached tree on the same masked digest (edit
+    // previously re-parsed every call). Ponytail ceiling: surgery still
+    // pays parse_source_file; upgrade = same wrapper after 4202 BoundPath.
+    if cache.source_hash(path)?.as_ref() != Some(&masked_digest) {
+        let parsed = parse_masked_source(path, masked, language)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        cache
+            .upsert_parse(&parsed)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        record_parse(&edit_key);
+    }
+    note_epoch_path(&edit_epoch, path);
 
     let (hit, hash_match_count) = resolve_edit_target(&cache, path, hash, req)?;
 
@@ -1018,7 +1060,6 @@ fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let raw_tokens = tokenizer.count(&bytes);
     let neighborhood_tokens = tokenizer.count(&neighborhood_body);
 
-    let session = req.session_id.as_deref().unwrap_or(DEFAULT_PACK_SESSION);
     let schema_emitted = claim_schema_prefix(session);
 
     let mut payload = json!({
@@ -1049,6 +1090,7 @@ fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
     if schema_emitted {
         payload["schema_prefix"] = json!(STATIC_STREAM_SCHEMA_PREFIX);
     }
+    stamp_parse_epoch(&mut payload, &edit_key);
     Ok(payload)
 }
 
@@ -1735,12 +1777,22 @@ fn load_warm_ast(
     Ok(Some(arc))
 }
 
+fn query_parse_key(path: &str, digest: &NodeHash) -> ParseEpochKey {
+    ParseEpochKey::new(
+        path,
+        contract_query(),
+        epoch_id_query(DEFAULT_PACK_SESSION, PACK_SCHEMA_PREFIX_REF),
+        digest.0.clone(),
+    )
+}
+
 fn stamp_locate_cache_honesty(
     payload: &mut Value,
     cache_warm: bool,
     parse_skipped: bool,
     nxdomain_hit: bool,
     ident_hit: bool,
+    source_digest: &NodeHash,
 ) {
     if let Some(obj) = payload.as_object_mut() {
         obj.insert("cache_warm".into(), json!(cache_warm));
@@ -1768,6 +1820,11 @@ fn stamp_locate_cache_honesty(
             obj.insert("ident_ticket".into(), json!(QUERY_IDENT_TICKET));
             obj.insert("ident_claim_bound".into(), json!(QUERY_IDENT_CLAIM_BOUND));
         }
+    }
+    if let Some(path) = payload.get("path").and_then(|v| v.as_str()) {
+        let key = query_parse_key(path, source_digest);
+        note_epoch_path(&key.epoch, path);
+        stamp_parse_epoch(payload, &key);
     }
 }
 
@@ -3110,7 +3167,7 @@ fn try_named_ident_fast_path(
             "matches_truncated": false,
             "matches": [],
         });
-        stamp_locate_cache_honesty(&mut payload, true, true, true, false);
+        stamp_locate_cache_honesty(&mut payload, true, true, true, false, &digest);
         if let Some(obj) = payload.as_object_mut() {
             if let Some(miss) = name_lookup_miss_fields(path, name).as_object() {
                 for (k, v) in miss {
@@ -3147,7 +3204,7 @@ fn try_named_ident_fast_path(
         "matches_truncated": false,
         "matches": [hit],
     });
-    stamp_locate_cache_honesty(&mut payload, true, true, false, true);
+    stamp_locate_cache_honesty(&mut payload, true, true, false, true, &digest);
     Ok(Some(payload))
 }
 
@@ -3236,7 +3293,7 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "matches_truncated": false,
             "matches": [],
         });
-        stamp_locate_cache_honesty(&mut payload, true, true, true, false);
+        stamp_locate_cache_honesty(&mut payload, true, true, true, false, &masked_digest);
         if let Some(obj) = payload.as_object_mut() {
             if let Some(miss) = name_lookup_miss_fields(&path, &name).as_object() {
                 for (k, v) in miss {
@@ -3283,6 +3340,7 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             .map_err(|err| PlatformError::msg(err.to_string()))?;
         warm_tree_lru_invalidate_path(&path);
         warm_tree_lru_put(&path, &masked_digest, Arc::new(p.root.clone()));
+        record_parse(&query_parse_key(&path, &masked_digest));
         parsed = Some(p);
         parse_skipped = false;
     }
@@ -3421,7 +3479,14 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
                         }
                     },
                 });
-                stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false, false);
+                stamp_locate_cache_honesty(
+                    &mut payload,
+                    cache_warm,
+                    parse_skipped,
+                    false,
+                    false,
+                    &masked_digest,
+                );
                 return Ok(payload);
             } else {
                 nxdomain_insert(&path, &masked_digest, trimmed);
@@ -3459,7 +3524,14 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "narrow_with": honesty["narrow_with"],
             "nodes": nodes,
         });
-        stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false, false);
+        stamp_locate_cache_honesty(
+            &mut payload,
+            cache_warm,
+            parse_skipped,
+            false,
+            false,
+            &masked_digest,
+        );
         if index_truncated {
             payload["index_limit"] = json!(MAX_INDEXED_NODES_REPORTED);
         }
@@ -3490,7 +3562,14 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         "matches_truncated": matches_truncated,
         "matches": matches,
     });
-    stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false, ident_hit);
+    stamp_locate_cache_honesty(
+        &mut payload,
+        cache_warm,
+        parse_skipped,
+        false,
+        ident_hit,
+        &masked_digest,
+    );
     if matches_truncated {
         payload["match_limit"] = json!(MAX_HASH_MATCHES_REPORTED);
         payload["narrow_with"] = query_narrowing_hints();
@@ -4733,6 +4812,24 @@ mod pack_context_tests {
             .join("../..")
             .canonicalize()
             .expect("workspace root")
+    }
+
+    /// Drop-guard so KERNEL-4201 TempDir fixtures are not session-jailed.
+    struct UnsetWorkspaceSession(Option<String>);
+    impl UnsetWorkspaceSession {
+        fn enter() -> Self {
+            let prev = std::env::var("SYMBOTREE_WORKSPACE_SESSION").ok();
+            std::env::remove_var("SYMBOTREE_WORKSPACE_SESSION");
+            Self(prev)
+        }
+    }
+    impl Drop for UnsetWorkspaceSession {
+        fn drop(&mut self) {
+            match self.0.take() {
+                Some(v) => std::env::set_var("SYMBOTREE_WORKSPACE_SESSION", v),
+                None => std::env::remove_var("SYMBOTREE_WORKSPACE_SESSION"),
+            }
+        }
     }
 
     fn base_request(
@@ -8683,5 +8780,95 @@ mod pack_context_tests {
         assert!(reply["recovery_hint"]["next_call"].is_object());
         assert_eq!(reply["world_commit_written"], false);
         assert_eq!(reply["mcp_tools_new"], 0);
+    }
+
+    /// KERNEL-4201: two packs on an unchanged file in one epoch → memo; parse_count==1.
+    #[test]
+    fn kernel_4201_one_parse_per_epoch_pack_and_query() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        // Cloud soak sets SYMBOTREE_WORKSPACE_SESSION; /tmp TempDir then
+        // refuses as an escape. KERNEL-4200 notes: unset for this flake class.
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("epoch.py");
+        std::fs::write(&file, "def greet():\n    return 1\n").unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache = dir.path().join("epoch.db");
+        let session = "kernel-4201-pack-query";
+
+        let cold = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("cold pack");
+        assert_eq!(cold["ok"], true, "{cold}");
+        assert_eq!(cold["parse_count"], 1, "first pack pays parse: {cold}");
+        assert_eq!(cold["one_parse_per_epoch"], true, "{cold}");
+
+        let warm = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("warm pack");
+        assert_eq!(warm["parse_count"], 1, "second pack must memo: {warm}");
+        assert_eq!(warm["one_parse_per_epoch"], true, "{warm}");
+
+        let q_cache = Some(dir.path().join("query.db").to_string_lossy().into_owned());
+        let q1 = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: q_cache.clone(),
+        })
+        .expect("query 1");
+        assert_eq!(q1["ok"], true, "{q1}");
+        assert_eq!(q1["parse_count"], 1, "first query pays parse: {q1}");
+        let q2 = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: q_cache,
+        })
+        .expect("query 2");
+        assert_eq!(q2["parse_skipped"], true, "{q2}");
+        assert_eq!(q2["parse_count"], 1, "second query must memo: {q2}");
+        assert_eq!(q2["one_parse_per_epoch"], true, "{q2}");
+    }
+
+    /// KERNEL-4201: touch-miss allows one reparse; new digest parse_count==1.
+    #[test]
+    fn kernel_4201_touch_miss_reparses_once() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("touch.py");
+        std::fs::write(&file, "def greet():\n    return 1\n").unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache = dir.path().join("touch.db");
+        let session = "kernel-4201-touch";
+
+        let first = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("first");
+        assert_eq!(first["parse_count"], 1, "{first}");
+
+        std::fs::write(&file, "def greet():\n    return 2\n").unwrap();
+        let touched =
+            pack_context(base_request(vec![path], "comprehend", &cache, session)).expect("touch");
+        assert_eq!(
+            touched["parse_count"], 1,
+            "new digest starts a new slot: {touched}"
+        );
+        assert_eq!(touched["one_parse_per_epoch"], true, "{touched}");
     }
 }

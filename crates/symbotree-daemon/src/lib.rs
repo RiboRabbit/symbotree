@@ -77,6 +77,7 @@ pub mod multi_host_soak;
 pub mod online_plasticity;
 pub mod ontology;
 pub mod pack_reply_journal;
+pub mod parse_epoch;
 pub mod peg;
 pub mod platform;
 pub mod quotient;
