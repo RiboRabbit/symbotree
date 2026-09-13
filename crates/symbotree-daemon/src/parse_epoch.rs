@@ -342,6 +342,10 @@ mod tests {
         note_epoch_path(&epoch, "samples/intent/raw_sql.rs");
         let bound = BoundPath::try_from_epoch(&epoch, "samples/intent/raw_sql.rs").expect("noted");
         assert_eq!(bound.as_str(), "samples/intent/raw_sql.rs");
+        assert!(
+            BoundPath::try_from_noted("samples/intent/raw_sql.rs").is_ok(),
+            "union factory must see the path just noted"
+        );
         assert_eq!(
             BoundPath::try_from_epoch(&epoch, "/etc/passwd"),
             Err(BoundPathError::NotInEpoch {
@@ -355,7 +359,6 @@ mod tests {
                 path: "/etc/passwd".into(),
             })
         );
-        assert!(BoundPath::try_from_noted("samples/intent/raw_sql.rs").is_ok());
     }
 
     #[test]

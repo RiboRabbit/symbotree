@@ -45,6 +45,8 @@
       "platform::pack_context_tests::kernel_4201_one_parse_per_epoch_pack_and_query",
       "test_kernel_catechism_validate"
     ],
+    "compile_fail_doctest": true,
+    "clippy_daemon_lib_all_targets_d_warnings": true,
     "sigma_weights_load": 0,
     "workspace_session_unset_for_tempdir_tests": true
   }
