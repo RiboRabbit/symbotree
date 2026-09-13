@@ -113,7 +113,7 @@ impl ToolAllowlist {
     pub fn all() -> Self {
         #[cfg(feature = "public-edge")]
         {
-            return Self::autonomy_edge();
+            Self::autonomy_edge()
         }
         #[cfg(not(feature = "public-edge"))]
         {

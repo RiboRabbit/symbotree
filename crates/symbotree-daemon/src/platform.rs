@@ -4875,7 +4875,7 @@ fn dispatch_tool_inner(
             // `SYMBOTREE_ALLOW_TOOLS=all` cannot restore it (symbol compiled out).
             #[cfg(feature = "public-edge")]
             {
-                return Ok(crate::structured_refuse::public_bin_apply_refused());
+                Ok(crate::structured_refuse::public_bin_apply_refused())
             }
             #[cfg(not(feature = "public-edge"))]
             {
