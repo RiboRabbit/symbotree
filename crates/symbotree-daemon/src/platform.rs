@@ -76,14 +76,16 @@ use symbotree_stream::{
 use thiserror::Error;
 
 use crate::parse_epoch::{
-    all_epoch_paths, contract_pack, contract_query, epoch_id, epoch_id_query, note_epoch_path,
-    parse_count, record_parse, stamp_parse_epoch, BoundPath, ParseEpochKey,
+    all_epoch_paths, contract_pack, contract_query, contract_surgery, epoch_id, epoch_id_query,
+    note_epoch_path, parse_count, record_parse, stamp_digest_id, stamp_parse_epoch, BoundPath,
+    ParseEpochKey,
 };
 use crate::structured_refuse::{
     apply_path_forbidden_refuse, bound_path_unresolved_refuse, is_source_path_miss,
     language_unsupported_codegen_refuse, parse_unsupported_codegen_language_kind,
-    probe_binary_not_found_refuse, probe_sources_absent_refuse, surgery_target_not_found_refuse,
-    usdt_language_unsupported_refuse, usdt_source_not_found_refuse,
+    probe_binary_not_found_refuse, probe_sources_absent_refuse,
+    surgery_target_not_found_refuse, usdt_language_unsupported_refuse,
+    usdt_source_not_found_refuse,
 };
 
 #[derive(Debug, Error)]
@@ -206,9 +208,7 @@ impl Default for ExecuteAstSurgeryRequest {
 /// Ponytail: scan noted paths in the provided cache for `node_id` / `hash`
 /// (\(O(k)\), \(k \le 256\)). Multiple matches refuse rather than guess.
 /// Upgrade = KERNEL-4204 locus + digest_id durable identity.
-fn resolve_surgery_bound_path(
-    req: &ExecuteAstSurgeryRequest,
-) -> Result<BoundPath, Value> {
+fn resolve_surgery_bound_path(req: &ExecuteAstSurgeryRequest) -> Result<BoundPath, Value> {
     if let Some(bound) = req.bound_path.clone() {
         return Ok(bound);
     }
@@ -218,11 +218,7 @@ fn resolve_surgery_bound_path(
             "execute_ast_surgery: epoch path list is empty; observe via query_ast_node / pack_context first (KERNEL-4202)",
         ));
     }
-    let hash = req
-        .hash
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty());
+    let hash = req.hash.as_deref().map(str::trim).filter(|s| !s.is_empty());
     if req.node_id.is_none() && hash.is_none() {
         return Err(bound_path_unresolved_refuse(
             "execute_ast_surgery: node_id or hash required to mint BoundPath (no path field)",
@@ -251,12 +247,7 @@ fn resolve_surgery_bound_path(
             }
         }
         if let Some(ref h) = wanted_hash {
-            if cache
-                .node_by_hash(path, h)
-                .ok()
-                .flatten()
-                .is_some()
-            {
+            if cache.node_by_hash(path, h).ok().flatten().is_some() {
                 hit = true;
             }
         }
@@ -800,6 +791,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     let mut context_loss_any = false;
     let mut escalated_paths = 0usize;
     let mut floored_paths = 0usize;
+    let mut first_source_digest = String::new();
 
     // CTXPACK-2102: one AstCache per request; warm-skip parse/upsert when the
     // masked source_hash already matches. Compare masked digests only — raw
@@ -818,6 +810,9 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
 
         let masked = mask_source(&raw_source);
         let masked_digest = NodeHash::from_bytes(masked.text.as_bytes());
+        if first_source_digest.is_empty() {
+            first_source_digest = masked_digest.0.clone();
+        }
         let parse_key = ParseEpochKey::new(path, &contract, &epoch, masked_digest.0.clone());
         if cache.source_hash(path)?.as_ref() != Some(&masked_digest) {
             let parsed = parse_masked_source(path, masked.clone(), language)
@@ -964,6 +959,16 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
             }
         }
     }
+    // KERNEL-4205: comprehend builds parse_count inline (multi-file max);
+    // stamp digest_id / get_session without overwriting that KPI.
+    // Ponytail ceiling: multi-file digest uses first path + first masked digest.
+    let digest_key = ParseEpochKey::new(
+        paths.first().cloned().unwrap_or_default(),
+        &contract,
+        &epoch,
+        first_source_digest,
+    );
+    stamp_digest_id(&mut payload, &digest_key);
     Ok(payload)
 }
 
@@ -3097,6 +3102,14 @@ fn stamp_with_verify_gate(
     dry_run: bool,
     verify_req: VerifyBundleRequest<'_>,
 ) -> Result<(), PlatformError> {
+    let surgery_key = ParseEpochKey::new(
+        path,
+        contract_surgery(),
+        epoch_id_query(DEFAULT_PACK_SESSION, PACK_SCHEMA_PREFIX_REF),
+        // Ponytail ceiling: surgery digest uses path+contract+epoch, not post-apply bytes.
+        "",
+    );
+    stamp_digest_id(value, &surgery_key);
     let report = run_verify_bundle(&verify_req);
     if let Some(obj) = value.as_object_mut() {
         attach_verify_honesty(obj, &report);
@@ -4932,7 +4945,8 @@ fn dispatch_tool_inner(
 mod pack_context_tests {
     use super::*;
     use crate::structured_refuse::{
-        LIVE_0007_BPFTIME_ATTACH_SOURCE, LIVE_0007_BPFTIME_DEBUG_BINARY, LIVE_0008_USDT_JIT_FIXTURE,
+        require_digest_id, LIVE_0007_BPFTIME_ATTACH_SOURCE, LIVE_0007_BPFTIME_DEBUG_BINARY,
+        LIVE_0008_USDT_JIT_FIXTURE,
     };
     use tempfile::TempDir;
 
@@ -9055,10 +9069,7 @@ mod pack_context_tests {
         for (key, hostile) in [
             ("path", json!("/etc/passwd")),
             ("path", json!("samples/intent/raw_sql.rs")),
-            (
-                "paths",
-                json!(["crates/symbotree-daemon/src/platform.rs"]),
-            ),
+            ("paths", json!(["crates/symbotree-daemon/src/platform.rs"])),
         ] {
             let mut args = json!({
                 "target_name": "RawSQLExecution",
@@ -9067,8 +9078,7 @@ mod pack_context_tests {
             args.as_object_mut()
                 .unwrap()
                 .insert(key.to_string(), hostile);
-            let reply = dispatch_tool("execute_ast_surgery", args)
-            .expect("dispatch Ok");
+            let reply = dispatch_tool("execute_ast_surgery", args).expect("dispatch Ok");
             assert_eq!(reply["ok"], false, "{reply}");
             assert_eq!(reply["refuse_code"], "apply_path_forbidden", "{reply}");
             assert_eq!(reply["ticket"], "KERNEL-4202", "{reply}");
@@ -9148,5 +9158,89 @@ mod pack_context_tests {
             reply["planned"].as_u64().unwrap_or(0) >= 1,
             "planned≥1: {reply}"
         );
+        assert!(
+            reply["digest_id"]
+                .as_str()
+                .map(|s| s.len() == 64)
+                .unwrap_or(false),
+            "KERNEL-4205 surgery reply must carry digest_id: {reply}"
+        );
+    }
+
+    /// KERNEL-4205: two packs same epoch → same digest_id; threshold change ≠.
+    #[test]
+    fn kernel_4205_digest_id_same_contract_and_threshold_change() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("digest.py");
+        std::fs::write(&file, "def greet():\n    return 1\n").unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache = dir.path().join("digest.db");
+        let session = "kernel-4205-pack";
+
+        let a = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("pack a");
+        let b = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("pack b");
+        assert_eq!(a["ok"], true, "{a}");
+        assert_eq!(a["parse_count"], 1, "4201 must not regress: {a}");
+        assert_eq!(
+            a["digest_id"], b["digest_id"],
+            "same contract → same digest"
+        );
+        assert!(
+            a.get("get_session").is_some(),
+            "first reply pays get_session: {a}"
+        );
+        assert!(
+            b.get("get_session").is_none(),
+            "control plane paid once: {b}"
+        );
+        require_digest_id(&a).expect("stamped digest must pass");
+
+        let mut low = base_request(vec![path], "comprehend", &cache, session);
+        low.threshold = Some(40.0);
+        let c = pack_context(low).expect("pack threshold 40");
+        assert_ne!(
+            a["digest_id"], c["digest_id"],
+            "threshold change must fail closed: a={} c={}",
+            a["digest_id"], c["digest_id"]
+        );
+    }
+
+    /// KERNEL-4205 soak: strip digest_id → schema_mismatch; blob without id → refuse.
+    #[test]
+    fn kernel_4205_strip_digest_id_schema_mismatch_soak() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("strip.py");
+        std::fs::write(&file, "def greet():\n    return 1\n").unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache = dir.path().join("strip.db");
+        let mut reply = pack_context(base_request(
+            vec![path],
+            "comprehend",
+            &cache,
+            "kernel-4205-strip",
+        ))
+        .expect("pack");
+        assert!(require_digest_id(&reply).is_ok(), "{reply}");
+        reply.as_object_mut().unwrap().remove("digest_id");
+        let refuse = require_digest_id(&reply).expect_err("stripped");
+        assert_eq!(refuse["refuse_code"], "schema_mismatch", "{refuse}");
+        assert_eq!(refuse["ticket"], crate::parse_epoch::KERNEL_4205_TICKET);
+        assert_eq!(refuse["recovery_hint"]["next_call"]["get_session"], true);
     }
 }

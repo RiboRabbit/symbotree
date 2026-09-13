@@ -42,12 +42,13 @@ def test_phase_52_catalog_shape():
     assert tickets["KERNEL-4201"].is_done
     assert tickets["KERNEL-4202"].is_done
     assert tickets["KERNEL-4204"].is_done
+    assert tickets["KERNEL-4205"].is_done
     for cid in CHILD_TICKETS:
-        if cid in {"KERNEL-4201", "KERNEL-4202", "KERNEL-4204"}:
+        if cid in {"KERNEL-4201", "KERNEL-4202", "KERNEL-4204", "KERNEL-4205"}:
             continue
         assert tickets[cid].needs_work
     nxt = catalog.next_open(PHASE)
-    assert nxt is not None and nxt.id == "KERNEL-4205"
+    assert nxt is not None and nxt.id == "KERNEL-4203"
     global_nxt = catalog.next_open()
     assert is_allowed_successor_next_open(None if global_nxt is None else global_nxt.id)
 
@@ -64,7 +65,7 @@ def test_kernel_4202_implemented_gate():
     result = verify_kernel_catechism(root, ticket_id="KERNEL-4202")
     assert result["ok"] is True, result["errors"]
     assert result["mcp_tools_new"] == 0
-    assert result["next_open_52"] == "KERNEL-4205"
+    assert result["next_open_52"] == "KERNEL-4203"
 
 
 def test_kernel_4204_implemented_gate():
@@ -72,7 +73,15 @@ def test_kernel_4204_implemented_gate():
     result = verify_kernel_catechism(root, ticket_id="KERNEL-4204")
     assert result["ok"] is True, result["errors"]
     assert result["mcp_tools_new"] == 0
-    assert result["next_open_52"] == "KERNEL-4205"
+    assert result["next_open_52"] == "KERNEL-4203"
+
+
+def test_kernel_4205_implemented_gate():
+    root = _root()
+    result = verify_kernel_catechism(root, ticket_id="KERNEL-4205")
+    assert result["ok"] is True, result["errors"]
+    assert result["mcp_tools_new"] == 0
+    assert result["next_open_52"] == "KERNEL-4203"
 
 
 def test_charter_evidence_roundtrip():
@@ -83,4 +92,5 @@ def test_charter_evidence_roundtrip():
     assert "KERNEL-4201" in text
     assert "KERNEL-4202" in text
     assert "KERNEL-4204" in text
+    assert "KERNEL-4205" in text
     assert '"ok": true' in text

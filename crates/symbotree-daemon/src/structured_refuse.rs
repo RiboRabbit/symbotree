@@ -74,6 +74,9 @@ pub const BOUND_PATH_UNRESOLVED: &str = "bound_path_unresolved";
 
 /// KERNEL-4204: Set 4 §108 frozen twenty. Growth is a new ticket, not silent append.
 pub const KERNEL_4204_TICKET: &str = "KERNEL-4204";
+/// Wire alias for a missing/stripped `digest_id` (KERNEL-4205). Canonical = `schema_mismatch`.
+/// Declared in the 4204 table mapping — never ErrorId 21.
+pub const DIGEST_ID_MISSING: &str = "digest_id_missing";
 /// Phase-52 owned cap. A 21st variant without a new ticket must fail CI.
 pub const ERROR_ID_CAP: usize = 20;
 /// Machine table (enum ↔ rows bijection). `include_str` so CI sees the bytes.
@@ -254,7 +257,13 @@ pub fn error_id_next_call(id: ErrorId) -> Value {
             "arguments": { "name": "<existing_symbol>" },
             "note": "KERNEL-4204: same_payload_retry → never retry the same call"
         }),
-        ErrorId::StaleHash | ErrorId::SchemaMismatch | ErrorId::SessionReset => json!({
+        ErrorId::SchemaMismatch => json!({
+            "tool": "pack_context",
+            "arguments": { "mode": "comprehend" },
+            "get_session": true,
+            "note": "KERNEL-4205: schema_mismatch → pay get_session field once then pack; never invent digest_id"
+        }),
+        ErrorId::StaleHash | ErrorId::SessionReset => json!({
             "tool": "pack_context",
             "arguments": { "mode": "comprehend" },
             "note": "KERNEL-4204: repack / re-read after identity change"
@@ -308,6 +317,51 @@ pub fn error_id_soak(id: ErrorId) -> Value {
         }),
         extras,
     )
+}
+
+/// KERNEL-4205: `digest_id` is required on pack/query/surgery replies.
+///
+/// Missing / stripped id, or a duplicated session blob without an id, refuse
+/// as frozen `schema_mismatch` (never a 21st ErrorId). Wire may echo
+/// [`DIGEST_ID_MISSING`] as a declared alias.
+pub fn require_digest_id(payload: &Value) -> Result<(), Value> {
+    let has_id = payload
+        .get("digest_id")
+        .and_then(Value::as_str)
+        .map(|s| !s.is_empty())
+        .unwrap_or(false);
+    if has_id {
+        return Ok(());
+    }
+    let duplicate_session_blob = payload.get("get_session").is_some()
+        || (payload.get("schema_prefix").is_some() && payload.get("parse_epoch_ticket").is_some());
+    let reason = if duplicate_session_blob {
+        "duplicate session blob without digest_id"
+    } else {
+        "digest_id required on pack/query/surgery replies"
+    };
+    let mut extras = Map::new();
+    extras.insert("digest_id_required".into(), json!(true));
+    extras.insert(
+        "claim_bound_4205".into(),
+        json!(crate::parse_epoch::KERNEL_4205_CLAIM_BOUND),
+    );
+    extras.insert("alias".into(), json!(DIGEST_ID_MISSING));
+    extras.insert("canonical".into(), json!(ErrorId::SchemaMismatch.as_str()));
+    Err(tool_refuse(
+        payload
+            .get("tool")
+            .and_then(Value::as_str)
+            .unwrap_or("pack_context"),
+        ErrorId::SchemaMismatch.as_str(),
+        crate::parse_epoch::KERNEL_4205_TICKET,
+        reason,
+        json!({
+            "action": ErrorId::SchemaMismatch.recovery(),
+            "next_call": error_id_next_call(ErrorId::SchemaMismatch)
+        }),
+        extras,
+    ))
 }
 
 /// Session-allowlisted JIT fixture path for USDT inject/attach smoke.
@@ -1224,5 +1278,49 @@ mod tests {
         );
         assert_eq!(canonical_error_id("goal_blank"), None);
         assert_eq!(canonical_error_id("land_on_known_symbol"), None);
+        assert_eq!(
+            canonical_error_id(DIGEST_ID_MISSING),
+            Some(ErrorId::SchemaMismatch)
+        );
+        assert_eq!(
+            ErrorId::ALL.len(),
+            20,
+            "KERNEL-4205 must not grow the table"
+        );
+    }
+
+    #[test]
+    fn kernel_4205_strip_digest_id_is_schema_mismatch() {
+        let mut reply = json!({
+            "ok": true,
+            "tool": "pack_context",
+            "digest_id": "abc123",
+            "get_session": { "epoch": "s|symbotree-stream-schema-v1|t=80" }
+        });
+        assert!(require_digest_id(&reply).is_ok());
+        reply.as_object_mut().unwrap().remove("digest_id");
+        let refuse = require_digest_id(&reply).expect_err("stripped digest must refuse");
+        assert_eq!(refuse["ok"], false);
+        assert_eq!(refuse["refuse_code"], "schema_mismatch");
+        assert_eq!(refuse["ticket"], crate::parse_epoch::KERNEL_4205_TICKET);
+        assert_eq!(refuse["canonical"], "schema_mismatch");
+        assert_eq!(refuse["alias"], DIGEST_ID_MISSING);
+        assert_eq!(refuse["recovery_hint"]["next_call"]["tool"], "pack_context");
+        assert_eq!(refuse["recovery_hint"]["next_call"]["get_session"], true);
+        assert_eq!(refuse["reason"], "duplicate session blob without digest_id");
+    }
+
+    #[test]
+    fn kernel_4205_session_blob_without_id_is_schema_mismatch() {
+        let blob = json!({
+            "ok": true,
+            "tool": "pack_context",
+            "schema_prefix": "# prefix",
+            "parse_epoch_ticket": "KERNEL-4201"
+        });
+        let refuse = require_digest_id(&blob).expect_err("session blob without id");
+        assert_eq!(refuse["refuse_code"], "schema_mismatch");
+        assert_eq!(refuse["reason"], "duplicate session blob without digest_id");
+        assert_eq!(ErrorId::ALL.len(), 20);
     }
 }
