@@ -129,6 +129,9 @@ def verify_habit_five(
     pending_kids = [
         t.id for t in catalog.by_phase(PHASE) if t.id != EPIC and t.needs_work
     ]
+    implemented_kids = [
+        t.id for t in catalog.by_phase(PHASE) if t.id != EPIC and t.is_done
+    ]
     expected_next = next((tid for tid in SHIP_ORDER if tid in pending_kids), None)
     nxt53 = catalog.next_open(PHASE)
     got_next = None if nxt53 is None else nxt53.id
@@ -160,6 +163,7 @@ def verify_habit_five(
         "next_open_53": got_next,
         "next_open_global": None if nxt is None else nxt.id,
         "pending_children": pending_kids,
+        "implemented_children": implemented_kids,
         "mcp_tools_new": 0,
         "error_id_cap": 20,
         "errors": errors,

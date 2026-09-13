@@ -9256,20 +9256,20 @@ mod pack_context_tests {
         std::fs::write(&file, "def greet():\n    return 1\n").unwrap();
         let path = file.to_string_lossy().into_owned();
         let cache = dir.path().join("digest.db");
-        let session = "kernel-4205-pack";
+        let session = format!("kernel-4205-pack-{}", std::process::id());
 
         let a = pack_context(base_request(
             vec![path.clone()],
             "comprehend",
             &cache,
-            session,
+            &session,
         ))
         .expect("pack a");
         let b = pack_context(base_request(
             vec![path.clone()],
             "comprehend",
             &cache,
-            session,
+            &session,
         ))
         .expect("pack b");
         assert_eq!(a["ok"], true, "{a}");
@@ -9288,7 +9288,7 @@ mod pack_context_tests {
         );
         require_digest_id(&a).expect("stamped digest must pass");
 
-        let mut low = base_request(vec![path], "comprehend", &cache, session);
+        let mut low = base_request(vec![path], "comprehend", &cache, &session);
         low.threshold = Some(40.0);
         let c = pack_context(low).expect("pack threshold 40");
         assert_ne!(

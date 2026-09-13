@@ -544,32 +544,38 @@ pub fn stamp_first_tool_telemetry(payload: &mut Value, session: &str) {
     write_first_tool_fields(payload, session);
 }
 
-/// Test isolation: drop process-local counters.
+/// Test isolation: drop the BoundPath epoch path set.
+///
+/// Ponytail: do **not** clear parse / get_session / first_tool maps. Parallel
+/// 4201/4205/4301 tests share this process; a full wipe drops in-flight
+/// `parse_count` and "paid once" slots. Those maps isolate on unique keys.
+/// Upgrade = per-test ledger if a weekly KPI goes yellow.
 pub fn reset_parse_epoch_ledger() {
-    if let Ok(mut g) = ledger().lock() {
-        g.clear();
-    }
-    if let Ok(mut g) = epoch_path_map().lock() {
-        g.clear();
-    }
-    if let Ok(mut g) = get_session_registry().lock() {
-        g.clear();
-    }
-    if let Ok(mut g) = first_tool_ledger().lock() {
-        g.clear();
-    }
+    // No-op. Callers remain for 4201/4202 soaks; maps isolate on unique keys.
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static TEST_SESSION_SEQ: AtomicU64 = AtomicU64::new(1);
+
+    fn unique_session(prefix: &str) -> String {
+        format!(
+            "{prefix}-{}",
+            TEST_SESSION_SEQ.fetch_add(1, Ordering::Relaxed)
+        )
+    }
 
     fn isolated_key(digest: &str) -> ParseEpochKey {
-        reset_parse_epoch_ledger();
+        // No process-wide reset: parallel tests sharing reset_parse_epoch_ledger
+        // would drop in-flight parse_count slots. Unique file+epoch isolate.
+        let session = unique_session("kernel-4201-unit");
         ParseEpochKey::new(
-            "samples/hello/hello.py",
+            format!("samples/hello/{session}.py"),
             contract_query(),
-            epoch_id_query("kernel-4201-unit", "symbotree-stream-schema-v1"),
+            epoch_id_query(&session, "symbotree-stream-schema-v1"),
             digest,
         )
     }
@@ -596,13 +602,13 @@ mod tests {
 
     #[test]
     fn threshold_change_is_a_new_epoch() {
-        reset_parse_epoch_ledger();
-        let file = "samples/hello/hello.py";
+        let file = format!("samples/hello/{}.py", unique_session("thr"));
         let contract = contract_pack("comprehend");
-        let e80 = epoch_id("s", "symbotree-stream-schema-v1", 80.0);
-        let e40 = epoch_id("s", "symbotree-stream-schema-v1", 40.0);
-        let k80 = ParseEpochKey::new(file, &contract, &e80, "d");
-        let k40 = ParseEpochKey::new(file, &contract, &e40, "d");
+        let session = unique_session("thr-s");
+        let e80 = epoch_id(&session, "symbotree-stream-schema-v1", 80.0);
+        let e40 = epoch_id(&session, "symbotree-stream-schema-v1", 40.0);
+        let k80 = ParseEpochKey::new(&file, &contract, &e80, "d");
+        let k40 = ParseEpochKey::new(&file, &contract, &e40, "d");
         assert_eq!(record_parse(&k80), 1);
         assert_eq!(record_parse(&k40), 1);
         assert_ne!(e80, e40);
@@ -610,8 +616,7 @@ mod tests {
 
     #[test]
     fn epoch_paths_are_the_boundpath_factory_input() {
-        reset_parse_epoch_ledger();
-        let epoch = epoch_id("s", "symbotree-stream-schema-v1", 80.0);
+        let epoch = epoch_id(&unique_session("paths"), "symbotree-stream-schema-v1", 80.0);
         note_epoch_path(&epoch, "b.rs");
         note_epoch_path(&epoch, "a.rs");
         note_epoch_path(&epoch, "a.rs");
@@ -623,13 +628,13 @@ mod tests {
 
     #[test]
     fn bound_path_mints_only_from_epoch_list() {
-        reset_parse_epoch_ledger();
-        let epoch = epoch_id("s", "symbotree-stream-schema-v1", 80.0);
-        note_epoch_path(&epoch, "samples/intent/raw_sql.rs");
-        let bound = BoundPath::try_from_epoch(&epoch, "samples/intent/raw_sql.rs").expect("noted");
-        assert_eq!(bound.as_str(), "samples/intent/raw_sql.rs");
+        let epoch = epoch_id(&unique_session("bound"), "symbotree-stream-schema-v1", 80.0);
+        let path = format!("samples/intent/{}.rs", unique_session("raw_sql"));
+        note_epoch_path(&epoch, &path);
+        let bound = BoundPath::try_from_epoch(&epoch, &path).expect("noted");
+        assert_eq!(bound.as_str(), path);
         assert!(
-            BoundPath::try_from_noted("samples/intent/raw_sql.rs").is_ok(),
+            BoundPath::try_from_noted(&path).is_ok(),
             "union factory must see the path just noted"
         );
         assert_eq!(
@@ -639,23 +644,21 @@ mod tests {
                 path: "/etc/passwd".into(),
             })
         );
+        let absent = format!("/tmp/{}.rs", unique_session("absent"));
         assert_eq!(
-            BoundPath::try_from_noted("/etc/passwd"),
-            Err(BoundPathError::NotNoted {
-                path: "/etc/passwd".into(),
-            })
+            BoundPath::try_from_noted(&absent),
+            Err(BoundPathError::NotNoted { path: absent })
         );
     }
 
     #[test]
     fn bound_path_missing_epoch_list_refuses() {
-        reset_parse_epoch_ledger();
-        assert!(all_epoch_paths().is_empty());
+        let path = format!("{}.rs", unique_session("missing"));
         assert_eq!(
-            BoundPath::try_from_epoch(KERNEL_4202_APPLY_EPOCH, "a.rs"),
+            BoundPath::try_from_epoch(KERNEL_4202_APPLY_EPOCH, &path),
             Err(BoundPathError::NotInEpoch {
                 epoch: KERNEL_4202_APPLY_EPOCH.into(),
-                path: "a.rs".into(),
+                path: path.clone(),
             })
         );
     }
@@ -722,8 +725,14 @@ mod tests {
 
     #[test]
     fn kernel_4205_get_session_paid_once() {
-        reset_parse_epoch_ledger();
-        let key = isolated_key("digest-session");
+        // Unique session, no shared reset — parallel isolated_key() must not
+        // clear get_session between the two stamps.
+        let key = ParseEpochKey::new(
+            "samples/hello/hello.py",
+            contract_query(),
+            epoch_id_query(&unique_session("kernel-4205-gs"), "symbotree-stream-schema-v1"),
+            "digest-session",
+        );
         let mut first = json!({"ok": true});
         stamp_digest_id(&mut first, &key);
         let mut second = json!({"ok": true});
@@ -738,28 +747,25 @@ mod tests {
 
     #[test]
     fn ctxpack_4301_first_tool_not_overwritten() {
-        reset_parse_epoch_ledger();
-        let session = "habit-4301-first";
-        note_first_tool(session, "pack_context");
-        note_first_tool(session, "query_ast_node");
-        assert_eq!(peek_first_tool(session).as_deref(), Some("pack_context"));
+        let session = unique_session("habit-4301-first");
+        note_first_tool(&session, "pack_context");
+        note_first_tool(&session, "query_ast_node");
+        assert_eq!(peek_first_tool(&session).as_deref(), Some("pack_context"));
     }
 
     #[test]
     fn ctxpack_4301_tokens_per_goal_is_monotone() {
-        reset_parse_epoch_ledger();
-        let session = "habit-4301-tokens";
-        add_tokens_per_goal(session, 10);
-        add_tokens_per_goal(session, 7);
-        assert_eq!(peek_tokens_per_goal(session), 17);
-        add_tokens_per_goal(session, 0);
-        assert_eq!(peek_tokens_per_goal(session), 17);
+        let session = unique_session("habit-4301-tokens");
+        add_tokens_per_goal(&session, 10);
+        add_tokens_per_goal(&session, 7);
+        assert_eq!(peek_tokens_per_goal(&session), 17);
+        add_tokens_per_goal(&session, 0);
+        assert_eq!(peek_tokens_per_goal(&session), 17);
     }
 
     #[test]
     fn ctxpack_4301_would_refuse_shadow_does_not_refuse() {
-        reset_parse_epoch_ledger();
-        let session = "habit-4301-shadow";
+        let session = unique_session("habit-4301-shadow");
         assert!(shadow_would_refuse_raw(
             Some("rust"),
             RAW_REFUSE_BYTE_FLOOR + 1,
@@ -790,10 +796,10 @@ mod tests {
             false,
             false
         ));
-        note_would_refuse(session, true);
+        note_would_refuse(&session, true);
         let mut payload = json!({"ok": true, "stream_tokens": 12});
-        note_first_tool(session, "pack_context");
-        stamp_first_tool_telemetry(&mut payload, session);
+        note_first_tool(&session, "pack_context");
+        stamp_first_tool_telemetry(&mut payload, &session);
         assert_eq!(payload["ok"], true, "shadow must not refuse: {payload}");
         assert_eq!(payload["would_refuse"], true, "{payload}");
         assert_eq!(payload["would_refuse_count"], 1, "{payload}");

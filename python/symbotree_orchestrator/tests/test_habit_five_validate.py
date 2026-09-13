@@ -82,6 +82,7 @@ def test_habit_five_evidence_roundtrip():
     path = write_habit_five_evidence(root)
     assert path.is_file()
     text = path.read_text(encoding="utf-8")
+    assert "CTXPACK-4300" in text
     assert "CTXPACK-4301" in text
     assert '"ok": true' in text
     assert '"next_open_52": null' in text
