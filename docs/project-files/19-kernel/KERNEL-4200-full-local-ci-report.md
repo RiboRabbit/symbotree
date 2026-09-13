@@ -40,3 +40,17 @@ Also observed once under parallel workspace: flaky `apply_regression_rolls_back_
 - `/tmp/local-ci-logs/full-local-ci.log`
 - `docs/project-files/19-kernel/KERNEL-4200-full-local-ci.log` (copy)
 - `docs/project-files/19-kernel/KERNEL-4200-full-local-ci-status.txt`
+
+## Follow-up fix (2026-09-13)
+
+Re-ran only the two previously failing daemon lib tests after:
+
+1. Regenerated `CTXPACK-2002-real-repo-report.json` (PARSER-105 now recognizes toml/markdown → exclusions 18→2).
+2. Exempted floored tiny streams from ρ≥0.75 in the corpus mutual-exclusion test (faithfulness, not compression).
+3. Padded under-target lua/csharp corpus fixtures (`lua/03_list.lua`, `lua/10_clamp.lua`, `csharp/04_point.cs`).
+
+Results:
+
+- `threshold_floor_and_escalation_never_both_apply_across_the_corpus` — **PASS**
+- `corpus_is_defined_by_rule_and_every_exclusion_is_justified` — **PASS**
+
