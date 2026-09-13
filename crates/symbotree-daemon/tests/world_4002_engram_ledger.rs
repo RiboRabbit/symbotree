@@ -18,6 +18,7 @@ use symbotree_daemon::engram_ledger::{
     locus_engram_count, summarize_surgery, EngramAppendRequest, ENGRAM_TICKET, GENESIS_PARENT_H,
     SUMMARY_TOKEN_CAP, TOKENIZER_ID,
 };
+use symbotree_daemon::parse_epoch::note_and_bind_for_apply;
 use symbotree_daemon::platform::{execute_ast_surgery, ExecuteAstSurgeryRequest};
 use symbotree_daemon::world_commit::{
     git_tip_sha, load_world_commit, merkle_working_set, persist_world_commit, CommitLocus,
@@ -238,7 +239,9 @@ fn a4_empty_lease_and_out_of_lease_apply_no_append() {
     fs::copy(&src, &tmp).unwrap();
     let cache = dir.path().join("cache.db");
     let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
-        path: tmp.to_string_lossy().into_owned(),
+        bound_path: Some(note_and_bind_for_apply(&tmp.to_string_lossy())),
+        node_id: None,
+        hash: None,
         intent_json: None,
         target_name: "RawSQLExecution".into(),
         replacement_kind: "parameterized_query".into(),
@@ -572,7 +575,9 @@ fn b2_execute_ast_surgery_lease_admitted_appends_once() {
 
     // dry_run: no append
     let dry = execute_ast_surgery(ExecuteAstSurgeryRequest {
-        path: path_s.clone(),
+        bound_path: Some(note_and_bind_for_apply(&path_s)),
+        node_id: None,
+        hash: None,
         intent_json: None,
         target_name: "RawSQLExecution".into(),
         replacement_kind: "parameterized_query".into(),
@@ -597,7 +602,9 @@ fn b2_execute_ast_surgery_lease_admitted_appends_once() {
     assert_eq!(dry["engram_appended"], false, "{dry}");
 
     let apply = execute_ast_surgery(ExecuteAstSurgeryRequest {
-        path: path_s,
+        bound_path: Some(note_and_bind_for_apply(&path_s)),
+        node_id: None,
+        hash: None,
         intent_json: None,
         target_name: "RawSQLExecution".into(),
         replacement_kind: "parameterized_query".into(),
@@ -630,7 +637,9 @@ fn b2_execute_ast_surgery_lease_admitted_appends_once() {
     let tmp2 = dir.path().join("raw_sql2.rs");
     fs::copy(workspace_root().join("samples/intent/raw_sql.rs"), &tmp2).unwrap();
     let ool = execute_ast_surgery(ExecuteAstSurgeryRequest {
-        path: tmp2.to_string_lossy().into_owned(),
+        bound_path: Some(note_and_bind_for_apply(&tmp2.to_string_lossy())),
+        node_id: None,
+        hash: None,
         intent_json: None,
         target_name: "RawSQLExecution".into(),
         replacement_kind: "parameterized_query".into(),

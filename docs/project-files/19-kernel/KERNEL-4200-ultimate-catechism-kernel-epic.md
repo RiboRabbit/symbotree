@@ -1,6 +1,6 @@
 # KERNEL-4200 | Ultimate Catechism Kernel (Phase 52)
 
-**Status:** open (charter done; KERNEL-4201 implemented; 4202/4204/4205/4203 pending)  
+**Status:** open (charter done; KERNEL-4201 and KERNEL-4202 implemented; 4204/4205/4203 pending)  
 **Epic id:** KERNEL-4200  
 **Catalog phase:** 52  
 **Parent lineage:** CTXPACK-1800 → AGENT-3700 → WORLD-4000 → **this epic turns pack-first doctrine into kernel physics**  

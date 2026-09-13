@@ -10,6 +10,7 @@
 use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
+use symbotree_daemon::parse_epoch::note_and_bind_for_apply;
 use symbotree_daemon::platform::{
     execute_ast_surgery, pack_context, query_ast_node, ExecuteAstSurgeryRequest,
     PackContextRequest, QueryAstNodeRequest, DEFAULT_RESPONSE_BUDGET_TOKENS,
@@ -93,7 +94,9 @@ fn greenfield_req(
     world_id: Option<&str>,
 ) -> ExecuteAstSurgeryRequest {
     ExecuteAstSurgeryRequest {
-        path: path.into(),
+        bound_path: Some(note_and_bind_for_apply(path)),
+        node_id: None,
+        hash: None,
         intent_json: Some(
             json!([{
                 "target_hash": h_file_hex(),
@@ -259,7 +262,9 @@ fn agent_3705_evolve_added_and_never_reland() {
 fn agent_3705_path_escape_refuse_rate_one() {
     let root = workspace_root();
     let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
-        path: "../outside_escape.rs".into(),
+        bound_path: Some(note_and_bind_for_apply("../outside_escape.rs")),
+        node_id: None,
+        hash: None,
         intent_json: None,
         target_name: FILE_ROOT_KIND.into(),
         replacement_kind: EMPTY_MODULE_KIND.into(),

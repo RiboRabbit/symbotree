@@ -13,6 +13,7 @@
 use std::fs;
 use std::path::PathBuf;
 use symbotree_daemon::mission_compiler::{compile_mission, MissionGoal, MATURITY_SHA256_PIN};
+use symbotree_daemon::parse_epoch::note_and_bind_for_apply;
 use symbotree_daemon::platform::{execute_ast_surgery, ExecuteAstSurgeryRequest};
 use symbotree_decoder::{
     default_escape_fixtures, run_verify_escape_suite, MEDIA_ADAPTER_KIND, VERIFY_TICKET,
@@ -31,7 +32,9 @@ fn surgery_req(
     cache: Option<String>,
 ) -> ExecuteAstSurgeryRequest {
     ExecuteAstSurgeryRequest {
-        path: path.into(),
+        bound_path: Some(note_and_bind_for_apply(path)),
+        node_id: None,
+        hash: None,
         intent_json: None,
         target_name: "RawSQLExecution".into(),
         replacement_kind: "parameterized_query".into(),

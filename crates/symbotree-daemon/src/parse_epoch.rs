@@ -1,13 +1,18 @@
-//! KERNEL-4201 `one_parse_per_epoch`.
+//! KERNEL-4201 `one_parse_per_epoch` + KERNEL-4202 `bound_path_private`.
 //!
 //! One Tree-sitter parse per `(file, contract, epoch, digest)`. Warm hash
 //! hits (CTXPACK-2102 / OPT-query-warm-parse-skip) memo the tree and must
 //! not increment. Threshold / schema / context-kind live in the epoch id so
 //! a contract change is a new triple (Set 1 §112).
 //!
+//! KERNEL-4202: [`BoundPath`] is mintable only from [`epoch_paths`] /
+//! [`all_epoch_paths`]. There is no `From<String>`. MCP apply has no path
+//! field (see `execute_ast_surgery` dispatch).
+//!
 //! Ponytail: process-local `Mutex<HashMap>` like the existing warm-tree LRU.
 //! Ceiling: not durable across processes; upgrade = 4205 `digest_id` +
-//! `get_session` control plane.
+//! `get_session` control plane. Fluency planned `next_call.path` on surgery
+//! stays a recovery hint until KERNEL-4204 freezes the 20-id table.
 
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -18,6 +23,14 @@ pub const KERNEL_4201_TICKET: &str = "KERNEL-4201";
 /// Honesty claim: increment only on a real Tree-sitter walk.
 pub const KERNEL_4201_CLAIM_BOUND: &str =
     "parse_count_eq_1_per_file_contract_epoch_digest_memo_elsewhere";
+
+/// KERNEL-4202 catalog / soak ticket id.
+pub const KERNEL_4202_TICKET: &str = "KERNEL-4202";
+/// Honesty claim: BoundPath only from the epoch list; no `From<String>`.
+pub const KERNEL_4202_CLAIM_BOUND: &str =
+    "bound_path_from_epoch_list_only_no_from_string_mcp_apply_pathless";
+/// In-process apply epoch used when tests note a path then mint BoundPath.
+pub const KERNEL_4202_APPLY_EPOCH: &str = "kernel-4202-apply";
 
 const LEDGER_CAP: usize = 256;
 const PATH_CAP: usize = 256;
@@ -125,6 +138,118 @@ pub fn epoch_paths(epoch: &str) -> Vec<String> {
     out
 }
 
+/// Union of every noted epoch path, sorted. Factory input when the apply
+/// call does not name a single epoch (MCP node_id/hash resolution).
+pub fn all_epoch_paths() -> Vec<String> {
+    let g = epoch_path_map()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut out: Vec<String> = g.values().flat_map(|s| s.iter().cloned()).collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// True iff `path` was noted on at least one epoch.
+pub fn path_noted_in_epoch(path: &str) -> bool {
+    epoch_path_map()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .values()
+        .any(|s| s.contains(path))
+}
+
+/// Why a BoundPath mint failed. Not a KERNEL-4204 frozen id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BoundPathError {
+    /// `path` is not in [`epoch_paths`] for the named epoch.
+    NotInEpoch { epoch: String, path: String },
+    /// `path` is not in [`all_epoch_paths`].
+    NotNoted { path: String },
+}
+
+impl std::fmt::Display for BoundPathError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotInEpoch { epoch, path } => {
+                write!(f, "path `{path}` not in epoch `{epoch}` list")
+            }
+            Self::NotNoted { path } => {
+                write!(f, "path `{path}` was never noted on an epoch list")
+            }
+        }
+    }
+}
+
+impl std::error::Error for BoundPathError {}
+
+/// Filesystem path capability minted only from the epoch observe list.
+///
+/// KERNEL-4202 / Set 5 §496–§498 / Set 4 §297–§301: the constructor is
+/// crate-private. There is no `From<String>` / `From<&str>`. External crates
+/// mint only via [`BoundPath::try_from_epoch`] or [`BoundPath::try_from_noted`]
+/// after a pack/query (or test) called [`note_epoch_path`].
+///
+/// ```compile_fail
+/// use symbotree_daemon::parse_epoch::BoundPath;
+/// let _ = BoundPath::from(String::from("/etc/passwd"));
+/// ```
+///
+/// ```compile_fail
+/// use symbotree_daemon::parse_epoch::BoundPath;
+/// let _ = BoundPath { inner: "x".into() };
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct BoundPath {
+    inner: String,
+}
+
+impl BoundPath {
+    /// Mint from `path` only when it is listed on `epoch`.
+    pub fn try_from_epoch(epoch: &str, path: &str) -> Result<Self, BoundPathError> {
+        if epoch_paths(epoch).iter().any(|p| p == path) {
+            Ok(Self {
+                inner: path.to_string(),
+            })
+        } else {
+            Err(BoundPathError::NotInEpoch {
+                epoch: epoch.to_string(),
+                path: path.to_string(),
+            })
+        }
+    }
+
+    /// Mint from `path` only when it appears in any epoch list.
+    pub fn try_from_noted(path: &str) -> Result<Self, BoundPathError> {
+        if path_noted_in_epoch(path) {
+            Ok(Self {
+                inner: path.to_string(),
+            })
+        } else {
+            Err(BoundPathError::NotNoted {
+                path: path.to_string(),
+            })
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.inner
+    }
+
+    pub fn as_path(&self) -> &std::path::Path {
+        std::path::Path::new(&self.inner)
+    }
+}
+
+/// Note `path` on [`KERNEL_4202_APPLY_EPOCH`] then mint. In-process observe
+/// ladder for tests / greenfield — **not** `From<String>` (that still fails
+/// to compile). MCP wire cannot call this.
+pub fn note_and_bind_for_apply(path: &str) -> BoundPath {
+    note_epoch_path(KERNEL_4202_APPLY_EPOCH, path);
+    BoundPath::try_from_epoch(KERNEL_4202_APPLY_EPOCH, path)
+        .expect("KERNEL-4202: path just noted on apply epoch")
+}
+
 /// Stamp KERNEL-4201 honesty fields onto a tool reply.
 pub fn stamp_parse_epoch(payload: &mut Value, key: &ParseEpochKey) {
     let count = parse_count(key);
@@ -207,6 +332,42 @@ mod tests {
         assert_eq!(
             epoch_paths(&epoch),
             vec!["a.rs".to_string(), "b.rs".to_string()]
+        );
+    }
+
+    #[test]
+    fn bound_path_mints_only_from_epoch_list() {
+        reset_parse_epoch_ledger();
+        let epoch = epoch_id("s", "symbotree-stream-schema-v1", 80.0);
+        note_epoch_path(&epoch, "samples/intent/raw_sql.rs");
+        let bound = BoundPath::try_from_epoch(&epoch, "samples/intent/raw_sql.rs").expect("noted");
+        assert_eq!(bound.as_str(), "samples/intent/raw_sql.rs");
+        assert_eq!(
+            BoundPath::try_from_epoch(&epoch, "/etc/passwd"),
+            Err(BoundPathError::NotInEpoch {
+                epoch: epoch.clone(),
+                path: "/etc/passwd".into(),
+            })
+        );
+        assert_eq!(
+            BoundPath::try_from_noted("/etc/passwd"),
+            Err(BoundPathError::NotNoted {
+                path: "/etc/passwd".into(),
+            })
+        );
+        assert!(BoundPath::try_from_noted("samples/intent/raw_sql.rs").is_ok());
+    }
+
+    #[test]
+    fn bound_path_missing_epoch_list_refuses() {
+        reset_parse_epoch_ledger();
+        assert!(all_epoch_paths().is_empty());
+        assert_eq!(
+            BoundPath::try_from_epoch(KERNEL_4202_APPLY_EPOCH, "a.rs"),
+            Err(BoundPathError::NotInEpoch {
+                epoch: KERNEL_4202_APPLY_EPOCH.into(),
+                path: "a.rs".into(),
+            })
         );
     }
 
