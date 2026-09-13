@@ -1,0 +1,2846 @@
+=== FULL LOCAL CI (CircleCI product parity) 2026-09-13T11:20:35Z ===
+branch=cursor/catechism-kernel-tickets-aa47 tip=233dade
+
+===== STEP: bootstrap1 =====
++ bash scripts/bootstrap.sh
+[bootstrap] already complete — skipping grammar downloads (idempotent)
+[bootstrap] bpftime bootstrap skipped (set SYMBOTREE_BOOTSTRAP_BPFTIME=1 to enable)
+===== END bootstrap1 rc=0 elapsed=0s =====
+
+===== STEP: bootstrap2 =====
++ bash scripts/bootstrap.sh
+[bootstrap] already complete — skipping grammar downloads (idempotent)
+[bootstrap] bpftime bootstrap skipped (set SYMBOTREE_BOOTSTRAP_BPFTIME=1 to enable)
+===== END bootstrap2 rc=0 elapsed=0s =====
+
+===== STEP: pip_upgrade =====
++ python -m pip install --upgrade pip
+Requirement already satisfied: pip in /tmp/symbotree-ci-venv/lib/python3.12/site-packages (24.0)
+Collecting pip
+  Downloading pip-26.2.1-py3-none-any.whl.metadata (4.6 kB)
+Downloading pip-26.2.1-py3-none-any.whl (1.8 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.8/1.8 MB 39.1 MB/s eta 0:00:00
+
+Installing collected packages: pip
+  Attempting uninstall: pip
+    Found existing installation: pip 24.0
+    Uninstalling pip-24.0:
+      Successfully uninstalled pip-24.0
+Successfully installed pip-26.2.1
+===== END pip_upgrade rc=0 elapsed=1s =====
+
+===== STEP: pip_install =====
++ python -m pip install -e ./python/symbotree_orchestrator[dev]
+Obtaining file:///home/runner/work/tinf/tinf/python/symbotree_orchestrator
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Collecting langgraph>=0.2.0 (from symbotree-orchestrator==0.1.0)
+  Using cached langgraph-1.2.11-py3-none-any.whl.metadata (4.9 kB)
+Collecting langchain-core>=0.3.0 (from symbotree-orchestrator==0.1.0)
+  Using cached langchain_core-1.6.3-py3-none-any.whl.metadata (4.8 kB)
+Collecting pyyaml>=6.0 (from symbotree-orchestrator==0.1.0)
+  Downloading pyyaml-6.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.4 kB)
+Collecting rich>=13.0 (from symbotree-orchestrator==0.1.0)
+  Using cached rich-15.0.0-py3-none-any.whl.metadata (18 kB)
+Collecting typer>=0.12 (from symbotree-orchestrator==0.1.0)
+  Using cached typer-0.27.2-py3-none-any.whl.metadata (16 kB)
+Collecting pytest>=8.0 (from symbotree-orchestrator==0.1.0)
+  Using cached pytest-9.1.1-py3-none-any.whl.metadata (7.6 kB)
+Collecting ruff>=0.6 (from symbotree-orchestrator==0.1.0)
+  Downloading ruff-0.16.7-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (20 kB)
+Collecting httpx<1.0.0,>=0.23.0 (from langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+Collecting jsonpatch<2.0.0,>=1.33.0 (from langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached jsonpatch-1.33-py2.py3-none-any.whl.metadata (3.0 kB)
+Collecting langchain-protocol>=0.0.17 (from langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached langchain_protocol-0.0.19-py3-none-any.whl.metadata (2.4 kB)
+Collecting langsmith<1.0.0,>=0.3.45 (from langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached langsmith-0.12.4-py3-none-any.whl.metadata (22 kB)
+Collecting packaging>=23.2.0 (from langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached packaging-26.3-py3-none-any.whl.metadata (3.5 kB)
+Collecting pydantic<3.0.0,>=2.7.4 (from langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached pydantic-2.13.5-py3-none-any.whl.metadata (110 kB)
+Collecting tenacity!=8.4.0,<10.0.0,>=8.1.0 (from langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached tenacity-9.1.4-py3-none-any.whl.metadata (1.2 kB)
+Collecting typing-extensions<5.0.0,>=4.7.0 (from langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting uuid-utils<1.0,>=0.12.0 (from langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached uuid_utils-0.17.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (6.4 kB)
+Collecting anyio (from httpx<1.0.0,>=0.23.0->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached anyio-4.15.1-py3-none-any.whl.metadata (4.7 kB)
+Collecting certifi (from httpx<1.0.0,>=0.23.0->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Downloading certifi-2026.7.22-py3-none-any.whl.metadata (2.5 kB)
+Collecting httpcore==1.* (from httpx<1.0.0,>=0.23.0->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+Collecting idna (from httpx<1.0.0,>=0.23.0->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached idna-3.19-py3-none-any.whl.metadata (9.2 kB)
+Collecting h11>=0.16 (from httpcore==1.*->httpx<1.0.0,>=0.23.0->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+Collecting jsonpointer>=1.9 (from jsonpatch<2.0.0,>=1.33.0->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Downloading jsonpointer-3.1.1-py3-none-any.whl.metadata (2.4 kB)
+Collecting distro>=1.7.0 (from langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Downloading distro-1.9.0-py3-none-any.whl.metadata (6.8 kB)
+Collecting httpx2<3,>=2 (from langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached httpx2-2.12.0-py3-none-any.whl.metadata (9.5 kB)
+Collecting orjson>=3.9.14 (from langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached orjson-3.12.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (41 kB)
+Collecting requests-toolbelt>=1.0.0 (from langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached requests_toolbelt-1.0.0-py2.py3-none-any.whl.metadata (14 kB)
+Collecting requests>=2.0.0 (from langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting sniffio>=1.1 (from langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached sniffio-1.3.1-py3-none-any.whl.metadata (3.9 kB)
+Collecting websockets>=15.0 (from langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Downloading websockets-17.1-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (6.3 kB)
+Collecting xxhash>=3.0.0 (from langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached xxhash-4.0.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (17 kB)
+Collecting zstandard>=0.23.0 (from langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached zstandard-0.25.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (3.3 kB)
+Collecting httpcore2==2.12.0 (from httpx2<3,>=2->langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached httpcore2-2.12.0-py3-none-any.whl.metadata (25 kB)
+Collecting truststore>=0.10 (from httpx2<3,>=2->langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached truststore-0.10.4-py3-none-any.whl.metadata (4.4 kB)
+Collecting annotated-types>=0.6.0 (from pydantic<3.0.0,>=2.7.4->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+Collecting pydantic-core==2.46.5 (from pydantic<3.0.0,>=2.7.4->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached pydantic_core-2.46.5-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (6.6 kB)
+Collecting typing-inspection>=0.4.2 (from pydantic<3.0.0,>=2.7.4->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached typing_inspection-0.4.4-py3-none-any.whl.metadata (2.6 kB)
+Collecting langgraph-checkpoint<5.0.0,>=4.1.0 (from langgraph>=0.2.0->symbotree-orchestrator==0.1.0)
+  Using cached langgraph_checkpoint-4.2.0-py3-none-any.whl.metadata (6.7 kB)
+Collecting langgraph-prebuilt<1.2.0,>=1.1.0 (from langgraph>=0.2.0->symbotree-orchestrator==0.1.0)
+  Using cached langgraph_prebuilt-1.1.0-py3-none-any.whl.metadata (5.2 kB)
+Collecting langgraph-sdk<0.5.0,>=0.4.2 (from langgraph>=0.2.0->symbotree-orchestrator==0.1.0)
+  Using cached langgraph_sdk-0.4.4-py3-none-any.whl.metadata (5.1 kB)
+Collecting ormsgpack>=1.12.0 (from langgraph-checkpoint<5.0.0,>=4.1.0->langgraph>=0.2.0->symbotree-orchestrator==0.1.0)
+  Using cached ormsgpack-1.12.2-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (3.2 kB)
+Collecting websockets>=15.0 (from langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Using cached websockets-16.1.1-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (6.8 kB)
+Collecting iniconfig>=1.0.1 (from pytest>=8.0->symbotree-orchestrator==0.1.0)
+  Using cached iniconfig-2.3.0-py3-none-any.whl.metadata (2.5 kB)
+Collecting pluggy<2,>=1.5 (from pytest>=8.0->symbotree-orchestrator==0.1.0)
+  Using cached pluggy-1.6.0-py3-none-any.whl.metadata (4.8 kB)
+Collecting pygments>=2.7.2 (from pytest>=8.0->symbotree-orchestrator==0.1.0)
+  Downloading pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+Collecting charset_normalizer<4,>=2 (from requests>=2.0.0->langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Downloading charset_normalizer-3.5.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (45 kB)
+Collecting urllib3<3,>=1.26 (from requests>=2.0.0->langsmith<1.0.0,>=0.3.45->langchain-core>=0.3.0->symbotree-orchestrator==0.1.0)
+  Downloading urllib3-2.7.0-py3-none-any.whl.metadata (6.9 kB)
+Collecting markdown-it-py>=2.2.0 (from rich>=13.0->symbotree-orchestrator==0.1.0)
+  Downloading markdown_it_py-4.2.0-py3-none-any.whl.metadata (7.4 kB)
+Collecting mdurl~=0.1 (from markdown-it-py>=2.2.0->rich>=13.0->symbotree-orchestrator==0.1.0)
+  Downloading mdurl-0.1.2-py3-none-any.whl.metadata (1.6 kB)
+Collecting shellingham>=1.3.0 (from typer>=0.12->symbotree-orchestrator==0.1.0)
+  Using cached shellingham-1.5.4-py2.py3-none-any.whl.metadata (3.5 kB)
+Collecting annotated-doc>=0.0.2 (from typer>=0.12->symbotree-orchestrator==0.1.0)
+  Using cached annotated_doc-0.0.5-py3-none-any.whl.metadata (6.5 kB)
+Using cached langchain_core-1.6.3-py3-none-any.whl (571 kB)
+Using cached httpx-0.28.1-py3-none-any.whl (73 kB)
+Using cached httpcore-1.0.9-py3-none-any.whl (78 kB)
+Using cached jsonpatch-1.33-py2.py3-none-any.whl (12 kB)
+Using cached langsmith-0.12.4-py3-none-any.whl (767 kB)
+Using cached httpx2-2.12.0-py3-none-any.whl (95 kB)
+Using cached httpcore2-2.12.0-py3-none-any.whl (83 kB)
+Using cached pydantic-2.13.5-py3-none-any.whl (472 kB)
+Using cached pydantic_core-2.46.5-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (2.1 MB)
+Downloading pyyaml-6.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (807 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 807.9/807.9 kB 23.5 MB/s  0:00:00
+
+Using cached tenacity-9.1.4-py3-none-any.whl (28 kB)
+Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Using cached uuid_utils-0.17.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (323 kB)
+Using cached annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Using cached anyio-4.15.1-py3-none-any.whl (132 kB)
+Downloading distro-1.9.0-py3-none-any.whl (20 kB)
+Using cached h11-0.16.0-py3-none-any.whl (37 kB)
+Using cached idna-3.19-py3-none-any.whl (68 kB)
+Downloading jsonpointer-3.1.1-py3-none-any.whl (7.7 kB)
+Using cached langchain_protocol-0.0.19-py3-none-any.whl (7.3 kB)
+Using cached langgraph-1.2.11-py3-none-any.whl (248 kB)
+Using cached langgraph_checkpoint-4.2.0-py3-none-any.whl (56 kB)
+Using cached langgraph_prebuilt-1.1.0-py3-none-any.whl (41 kB)
+Using cached langgraph_sdk-0.4.4-py3-none-any.whl (162 kB)
+Using cached websockets-16.1.1-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (187 kB)
+Using cached orjson-3.12.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (131 kB)
+Using cached ormsgpack-1.12.2-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (212 kB)
+Using cached packaging-26.3-py3-none-any.whl (129 kB)
+Using cached pytest-9.1.1-py3-none-any.whl (386 kB)
+Using cached pluggy-1.6.0-py3-none-any.whl (20 kB)
+Using cached iniconfig-2.3.0-py3-none-any.whl (7.5 kB)
+Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 39.1 MB/s  0:00:00
+
+Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+Downloading charset_normalizer-3.5.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (248 kB)
+Downloading urllib3-2.7.0-py3-none-any.whl (131 kB)
+Downloading certifi-2026.7.22-py3-none-any.whl (136 kB)
+Using cached requests_toolbelt-1.0.0-py2.py3-none-any.whl (54 kB)
+Using cached rich-15.0.0-py3-none-any.whl (310 kB)
+Downloading markdown_it_py-4.2.0-py3-none-any.whl (91 kB)
+Downloading mdurl-0.1.2-py3-none-any.whl (10.0 kB)
+Downloading ruff-0.16.7-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (10.4 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 10.4/10.4 MB 102.1 MB/s  0:00:00
+
+Using cached sniffio-1.3.1-py3-none-any.whl (10 kB)
+Using cached truststore-0.10.4-py3-none-any.whl (18 kB)
+Using cached typer-0.27.2-py3-none-any.whl (123 kB)
+Using cached annotated_doc-0.0.5-py3-none-any.whl (5.3 kB)
+Using cached shellingham-1.5.4-py2.py3-none-any.whl (9.8 kB)
+Using cached typing_inspection-0.4.4-py3-none-any.whl (14 kB)
+Using cached xxhash-4.0.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (261 kB)
+Using cached zstandard-0.25.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (5.5 MB)
+Building wheels for collected packages: symbotree-orchestrator
+  Building editable for symbotree-orchestrator (pyproject.toml): started
+  Building editable for symbotree-orchestrator (pyproject.toml): finished with status 'done'
+  Created wheel for symbotree-orchestrator: filename=symbotree_orchestrator-0.1.0-0.editable-py3-none-any.whl size=4628 sha256=1206e3111790ffa13c56ab831440e306e3289d2795fd9337f46cddc485926d95
+  Stored in directory: /tmp/pip-ephem-wheel-cache-f06nb2e1/wheels/08/b9/67/57e6179c05864c346b13cfdaecfcbe5bedfa67a9b103019102
+Successfully built symbotree-orchestrator
+Installing collected packages: zstandard, xxhash, websockets, uuid-utils, urllib3, typing-extensions, truststore, tenacity, sniffio, shellingham, ruff, pyyaml, pygments, pluggy, packaging, ormsgpack, orjson, mdurl, jsonpointer, iniconfig, idna, h11, distro, charset_normalizer, certifi, annotated-types, annotated-doc, typing-inspection, requests, pytest, pydantic-core, markdown-it-py, langchain-protocol, jsonpatch, httpcore2, httpcore, anyio, rich, requests-toolbelt, pydantic, httpx2, httpx, typer, langsmith, langchain-core, langgraph-sdk, langgraph-checkpoint, langgraph-prebuilt, langgraph, symbotree-orchestrator
+
+
+Successfully installed annotated-doc-0.0.5 annotated-types-0.8.0 anyio-4.15.1 certifi-2026.7.22 charset_normalizer-3.5.1 distro-1.9.0 h11-0.16.0 httpcore-1.0.9 httpcore2-2.12.0 httpx-0.28.1 httpx2-2.12.0 idna-3.19 iniconfig-2.3.0 jsonpatch-1.33 jsonpointer-3.1.1 langchain-core-1.6.3 langchain-protocol-0.0.19 langgraph-1.2.11 langgraph-checkpoint-4.2.0 langgraph-prebuilt-1.1.0 langgraph-sdk-0.4.4 langsmith-0.12.4 markdown-it-py-4.2.0 mdurl-0.1.2 orjson-3.12.0 ormsgpack-1.12.2 packaging-26.3 pluggy-1.6.0 pydantic-2.13.5 pydantic-core-2.46.5 pygments-2.21.0 pytest-9.1.1 pyyaml-6.0.3 requests-2.34.2 requests-toolbelt-1.0.0 rich-15.0.0 ruff-0.16.7 shellingham-1.5.4 sniffio-1.3.1 symbotree-orchestrator-0.1.0 tenacity-9.1.4 truststore-0.10.4 typer-0.27.2 typing-extensions-4.16.0 typing-inspection-0.4.4 urllib3-2.7.0 uuid-utils-0.17.1 websockets-16.1.1 xxhash-4.0.1 zstandard-0.25.0
+===== END pip_install rc=0 elapsed=7s =====
+
+===== STEP: ruff =====
++ python -m ruff check python/symbotree_orchestrator
+[1;32mAll checks passed![0m
+===== END ruff rc=0 elapsed=0s =====
+
+===== STEP: pytest =====
++ python -m pytest -q -m not integration python/symbotree_orchestrator/tests
+........................................................................ [ 10%]
+...........F............................................................ [ 20%]
+........................................................................ [ 30%]
+.......................................................F................ [ 41%]
+........................................................................ [ 51%]
+........................................................................ [ 61%]
+........................................................................ [ 72%]
+........................................................................ [ 82%]
+........................................................................ [ 92%]
+........................sss.......................                       [100%]
+=================================== FAILURES ===================================
+_______________________ test_emit_evidence_gates_and_pin _______________________
+
+    def test_emit_evidence_gates_and_pin():
+        live = measure_source_bytes()
+        ev = emit_evidence(live_bytes=live)
+        assert ev["mcp_tools_new"] == 0
+        assert ev["maturity_sha256"] == MATURITY_SHA256_PIN
+        assert ev["phase0_gates"]["whole_repo_pack_refused"] is True
+        assert ev["phase0_gates"]["peg_k4_meets_0_6K"] is True
+        assert ev["phase0_gates"]["peg_k8_meets_0_6K"] is True
+        assert ev["phase0_gates"]["chat_k8_meets_0_6K"] is False
+        assert ev["phase0_gates"]["quotient_hot_fits_B"] is True
+>       assert ev["live_bytes_within_tolerance"] is True
+E       assert False is True
+
+python/symbotree_orchestrator/tests/test_bref_estimator.py:105: AssertionError
+_________________________ test_next_open_ticket_graph __________________________
+
+    def test_next_open_ticket_graph():
+        root = repo_root_from(Path(__file__))
+        # Phase 1 foundation tickets are implemented; empty selection → catalog_closure.
+        state = run_orchestrator(root=root, phase=1, dry_run=True)
+        assert state.get("selected") is None
+        assert state.get("done") is True
+        assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+        # Global catalog empty after Phase 47 fluency PoA close (AGENT-3714).
+        state = run_orchestrator(root=root, dry_run=True)
+        selected = state.get("selected")
+>       assert selected is None
+E       AssertionError: assert {'id': 'KERNEL-4201', 'title': 'one_parse_per_epoch (memo tree + reply stream; CI on parse_count)', 'epic': 'KERNEL-4200', 'priority': 248, ...} is None
+
+python/symbotree_orchestrator/tests/test_graph.py:34: AssertionError
+=========================== short test summary info ============================
+FAILED python/symbotree_orchestrator/tests/test_bref_estimator.py::test_emit_evidence_gates_and_pin - assert False is True
+FAILED python/symbotree_orchestrator/tests/test_graph.py::test_next_open_ticket_graph - AssertionError: assert {'id': 'KERNEL-4201', 'title': 'one_parse_per_epoch (memo tree + reply stream; CI on parse_count)', 'epic': 'KERNEL-4200', 'priority': 248, ...} is None
+2 failed, 693 passed, 3 skipped, 18 deselected in 62.69s (0:01:02)
+===== END pytest rc=1 elapsed=64s =====
+
+===== STEP: pytest_rerun =====
++ python -m pytest -q -m not integration python/symbotree_orchestrator/tests
+........................................................................ [ 10%]
+........................................................................ [ 20%]
+........................................................................ [ 30%]
+........................................................................ [ 41%]
+........................................................................ [ 51%]
+........................................................................ [ 61%]
+........................................................................ [ 72%]
+........................................................................ [ 82%]
+........................................................................ [ 92%]
+........................sss.......................                       [100%]
+695 passed, 3 skipped, 18 deselected in 68.89s (0:01:08)
+===== END pytest_rerun rc=0 elapsed=70s =====
+
+===== STEP: ruff_rerun =====
++ python -m ruff check python/symbotree_orchestrator
+[1;32mAll checks passed![0m
+===== END ruff_rerun rc=0 elapsed=0s =====
+
+===== STEP: fmt =====
++ cargo fmt --all -- --check
+===== END fmt rc=0 elapsed=1s =====
+
+===== STEP: clippy =====
++ env SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo clippy --workspace --all-targets -- -D warnings
+ Downloading crates ...
+  Downloaded autocfg v1.5.1
+  Downloaded assert_cmd v2.0.16
+  Downloaded tonic-prost v0.14.6
+  Downloaded float-cmp v0.9.0
+  Downloaded termtree v0.5.1
+  Downloaded futures-macro v0.3.33
+  Downloaded try-lock v0.2.5
+  Downloaded normalize-line-endings v0.3.0
+  Downloaded wait-timeout v0.2.1
+  Downloaded async-trait v0.1.91
+  Downloaded futures-sink v0.3.33
+  Downloaded difflib v0.4.0
+  Downloaded predicates-tree v1.0.13
+  Downloaded fnv v1.0.7
+  Downloaded want v0.3.1
+  Downloaded doc-comment v0.3.4
+  Downloaded futures-executor v0.3.33
+  Downloaded hyper-timeout v0.5.2
+  Downloaded predicates-core v1.0.10
+  Downloaded rand_core v0.9.5
+  Downloaded either v1.17.0
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded prost-derive v0.14.4
+  Downloaded pin-project-internal v1.1.13
+  Downloaded rand_chacha v0.9.0
+  Downloaded tonic-types v0.14.6
+  Downloaded tokio-stream v0.1.19
+  Downloaded predicates v3.1.2
+  Downloaded prost v0.14.4
+  Downloaded num-traits v0.2.19
+  Downloaded tracing-opentelemetry v0.33.0
+  Downloaded pin-project v1.1.13
+  Downloaded prost-types v0.14.4
+  Downloaded base64 v0.22.1
+  Downloaded opentelemetry-otlp v0.32.0
+  Downloaded getrandom v0.3.4
+  Downloaded opentelemetry v0.32.0
+  Downloaded rand v0.9.5
+  Downloaded tonic v0.14.6
+  Downloaded bstr v1.13.0
+  Downloaded itertools v0.14.0
+  Downloaded tokio-util v0.7.19
+  Downloaded opentelemetry-proto v0.32.0
+  Downloaded h2 v0.4.15
+  Downloaded opentelemetry_sdk v0.32.1
+    Checking cfg-if v1.0.4
+    Checking tree-sitter-language v0.1.7
+    Checking libc v0.2.189
+   Compiling syn v3.0.3
+    Checking once_cell v1.21.4
+    Checking itoa v1.0.18
+    Checking pin-project-lite v0.2.17
+    Checking memchr v2.8.3
+    Checking typenum v1.20.1
+    Checking tracing-core v0.1.36
+    Checking bytes v1.12.1
+    Checking generic-array v0.14.7
+    Checking getrandom v0.2.17
+    Checking rand_core v0.6.4
+    Checking serde_core v1.0.229
+    Checking aho-corasick v1.1.4
+    Checking crypto-common v0.1.7
+    Checking regex-syntax v0.8.11
+    Checking tracing v0.1.44
+    Checking zmij v1.0.23
+    Checking errno v0.3.14
+    Checking cpufeatures v0.2.17
+    Checking signal-hook-registry v1.4.8
+    Checking mio v1.2.2
+    Checking socket2 v0.6.5
+    Checking regex-automata v0.4.16
+    Checking serde_json v1.0.151
+    Checking block-buffer v0.10.4
+    Checking smallvec v1.15.2
+    Checking digest v0.10.7
+    Checking sha2 v0.10.9
+    Checking zerocopy v0.8.55
+    Checking hex v0.4.3
+   Compiling serde_derive v1.0.229
+   Compiling tokio-macros v2.7.2
+    Checking tokio v1.53.1
+    Checking regex v1.13.1
+    Checking bitflags v2.13.1
+    Checking inout v0.1.4
+    Checking anyhow v1.0.104
+    Checking subtle v2.6.1
+    Checking zeroize v1.9.0
+    Checking cipher v0.4.4
+    Checking universal-hash v0.5.1
+    Checking opaque-debug v0.3.1
+    Checking poly1305 v0.8.0
+    Checking chacha20 v0.9.1
+    Checking aead v0.5.2
+    Checking thiserror v1.0.69
+    Checking chacha20poly1305 v0.10.1
+    Checking linux-raw-sys v0.12.1
+    Checking serde v1.0.229
+    Checking rustix v1.1.4
+    Checking symbotree-core v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-core)
+    Checking ahash v0.8.12
+    Checking hashbrown v0.14.5
+    Checking getrandom v0.4.3
+    Checking fastrand v2.5.0
+    Checking libsqlite3-sys v0.30.1
+    Checking hashlink v0.9.1
+    Checking fallible-iterator v0.3.0
+    Checking fallible-streaming-iterator v0.1.9
+    Checking streaming-iterator v0.1.9
+    Checking tempfile v3.27.0
+    Checking rusqlite v0.32.1
+    Checking tree-sitter-kotlin-ng v1.1.0
+    Checking tree-sitter-bash v0.23.3
+    Checking tree-sitter-java v0.23.5
+    Checking tree-sitter-javascript v0.23.1
+    Checking tree-sitter-typescript v0.23.2
+    Checking tree-sitter v0.24.7
+    Checking tree-sitter-rust v0.23.3
+    Checking tree-sitter-json v0.24.8
+    Checking tree-sitter-c-sharp v0.23.1
+    Checking tree-sitter-lua v0.2.0
+    Checking tree-sitter-go v0.23.4
+    Checking tree-sitter-xml v0.7.0
+    Checking tree-sitter-yaml v0.7.0
+    Checking tree-sitter-groovy v0.1.2
+    Checking tree-sitter-toml-ng v0.7.0
+    Checking tree-sitter-make v1.1.1
+    Checking tree-sitter-html v0.23.2
+    Checking tree-sitter-php v0.23.11
+    Checking tree-sitter-scala v0.24.1
+    Checking tree-sitter-haskell v0.23.1
+    Checking tree-sitter-proto v0.2.0
+    Checking tree-sitter-sequel v0.3.11
+    Checking tree-sitter-properties v0.3.0
+    Checking tree-sitter-svelte-ng v1.0.2
+    Checking tree-sitter-elixir v0.3.5
+    Checking tree-sitter-python v0.23.6
+    Checking tree-sitter-ini v1.3.0
+    Checking tree-sitter-md v0.3.2
+    Checking tree-sitter-embedded-template v0.23.2
+    Checking tree-sitter-css v0.23.2
+    Checking tree-sitter-cpp v0.23.4
+    Checking tree-sitter-ruby v0.23.1
+    Checking futures-core v0.3.33
+    Checking futures-sink v0.3.33
+    Checking symbotree-parser v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-parser)
+    Checking anstyle v1.0.14
+    Checking slab v0.4.12
+    Checking symbotree-cache v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-cache)
+    Checking http v1.5.0
+    Checking hashbrown v0.17.1
+    Checking equivalent v1.0.2
+   Compiling futures-macro v0.3.33
+    Checking indexmap v2.14.0
+    Checking futures-task v0.3.33
+    Checking http-body v1.1.0
+    Checking tokio-util v0.7.19
+    Checking symbotree-stream v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-stream)
+    Checking futures-util v0.3.33
+    Checking futures-channel v0.3.33
+    Checking try-lock v0.2.5
+    Checking atomic-waker v1.1.2
+    Checking fnv v1.0.7
+    Checking tower-service v0.3.3
+    Checking h2 v0.4.15
+    Checking want v0.3.1
+    Checking httparse v1.10.1
+    Checking symbotree-engine v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-engine)
+    Checking symbotree-instrument v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-instrument)
+    Checking httpdate v1.0.3
+    Checking utf8parse v0.2.2
+    Checking anstyle-parse v0.2.7
+    Checking tower-layer v0.3.3
+    Checking sync_wrapper v1.0.2
+    Checking symbotree-decoder v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-decoder)
+    Checking is_terminal_polyfill v1.70.2
+    Checking colorchoice v1.0.5
+    Checking anstyle-query v1.1.5
+    Checking http-body-util v0.1.4
+    Checking anstream v0.6.21
+    Checking hyper v1.11.0
+   Compiling thiserror-impl v2.0.19
+    Checking strsim v0.11.1
+    Checking clap_lex v0.7.7
+    Checking percent-encoding v2.3.2
+    Checking clap_builder v4.5.23
+    Checking hyper-util v0.1.20
+    Checking thiserror v2.0.19
+    Checking tower v0.5.3
+    Checking clap v4.5.23
+    Checking log v0.4.33
+    Checking lazy_static v1.5.0
+    Checking sharded-slab v0.1.7
+    Checking tracing-log v0.2.0
+    Checking tracing-serde v0.2.0
+    Checking matchers v0.2.0
+    Checking thread_local v1.1.10
+    Checking nu-ansi-term v0.50.3
+    Checking simd-adler32 v0.3.10
+    Checking crc32fast v1.5.0
+    Checking adler2 v2.0.1
+    Checking miniz_oxide v0.8.9
+    Checking bumpalo v3.20.3
+    Checking tracing-subscriber v0.3.23
+    Checking mime v0.3.17
+    Checking axum-core v0.5.6
+    Checking flate2 v1.1.9
+    Checking zopfli v0.8.3
+    Checking symbotree-quant v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-quant)
+   Compiling displaydoc v0.2.7
+    Checking serde_path_to_error v0.1.20
+    Checking matchit v0.8.4
+   Compiling autocfg v1.5.1
+    Checking zip v2.4.2
+    Checking axum v0.8.9
+   Compiling num-traits v0.2.19
+    Checking symbotree-bootstrap v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-bootstrap)
+    Checking predicates-core v1.0.10
+   Compiling doc-comment v0.3.4
+    Checking difflib v0.4.0
+    Checking termtree v0.5.1
+    Checking normalize-line-endings v0.3.0
+    Checking float-cmp v0.9.0
+   Compiling assert_cmd v2.0.16
+    Checking predicates v3.1.2
+    Checking predicates-tree v1.0.13
+    Checking bstr v1.13.0
+    Checking wait-timeout v0.2.1
+   Compiling either v1.17.0
+   Compiling getrandom v0.3.4
+   Compiling itertools v0.14.0
+   Compiling pin-project-internal v1.1.13
+    Checking rand_core v0.9.5
+    Checking symbotree-daemon v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-daemon)
+    Checking hyper-timeout v0.5.2
+    Checking tokio-stream v0.1.19
+    Checking pin-project v1.1.13
+    Checking ppv-lite86 v0.2.21
+   Compiling prost-derive v0.14.4
+   Compiling async-trait v0.1.91
+    Checking base64 v0.22.1
+    Checking rand_chacha v0.9.0
+    Checking opentelemetry v0.32.0
+    Checking rand v0.9.5
+    Checking tonic v0.14.6
+    Checking prost v0.14.4
+    Checking futures-executor v0.3.33
+    Checking symbotree-sast v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-sast)
+    Checking prost-types v0.14.4
+    Checking tonic-prost v0.14.6
+    Checking opentelemetry_sdk v0.32.1
+    Checking symbotree-benchmarks v0.1.0 (/home/runner/work/tinf/tinf/tests/benchmarks)
+    Checking opentelemetry-proto v0.32.0
+    Checking tonic-types v0.14.6
+    Checking tracing-opentelemetry v0.33.0
+    Checking symbotree-toolset v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-toolset)
+    Checking opentelemetry-otlp v0.32.0
+    Checking symbotree-cli v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 29.12s
+===== END clippy rc=0 elapsed=30s =====
+
+===== STEP: test =====
++ env SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace
+   Compiling serde v1.0.229
+   Compiling tokio v1.53.1
+   Compiling futures-sink v0.3.33
+   Compiling slab v0.4.12
+   Compiling futures-task v0.3.33
+   Compiling fnv v1.0.7
+   Compiling futures-util v0.3.33
+   Compiling try-lock v0.2.5
+   Compiling want v0.3.1
+   Compiling thiserror v2.0.19
+   Compiling zip v2.4.2
+   Compiling symbotree-core v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-core)
+   Compiling tracing-serde v0.2.0
+   Compiling symbotree-cache v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-cache)
+   Compiling tracing-subscriber v0.3.23
+   Compiling symbotree-stream v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-stream)
+   Compiling symbotree-parser v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-parser)
+   Compiling symbotree-engine v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-engine)
+   Compiling symbotree-instrument v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-instrument)
+   Compiling tokio-util v0.7.19
+   Compiling h2 v0.4.15
+   Compiling tower v0.5.3
+   Compiling symbotree-decoder v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-decoder)
+   Compiling num-traits v0.2.19
+   Compiling predicates-core v1.0.10
+   Compiling hyper v1.11.0
+   Compiling float-cmp v0.9.0
+   Compiling normalize-line-endings v0.3.0
+   Compiling difflib v0.4.0
+   Compiling hyper-util v0.1.20
+   Compiling termtree v0.5.1
+   Compiling predicates-tree v1.0.13
+   Compiling predicates v3.1.2
+   Compiling doc-comment v0.3.4
+   Compiling bstr v1.13.0
+   Compiling symbotree-quant v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-quant)
+   Compiling axum v0.8.9
+   Compiling wait-timeout v0.2.1
+   Compiling assert_cmd v2.0.16
+   Compiling symbotree-bootstrap v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-bootstrap)
+   Compiling getrandom v0.3.4
+   Compiling prost-derive v0.14.4
+   Compiling pin-project v1.1.13
+   Compiling rand_core v0.9.5
+   Compiling prost v0.14.4
+   Compiling hyper-timeout v0.5.2
+   Compiling symbotree-daemon v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-daemon)
+   Compiling tokio-stream v0.1.19
+   Compiling ppv-lite86 v0.2.21
+   Compiling base64 v0.22.1
+   Compiling rand_chacha v0.9.0
+   Compiling tonic v0.14.6
+   Compiling symbotree-sast v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-sast)
+   Compiling opentelemetry v0.32.0
+   Compiling rand v0.9.5
+   Compiling futures-executor v0.3.33
+   Compiling opentelemetry_sdk v0.32.1
+   Compiling tonic-prost v0.14.6
+   Compiling prost-types v0.14.4
+   Compiling opentelemetry-proto v0.32.0
+   Compiling tonic-types v0.14.6
+   Compiling symbotree-benchmarks v0.1.0 (/home/runner/work/tinf/tinf/tests/benchmarks)
+   Compiling symbotree-toolset v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-toolset)
+   Compiling opentelemetry-otlp v0.32.0
+   Compiling tracing-opentelemetry v0.33.0
+   Compiling symbotree-cli v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 21s
+     Running unittests src/lib.rs (target/debug/deps/symbotree_benchmarks-39c9896e87889255)
+
+running 1 test
+test catalog::tests::manifest_has_exactly_fifty_polyglot_scenarios ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/agentic_eval_smoke.rs (target/debug/deps/agentic_eval_smoke-93196620a60ca9d6)
+
+running 2 tests
+test manifest_loads_fifty_scenarios ... ok
+test smoke_one_scenario_per_language_and_category ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/bpftime_smoke.rs (target/debug/deps/bpftime_smoke-6292c1c6c3432fb0)
+
+running 1 test
+test bpftime_overhead_suite_passes_dod_gates ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s
+
+     Running tests/cli_patch_surface.rs (target/debug/deps/cli_patch_surface-d773ff56a1fcd804)
+
+running 1 test
+test cli_decode_and_patch_python_sql_scenario ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+
+     Running unittests src/lib.rs (target/debug/deps/symbotree_bootstrap-a07b3e87670b0d80)
+
+running 19 tests
+test architect_inventory::tests::required_components_are_eleven ... ok
+test heal_queue::tests::benign_soak_does_not_enqueue ... ok
+test heal_queue::tests::fingerprint_dedupes ... ok
+test heal_queue::tests::soak_crash_enqueues_bug_fix ... ok
+test heal_queue::tests::timestamp_formats ... ok
+test architect_inventory::tests::detect_missing_on_empty_root ... ok
+test host_parse::tests::raw_line_count_matches_newline_terminated_file ... ok
+test self_heal::tests::poisoned_detector_roundtrip ... ok
+test self_host::tests::decoder_emits_all_core_kinds ... ok
+test self_host::tests::fnv_matches_across_empty_and_simple ... ok
+test self_host::tests::fixture_contains_multipass_markers ... ok
+test self_optimize::tests::inject_fixture_contains_inefficient_loop ... ok
+test host_parse::tests::rust_raw_function_regex_counts_items ... ok
+test self_optimize::tests::optimized_emission_drops_bubble_sort ... ok
+test self_optimize::tests::pareto_marks_low_vram_winner ... ok
+test self_host::tests::hot_swap_replaces_active_atomically ... ok
+test self_optimize::tests::model_timing_shows_optimized_faster ... ok
+test self_host::tests::self_host_injected_meets_dod ... ok
+test self_optimize::tests::self_optimize_rewrites_injected_loop ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.97s
+
+     Running tests/architect_inventory.rs (target/debug/deps/architect_inventory-62e734992eaa3ef1)
+
+running 3 tests
+test fixture_subset_includes_crate_entrypoints ... ok
+test missing_crate_detection_fails_ticket ... ok
+test inventory_covers_all_first_party_crates_with_h_node_links ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.51s
+
+     Running tests/closed_loop.rs (target/debug/deps/closed_loop-9ed86abdad3f682a)
+
+running 16 tests
+test agent_3710_evaluate_l5_conjunction_and_falsifiers ... ok
+test agent_3710_dry_run_never_promote_ready_even_with_unlock ... ok
+test agent_3710_force_regression_never_promote_ready ... ok
+test agent_3710_unlock_artifact_file_grants ... ok
+test agent_3710_unlock_absent_refuses_promote_ready_on_demo_apply ... ok
+test apply_regression_rolls_back_cleanly ... FAILED
+test ci_gate_surface_includes_fmt_clippy_test_sast ... ok
+test dry_run_empty_queue_is_soft_ok_without_status_claim ... ok
+test apply_sandbox_creates_pr_artifacts_without_force_pushing_main ... ok
+test live_0009_ci_discovery_default_is_fail_closed ... ok
+test live_0009_ci_discovery_deterministic_across_k_dry_runs ... ok
+test live_0009_ci_discovery_fails_closed_without_workflows ... ok
+test agent_3710_unlock_present_fixture_only_still_refuses ... ok
+test agent_3710_unlock_present_non_fixture_sets_promote_ready ... ok
+test dry_run_produces_plan_only_without_mutating_main ... ok
+test persist_status_false_omits_status_path_even_when_demo_ok ... ok
+
+failures:
+
+---- apply_regression_rolls_back_cleanly stdout ----
+
+thread 'apply_regression_rolls_back_cleanly' (39364) panicked at crates/symbotree-bootstrap/tests/closed_loop.rs:172:63:
+regression loop: atomically replacing /home/runner/work/tinf/tinf/.symbotree/promote-status.json ← /home/runner/work/tinf/tinf/.symbotree/promote-status.json.tmp
+
+Caused by:
+    No such file or directory (os error 2)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    apply_regression_rolls_back_cleanly
+
+test result: FAILED. 15 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.54s
+
+error: test failed, to rerun pass `-p symbotree-bootstrap --test closed_loop`
+===== END test rc=101 elapsed=114s =====
+
+===== STEP: sast_build =====
++ cargo build -p symbotree-cli --release
+   Compiling syn v3.0.3
+   Compiling memchr v2.8.3
+   Compiling serde_core v1.0.229
+   Compiling futures-sink v0.3.33
+   Compiling serde_json v1.0.151
+   Compiling slab v0.4.12
+   Compiling futures-macro v0.3.33
+   Compiling aho-corasick v1.1.4
+   Compiling futures-task v0.3.33
+   Compiling futures-util v0.3.33
+   Compiling regex-automata v0.4.16
+   Compiling tokio-macros v2.7.2
+   Compiling serde_derive v1.0.229
+   Compiling tokio v1.53.1
+   Compiling fnv v1.0.7
+   Compiling try-lock v0.2.5
+   Compiling want v0.3.1
+   Compiling anyhow v1.0.104
+   Compiling either v1.17.0
+   Compiling getrandom v0.3.4
+   Compiling itertools v0.14.0
+   Compiling serde v1.0.229
+   Compiling regex v1.13.1
+   Compiling symbotree-core v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-core)
+   Compiling thiserror v2.0.19
+   Compiling prost-derive v0.14.4
+   Compiling tokio-util v0.7.19
+   Compiling h2 v0.4.15
+   Compiling symbotree-cache v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-cache)
+   Compiling thiserror-impl v2.0.19
+   Compiling symbotree-stream v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-stream)
+   Compiling pin-project-internal v1.1.13
+   Compiling hyper v1.11.0
+   Compiling tower v0.5.3
+   Compiling hyper-util v0.1.20
+   Compiling tree-sitter v0.24.7
+   Compiling pin-project v1.1.13
+   Compiling rand_core v0.9.5
+   Compiling prost v0.14.4
+   Compiling tokio-stream v0.1.19
+   Compiling async-trait v0.1.91
+   Compiling hyper-timeout v0.5.2
+   Compiling ppv-lite86 v0.2.21
+   Compiling base64 v0.22.1
+   Compiling rand_chacha v0.9.0
+   Compiling symbotree-parser v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-parser)
+   Compiling tonic v0.14.6
+   Compiling opentelemetry v0.32.0
+   Compiling rand v0.9.5
+   Compiling symbotree-instrument v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-instrument)
+   Compiling symbotree-engine v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-engine)
+   Compiling futures-executor v0.3.33
+   Compiling opentelemetry_sdk v0.32.1
+   Compiling symbotree-decoder v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-decoder)
+   Compiling tonic-prost v0.14.6
+   Compiling prost-types v0.14.4
+   Compiling tracing-serde v0.2.0
+   Compiling matchers v0.2.0
+   Compiling tracing-subscriber v0.3.23
+   Compiling tonic-types v0.14.6
+   Compiling opentelemetry-proto v0.32.0
+   Compiling symbotree-quant v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-quant)
+   Compiling opentelemetry-otlp v0.32.0
+   Compiling symbotree-bootstrap v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-bootstrap)
+   Compiling tracing-opentelemetry v0.33.0
+   Compiling symbotree-sast v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-sast)
+   Compiling symbotree-cli v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-cli)
+    Finished `release` profile [optimized] target(s) in 1m 19s
+===== END sast_build rc=0 elapsed=79s =====
+
+===== STEP: sast_scan =====
++ bash -lc 
+set -euo pipefail
+if git rev-parse --verify origin/main >/dev/null 2>&1; then
+  BASE="$(git merge-base origin/main HEAD)"
+else
+  echo "No origin/main; skip SAST"; exit 0
+fi
+HEAD=HEAD
+git diff --name-only --diff-filter=ACMR "${BASE}...${HEAD}" \
+  | grep -E "\.(c|cc|cpp|cxx|h|hpp|py|js|mjs|cjs|go|rs|java|kt|kts|sql)$" \
+  > /tmp/sast-files.txt || true
+if [[ ! -s /tmp/sast-files.txt ]]; then
+  echo "No supported source files changed; skipping SAST."
+  exit 0
+fi
+mkdir -p .symbotree/baseline
+echo "SAST files:"; cat /tmp/sast-files.txt
+while IFS= read -r file; do
+  [[ -z "${file}" ]] && continue
+  mkdir -p ".symbotree/baseline/$(dirname "${file}")"
+  if git cat-file -e "${BASE}:${file}" 2>/dev/null; then
+    git show "${BASE}:${file}" > ".symbotree/baseline/${file}"
+  fi
+done < /tmp/sast-files.txt
+mapfile -t FILES < /tmp/sast-files.txt
+BIN=./target/release/symbotree
+if [[ ! -x "$BIN" ]]; then BIN=./target/release/symbotree-cli; fi
+"$BIN" \
+  --format json \
+  --cache .symbotree/sast-cache.db \
+  scan \
+  --baseline-dir .symbotree/baseline \
+  --sarif .symbotree/sast-results.sarif \
+  "${FILES[@]}" | tee .symbotree/sast-report.json
+BLOCKING=$(python3 -c "
+import json, sys
+report = json.load(open(\".symbotree/sast-report.json\"))
+findings = report.get(\"findings\") or []
+blocking = [f for f in findings if not str(f.get(\"path\", \"\")).startswith(\"samples/\")]
+print(len(blocking))
+if blocking:
+    for f in blocking:
+        print(\"%s:%s:%s:%s\" % (f.get(\"path\"), f.get(\"start_row\", 0) + 1, f.get(\"matched_name\"), f.get(\"rule_id\")), file=sys.stderr)
+")
+if [[ "${BLOCKING}" != "0" ]]; then
+  echo "SAST reported ${BLOCKING} non-fixture finding(s); failing."
+  exit 1
+fi
+echo "SAST clean (blocking=0)"
+
+SAST files:
+python/symbotree_orchestrator/symbotree_orchestrator/catalog.py
+python/symbotree_orchestrator/symbotree_orchestrator/kernel_catechism_validate.py
+python/symbotree_orchestrator/tests/test_kernel_catechism_validate.py
+2026-09-13T11:28:31.624827Z  INFO cli_request{command="scan" span_id=Id(1)}:ast_parse_time{path=python/symbotree_orchestrator/tests/test_kernel_catechism_validate.py language="python" span_id=Id(274877906945) elapsed_us=1024}: close time.busy=1.03ms time.idle=1.37µs
+2026-09-13T11:28:31.627566Z  INFO cli_request{command="scan" span_id=Id(1)}:ast_parse_time{path=python/symbotree_orchestrator/symbotree_orchestrator/catalog.py language="python" span_id=Id(549755813889) elapsed_us=2217}: close time.busy=2.22ms time.idle=381ns
+2026-09-13T11:28:31.628190Z  INFO cli_request{command="scan" span_id=Id(1)}:ast_parse_time{path=python/symbotree_orchestrator/symbotree_orchestrator/kernel_catechism_validate.py language="python" span_id=Id(824633720833) elapsed_us=2525}: close time.busy=2.53ms time.idle=512ns
+2026-09-13T11:28:31.635855Z  INFO cli_request{command="scan" span_id=Id(1)}:ast_parse_time{path=python/symbotree_orchestrator/symbotree_orchestrator/catalog.py language="python" span_id=Id(2) elapsed_us=1928}: close time.busy=1.93ms time.idle=921ns
+2026-09-13T11:28:31.643178Z  INFO cli_request{command="scan" span_id=Id(1)}:sqlite_hash_time{path=python/symbotree_orchestrator/symbotree_orchestrator/catalog.py nodes=1297 span_id=Id(2251799813685250) elapsed_us=7305}: close time.busy=7.31ms time.idle=410ns
+2026-09-13T11:28:31.646705Z  INFO cli_request{command="scan" span_id=Id(1)}:sast_pattern_scan{path="python/symbotree_orchestrator/symbotree_orchestrator/catalog.py" skipped_unchanged_roots=33 findings_count=0 changed_node_count=5 elapsed_us=49 span_id=Id(4503599627370498)}: close time.busy=51.1µs time.idle=711ns
+2026-09-13T11:28:31.649175Z  INFO cli_request{command="scan" span_id=Id(1)}:sast_pattern_scan{path="python/symbotree_orchestrator/symbotree_orchestrator/kernel_catechism_validate.py" skipped_unchanged_roots=0 findings_count=0 changed_node_count=1503 elapsed_us=87 span_id=Id(6755399441055746)}: close time.busy=89.8µs time.idle=641ns
+2026-09-13T11:28:31.649864Z  INFO cli_request{command="scan" span_id=Id(1)}:sast_pattern_scan{path="python/symbotree_orchestrator/tests/test_kernel_catechism_validate.py" skipped_unchanged_roots=0 findings_count=0 changed_node_count=473 elapsed_us=33 span_id=Id(9007199254740994)}: close time.busy=34.8µs time.idle=311ns
+{
+  "cache": ".symbotree/sast-cache.db",
+  "changed_files": 3,
+  "failed": 0,
+  "finding_count": 0,
+  "findings": [],
+  "mode": "content",
+  "refresh": false,
+  "results": [
+    {
+      "cached_root_hash": "d4e5ffda3dd044bfb1efadacc9582bc9679e85b051ed47e04ee9f5feff9bdc3e",
+      "changed_node_count": 5,
+      "changed_node_ids": [
+        150,
+        154
+      ],
+      "changed_subtrees": 2,
+      "changes": [
+        {
+          "cached_hash": null,
+          "cached_node_id": null,
+          "cached_parent_node_id": 123,
+          "change": "added",
+          "current_hash": "058870cd7a56f74a70696d0c23a00a4af19928c2d00bf9984eb3b80a08e34f8d",
+          "end_byte": 843,
+          "kind": "string",
+          "node_count": 4,
+          "node_id": 150,
+          "parent_node_id": 123,
+          "start_byte": 832
+        },
+        {
+          "cached_hash": null,
+          "cached_node_id": null,
+          "cached_parent_node_id": 123,
+          "change": "added",
+          "current_hash": "76b044117c8aade8a111d01cd474d6c840d4699359218b496b1240bb593a0f0d",
+          "end_byte": 844,
+          "kind": ",",
+          "node_count": 1,
+          "node_id": 154,
+          "parent_node_id": 123,
+          "start_byte": 843
+        }
+      ],
+      "invalidated_node_ids": [
+        0,
+        107,
+        108,
+        123
+      ],
+      "ok": true,
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/catalog.py",
+      "rewrote_rows": false,
+      "root_hash": "98fb11c063ff27c8ed3dd96098fed1d49e2652f5811fdcca0ba5e8eb11f6cde4",
+      "sast": {
+        "finding_count": 0,
+        "findings": [],
+        "stats": {
+          "changed_subtree_roots": 2,
+          "elapsed_us": 49,
+          "scanned_node_count": 5,
+          "skipped_unchanged_node_estimate": 1293,
+          "unchanged_subtree_roots": 33
+        }
+      },
+      "unchanged": false,
+      "unchanged_subtree_roots": 33,
+      "was_cached": true
+    },
+    {
+      "cached_root_hash": null,
+      "changed_node_count": 1503,
+      "changed_node_ids": [
+        0
+      ],
+      "changed_subtrees": 1,
+      "changes": [
+        {
+          "cached_hash": null,
+          "cached_node_id": null,
+          "cached_parent_node_id": null,
+          "change": "added",
+          "current_hash": "b59bd0401c7ecd7782cfda4527406284cb2148ac4eb50236dda928366255ca50",
+          "end_byte": 5665,
+          "kind": "module",
+          "node_count": 1503,
+          "node_id": 0,
+          "parent_node_id": null,
+          "start_byte": 0
+        }
+      ],
+      "invalidated_node_ids": [],
+      "ok": true,
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/kernel_catechism_validate.py",
+      "rewrote_rows": false,
+      "root_hash": "434942c1722e0040df64060706aa29713d3f3d768fc00acd860eb46c6ff19739",
+      "sast": {
+        "finding_count": 0,
+        "findings": [],
+        "stats": {
+          "changed_subtree_roots": 1,
+          "elapsed_us": 87,
+          "scanned_node_count": 1503,
+          "skipped_unchanged_node_estimate": 0,
+          "unchanged_subtree_roots": 0
+        }
+      },
+      "unchanged": false,
+      "unchanged_subtree_roots": 0,
+      "was_cached": false
+    },
+    {
+      "cached_root_hash": null,
+      "changed_node_count": 473,
+      "changed_node_ids": [
+        0
+      ],
+      "changed_subtrees": 1,
+      "changes": [
+        {
+          "cached_hash": null,
+          "cached_node_id": null,
+          "cached_parent_node_id": null,
+          "change": "added",
+          "current_hash": "84164de53cbe2000c5870569690f42b2a3e9e7a5b2b5525d703fd40337b2534d",
+          "end_byte": 1614,
+          "kind": "module",
+          "node_count": 473,
+          "node_id": 0,
+          "parent_node_id": null,
+          "start_byte": 0
+        }
+      ],
+      "invalidated_node_ids": [],
+      "ok": true,
+      "path": "python/symbotree_orchestrator/tests/test_kernel_catechism_validate.py",
+      "rewrote_rows": false,
+      "root_hash": "33767420b9c01c6e1d09e2af3547ca557f72d7e6b9d68e51db1684d266a876bc",
+      "sast": {
+        "finding_count": 0,
+        "findings": [],
+        "stats": {
+          "changed_subtree_roots": 1,
+          "elapsed_us": 33,
+          "scanned_node_count": 473,
+          "skipped_unchanged_node_estimate": 0,
+          "unchanged_subtree_roots": 0
+        }
+      },
+      "unchanged": false,
+      "unchanged_subtree_roots": 0,
+      "was_cached": false
+    }
+  ],
+  "sarif": ".symbotree/sast-results.sarif",
+  "sast": true,
+  "scanned_node_count": 1981,
+  "skipped_unchanged_node_estimate": 1293,
+  "total": 3
+}
+2026-09-13T11:28:31.659967Z  INFO cli_request{command="scan" span_id=Id(1) elapsed_us=53731}: close time.busy=53.7ms time.idle=3.69µs
+SAST clean (blocking=0)
+===== END sast_scan rc=0 elapsed=0s =====
+
+===== SUMMARY =====
+bootstrap1 0 0
+bootstrap2 0 0
+pip_upgrade 0 1
+pip_install 0 7
+ruff 0 0
+pytest 1 64
+pytest_rerun 0 70
+ruff_rerun 0 0
+fmt 0 1
+clippy 0 30
+test 101 114
+sast_build 0 79
+sast_scan 0 0
+FAIL_STEP pytest rc=1
+FAIL_STEP test rc=101
+FULL_LOCAL_CI=FAIL
+
+===== STEP: closed_loop_retry =====
+   Compiling libc v0.2.189
+   Compiling memchr v2.8.3
+   Compiling serde_core v1.0.229
+   Compiling serde_json v1.0.151
+   Compiling tracing-core v0.1.36
+   Compiling aho-corasick v1.1.4
+   Compiling tracing v0.1.44
+   Compiling smallvec v1.15.2
+   Compiling rusqlite v0.32.1
+   Compiling getrandom v0.2.17
+   Compiling rand_core v0.6.4
+   Compiling crypto-common v0.1.7
+   Compiling cipher v0.4.4
+   Compiling universal-hash v0.5.1
+   Compiling regex-automata v0.4.16
+   Compiling poly1305 v0.8.0
+   Compiling chacha20 v0.9.1
+   Compiling aead v0.5.2
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling chacha20poly1305 v0.10.1
+   Compiling serde v1.0.229
+   Compiling tokio v1.53.1
+   Compiling getrandom v0.4.3
+   Compiling tempfile v3.27.0
+   Compiling regex v1.13.1
+   Compiling symbotree-core v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-core)
+   Compiling tree-sitter v0.24.7
+   Compiling symbotree-cache v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-cache)
+   Compiling symbotree-parser v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-parser)
+   Compiling symbotree-stream v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-stream)
+   Compiling symbotree-engine v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-engine)
+   Compiling symbotree-instrument v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-instrument)
+   Compiling symbotree-decoder v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-decoder)
+   Compiling symbotree-quant v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-quant)
+   Compiling symbotree-bootstrap v0.1.0 (/home/runner/work/tinf/tinf/crates/symbotree-bootstrap)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.15s
+     Running tests/closed_loop.rs (target/debug/deps/closed_loop-81dbff000e083951)
+
+running 1 test
+test apply_regression_rolls_back_cleanly ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 1.27s
+
+===== END closed_loop_retry rc=0 elapsed=14s =====
+
+===== STEP: cargo_test_workspace_full =====
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s
+     Running unittests src/lib.rs (target/debug/deps/symbotree_benchmarks-39c9896e87889255)
+
+running 1 test
+test catalog::tests::manifest_has_exactly_fifty_polyglot_scenarios ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/agentic_eval_smoke.rs (target/debug/deps/agentic_eval_smoke-93196620a60ca9d6)
+
+running 2 tests
+test manifest_loads_fifty_scenarios ... ok
+test smoke_one_scenario_per_language_and_category ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/bpftime_smoke.rs (target/debug/deps/bpftime_smoke-6292c1c6c3432fb0)
+
+running 1 test
+test bpftime_overhead_suite_passes_dod_gates ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+     Running tests/cli_patch_surface.rs (target/debug/deps/cli_patch_surface-d773ff56a1fcd804)
+
+running 1 test
+test cli_decode_and_patch_python_sql_scenario ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running unittests src/lib.rs (target/debug/deps/symbotree_bootstrap-a07b3e87670b0d80)
+
+running 19 tests
+test architect_inventory::tests::required_components_are_eleven ... ok
+test heal_queue::tests::benign_soak_does_not_enqueue ... ok
+test heal_queue::tests::soak_crash_enqueues_bug_fix ... ok
+test heal_queue::tests::fingerprint_dedupes ... ok
+test architect_inventory::tests::detect_missing_on_empty_root ... ok
+test heal_queue::tests::timestamp_formats ... ok
+test host_parse::tests::raw_line_count_matches_newline_terminated_file ... ok
+test self_heal::tests::poisoned_detector_roundtrip ... ok
+test self_host::tests::fixture_contains_multipass_markers ... ok
+test self_host::tests::decoder_emits_all_core_kinds ... ok
+test self_host::tests::fnv_matches_across_empty_and_simple ... ok
+test self_optimize::tests::inject_fixture_contains_inefficient_loop ... ok
+test self_host::tests::hot_swap_replaces_active_atomically ... ok
+test self_optimize::tests::optimized_emission_drops_bubble_sort ... ok
+test self_optimize::tests::pareto_marks_low_vram_winner ... ok
+test host_parse::tests::rust_raw_function_regex_counts_items ... ok
+test self_optimize::tests::model_timing_shows_optimized_faster ... ok
+test self_host::tests::self_host_injected_meets_dod ... ok
+test self_optimize::tests::self_optimize_rewrites_injected_loop ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.23s
+
+     Running tests/architect_inventory.rs (target/debug/deps/architect_inventory-62e734992eaa3ef1)
+
+running 3 tests
+test fixture_subset_includes_crate_entrypoints ... ok
+test missing_crate_detection_fails_ticket ... ok
+test inventory_covers_all_first_party_crates_with_h_node_links ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.31s
+
+     Running tests/closed_loop.rs (target/debug/deps/closed_loop-9ed86abdad3f682a)
+
+running 16 tests
+test agent_3710_evaluate_l5_conjunction_and_falsifiers ... ok
+test agent_3710_unlock_absent_refuses_promote_ready_on_demo_apply ... ok
+test agent_3710_force_regression_never_promote_ready ... ok
+test agent_3710_dry_run_never_promote_ready_even_with_unlock ... ok
+test agent_3710_unlock_artifact_file_grants ... ok
+test apply_sandbox_creates_pr_artifacts_without_force_pushing_main ... ok
+test ci_gate_surface_includes_fmt_clippy_test_sast ... ok
+test dry_run_empty_queue_is_soft_ok_without_status_claim ... ok
+test apply_regression_rolls_back_cleanly ... ok
+test live_0009_ci_discovery_default_is_fail_closed ... ok
+test live_0009_ci_discovery_deterministic_across_k_dry_runs ... ok
+test live_0009_ci_discovery_fails_closed_without_workflows ... ok
+test agent_3710_unlock_present_fixture_only_still_refuses ... ok
+test agent_3710_unlock_present_non_fixture_sets_promote_ready ... ok
+test dry_run_produces_plan_only_without_mutating_main ... ok
+test persist_status_false_omits_status_path_even_when_demo_ok ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.20s
+
+     Running tests/heal_queue.rs (target/debug/deps/heal_queue-a477f6f09cac7a89)
+
+running 5 tests
+test enqueue_unique_rejects_identical_fingerprint ... ok
+test benign_noise_does_not_enqueue_duplicates ... ok
+test known_bug_fixture_enqueues_component_and_repro ... ok
+test synthetic_soak_and_ci_failure_enqueue ... ok
+test sample_fixtures_build_durable_dod_queue ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/host_parse.rs (target/debug/deps/host_parse-59514bc48085dae7)
+
+running 2 tests
+test host_parse_maps_memory_pointers_when_present ... ok
+test host_parse_self_ingests_without_error_nodes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 40.51s
+
+     Running tests/self_heal.rs (target/debug/deps/self_heal-ae49bcef84041830)
+
+running 4 tests
+test poisoned_fixture_is_buggy_before_heal ... ok
+test inject_helpers_enqueue_unique_items ... ok
+test surgical_heal_loop_meets_dod_without_mutating_main ... ok
+test stage4_deny_rolls_back_without_main_mutation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s
+
+     Running tests/self_host.rs (target/debug/deps/self_host-0435fa4f7e8655f4)
+
+running 6 tests
+test decoder_emits_parser_encoder_patcher_targets ... ok
+test hot_swap_is_atomic_and_preserves_prior ... ok
+test convenience_injected_entry_meets_dod ... ok
+test injected_fixture_self_hosts_with_multipass_dod ... ok
+test fixture_file_self_hosts ... ok
+test multipass_fingerprints_are_stable_across_reruns ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.52s
+
+     Running tests/self_optimize.rs (target/debug/deps/self_optimize-aa0ff7f1a7a458a0)
+
+running 4 tests
+test detects_and_rewrites_injected_inefficient_parser_sort ... ok
+test fixture_file_self_optimizes_with_hash_halt ... ok
+test second_pass_on_optimized_source_halts_on_matching_hash ... ok
+test convenience_injected_entry_meets_dod ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.83s
+
+     Running unittests src/lib.rs (target/debug/deps/symbotree_cache-6a5a6a3743561831)
+
+running 32 tests
+test diff::tests::an_inserted_child_is_the_only_reported_change ... ok
+test diff::tests::a_modified_leaf_does_not_drag_in_its_siblings ... ok
+test diff::tests::a_replaced_subtree_is_reported_once_not_per_descendant ... ok
+test diff::tests::cold_cache_is_not_content_change ... ok
+test diff::tests::a_deleted_child_is_the_only_reported_change ... ok
+test diff::tests::identical_trees_report_no_changes ... ok
+test diff::tests::warm_modified_leaf_is_content_change ... ok
+test diff::tests::structural_mode_ignores_content_only_edits ... ok
+test tests::a_non_mask_token_is_refused_before_it_reaches_the_database ... ok
+test tests::diff_against_a_reordered_sibling_leaves_the_untouched_branch_cached ... ok
+test tests::edges_table_mirrors_parent_child_structure ... ok
+test mvcc::tests::second_writer_to_the_same_subtree_is_rejected_with_hashes ... ok
+test tests::ident_decl_rank_v8_invalidates_v7_file_rows ... ok
+test mvcc::tests::distinct_subtree_commits_both_succeed ... ok
+test tests::ident_index_skips_when_source_omitted ... ok
+test tests::ident_index_prefers_function_kind_and_redacts_cred_masks ... ok
+test tests::masks_api_keys ... ok
+test tests::ident_index_prefers_const_item_over_call_expression ... ok
+test tests::merkle_tree_is_recomputable_from_cached_rows_and_detects_tampering ... ok
+test tests::redactions_are_persisted_against_their_node ... ok
+test tests::on_disk_database_uses_wal_journal_mode ... ok
+test tests::reparsing_replaces_stale_redactions ... ok
+test tests::schema_instantiates_with_zero_validation_errors_in_memory ... ok
+test tests::opening_a_v2_database_adds_the_content_hash_columns_in_place ... ok
+test tests::reopening_on_disk_database_preserves_schema_and_data ... ok
+test tests::subtree_query_is_exercised_top_down_and_bottom_up ... ok
+test tests::schema_instantiates_with_zero_validation_errors_on_disk ... ok
+test tests::upsert_and_read_root_hash ... ok
+test tests::verify_merkle_on_an_unknown_path_is_not_consistent ... ok
+test tests::upsert_replaces_edges_on_reparse ... ok
+test tests::integrity_check_passes_after_large_insert ... ok
+test tests::ten_thousand_node_insert_and_full_tree_retrieval_under_budget ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+
+     Running tests/asg_boundary.rs (target/debug/deps/asg_boundary-e5d3317935b4268e)
+
+running 2 tests
+test asg_edges_cleared_on_replace_and_survive_unrelated_ast_child_queries ... ok
+test go_cpp_asg_edges_persist_in_cache_schema ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/differential_scan.rs (target/debug/deps/differential_scan-0d47521d6afd2be0)
+
+running 8 tests
+test cold_cache_reports_the_whole_file_as_one_addition ... ok
+test both_hashes_are_persisted_for_every_node ... ok
+test a_rename_invalidates_only_the_enclosing_function ... ok
+test added_comments_do_not_invalidate_anything ... ok
+test reparsing_byte_identical_source_writes_nothing ... ok
+test reparsing_a_reformatted_file_reports_zero_changed_subtrees ... ok
+test whitespace_only_variant_keeps_the_root_hash_strictly_identical ... ok
+test structural_leaf_change_propagates_to_the_root_hash ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/mvcc_concurrency.rs (target/debug/deps/mvcc_concurrency-df9e25fa3fecd419)
+
+running 5 tests
+test cas_merge_refuses_plaintext_redactions ... ok
+test two_agents_same_subtree_one_commit_one_rejection_with_hashes ... ok
+test unchanged_file_still_reports_zero_changed_subtrees_after_branch ... ok
+test concurrent_agents_never_surface_sqlite_busy_or_locked ... ok
+test fifty_agents_distinct_subtrees_finish_inside_ticket_window ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/secret_masking.rs (target/debug/deps/secret_masking-559479ba856fbf35)
+
+running 6 tests
+test placeholder_only_sources_produce_no_redactions ... ok
+test the_encrypted_vault_round_trips_a_mask_back_to_native_code ... ok
+test masking_leaves_the_differential_scan_invariant_intact ... ok
+test the_outbound_ast_stream_scrubs_aws_keys_and_connection_strings ... ok
+test the_same_api_key_masks_identically_in_two_different_files ... ok
+test sqlite_holds_masks_and_never_the_plaintext ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running unittests src/main.rs (target/debug/deps/symbotree-bd6b95ccd790927f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (target/debug/deps/cli-46ec7d8f809bfa50)
+
+running 42 tests
+test application_errors_use_structured_stderr_and_exit_one ... ok
+test asg_maps_go_handler_to_cpp_memory_pointer ... ok
+test doctor_reports_components ... ok
+test decode_raw_sql_to_parameterized_query_compiles ... ok
+test diff_reports_only_genuinely_changed_subtrees ... ok
+test generate_module_inject_risk_bypass_exits_smt_failure ... ok
+test generate_module_smt_gate_accepts_sound_strategy ... ok
+test hash_masks_the_ast_and_the_database_payload ... ok
+test heal_queue_injects_known_bug_and_dedupes ... ok
+test help_lists_subcommands ... ok
+test generate_module_ma_crossover_beats_python ... ok
+test intent_constrained_decoding_at_high_temperature_is_schema_compliant ... ok
+test intent_inject_np_hard_times_out_with_cascading_fallback ... ok
+test intent_inject_risk_bypass_is_smt_rejected ... ok
+test intent_routes_vuln_fixture_to_surgery_intents ... ok
+test intent_smt_gate_approves_sound_trade_fixture ... ok
+test invalid_arguments_are_descriptive ... ok
+test mask_audits_a_batch_and_reports_deterministic_tokens ... ok
+test generate_module_latency_profile_maps_h_node ... ok
+test parse_batch_matches_single_file_parse_hashes ... ok
+test obs_1301_json_spans_track_parse_patch_parent_child ... ok
+test parse_batch_reports_failures_without_aborting_siblings ... ok
+test parse_batch_reports_worker_pool_results ... ok
+test parse_completes_under_50ms ... ok
+test parse_json_output_is_scrubbed_of_credentials ... ok
+test parse_python_file ... ok
+test patch_intent_payload_applies_surgery ... ok
+test scan_reports_differential_invalidations ... ok
+test scan_sast_flags_unsafe_exec_emits_sarif_and_blocks ... ok
+test parse_polyglot_sample_fixtures ... ok
+test self_host_emits_binaries_and_multipass_edits ... ok
+test self_optimize_rewrites_inefficient_parser_sort ... ok
+test stream_cpp_fixture_omits_punctuation ... ok
+test stream_rank_keeps_semantic_anchors_at_99_percent ... ok
+test stream_rank_thresholds_mock_app_graph ... ok
+test supply_audit_blocks_malicious_and_admits_benign ... ok
+test translate_black_scholes_math_match ... ok
+test stream_benchmark_meets_token_reduction_and_cache_targets ... ok
+test translate_ma_crossover_records_h_node_pairs ... ok
+test vuln_patch_injection_suite_sql_and_buffer ... ok
+test architect_inventory_covers_first_party_crates ... ok
+test host_parse_self_ingests_with_parity has been running for over 60 seconds
+test host_parse_self_ingests_with_parity ... ok
+
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 96.65s
+
+     Running unittests src/lib.rs (target/debug/deps/symbotree_core-1a994593378cbddf)
+
+running 53 tests
+test asg::tests::asg_edge_type_never_collides_with_ast_child ... ok
+test asg::tests::connection_label_matches_parser_104_dod ... ok
+test hash::tests::formatting_only_kinds_cover_common_grammar_spellings ... ok
+test hash::tests::encoding_is_unambiguous_across_field_boundaries ... ok
+test hash::tests::comment_children_do_not_contribute_to_parent_hashes ... ok
+test hash::tests::leaf_structural_change_propagates_to_ancestors ... ok
+test hash::tests::rehash_subtree_matches_incremental_hashing ... ok
+test hash::tests::structural_hash_ignores_leaf_text ... ok
+test hash::tests::structural_hash_depends_on_child_order ... ok
+test mask::tests::a_disabled_policy_passes_source_through_untouched ... ok
+test mask::tests::a_custom_resolver_can_widen_tokens ... ok
+test mask::tests::distinct_secrets_get_distinct_masks ... ok
+test mask::tests::mask_tokens_have_the_documented_shape ... ok
+test mask::tests::a_longer_assignment_value_wins_over_an_embedded_key ... ok
+test mask::tests::audit_reports_plaintext_and_clears_after_masking ... ok
+test mask::tests::masking_is_idempotent ... ok
+test mask::tests::only_the_literal_is_replaced_so_syntax_survives ... ok
+test mask::tests::placeholders_and_env_references_are_not_masked ... ok
+test mask::tests::the_same_secret_masks_identically_in_two_different_files ... ok
+test mask::tests::unrelated_urls_and_key_value_runs_are_not_masked ... ok
+test residual::tests::budget_cbf_never_exceeds_b_when_must_fits ... ok
+test residual::tests::empty_graph_is_a_noop ... ok
+test residual::tests::ingest_pagerank_is_on_copy_with_zero_residual ... ok
+test residual::tests::l1_error_bounded_by_residual_mass ... ok
+test residual::tests::local_ppr_does_not_cross_disconnected_component ... ok
+test residual::tests::lyapunov_decreases_and_mass_is_conserved ... ok
+test residual::tests::one_state_answers_rank_evict_roam_and_keep ... ok
+test residual::tests::pack_turn_residual_two_graphs_one_type ... ok
+test residual::tests::sigma_tint_changes_support_not_operator ... ok
+test residual::tests::unify_2400_phase4_fora_bound_loses_on_n_le_20_clique ... ok
+test residual::tests::unify_2400_phase4_qp_soak_zero_mode_disagreement ... ok
+test residual::tests::unify_turn_climbs_homeostasis_ladder ... ok
+test residual::tests::unify_turn_reads_residual_energy_without_climbing ... ok
+test residual::tests::unify_turn_smt_is_hard_cbf ... ok
+test telemetry::tests::counting_sink_accepts ... ok
+test telemetry::tests::emit_without_sink_is_noop ... ok
+test tests::language_from_path_detects_common_extensions ... ok
+test tests::language_from_path_separates_typescript_from_tsx ... ok
+test tests::node_hash_is_stable ... ok
+test mask::tests::redaction_spans_point_at_the_masks_in_the_masked_text ... ok
+test vault::tests::a_ciphertext_moved_to_another_mask_fails_authentication ... ok
+test vault::tests::a_source_without_secrets_creates_no_files ... ok
+test vault::tests::a_world_readable_key_file_is_refused ... ok
+test vault::tests::an_environment_key_is_used_verbatim ... ok
+test vault::tests::colliding_masks_are_widened_rather_than_overwritten ... ok
+test vault::tests::a_different_key_cannot_open_the_vault ... ok
+test mask::tests::nested_identifiers_still_match_the_secret_name ... ok
+test mask::tests::detects_aws_keys_connection_strings_and_assignments ... ok
+test vault::tests::plaintext_is_never_written_to_the_vault_file ... ok
+test vault::tests::round_trips_a_masked_secret_back_to_plaintext ... ok
+test vault::tests::key_and_vault_files_are_created_private ... ok
+test vault::tests::unknown_masks_survive_unmasking_untouched ... ok
+test vault::tests::survives_a_reopen_and_keeps_masks_stable ... ok
+
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running unittests src/lib.rs (target/debug/deps/symbotree_daemon-c30aca07abf3d7c5)
+
+running 510 tests
+test agent_leases::tests::a1_write_without_lease_refuses ... ok
+test agent_leases::tests::a2_disjoint_write_leases_both_admit ... ok
+test agent_leases::tests::a8_lease_index_is_hashmap_o1_expected ... ok
+test agent_leases::tests::a5_cross_tenant_refuse_leakage_zero ... ok
+test agent_leases::tests::maturity_path_never_admitted ... ok
+test agent_leases::tests::read_wider_than_write ... ok
+test agent_tool_paths::tests::harness_optimal_beats_naive_ci_green ... ok
+test agent_tool_paths::tests::heavy_roam_outlier_has_low_gamma_but_does_not_flip_median ... ok
+test agent_tool_paths::tests::known_symbol_j_le_naive_third ... ok
+test agent_tool_paths::tests::land_on_known_regression_fails_known_gates_even_if_median_ok ... ok
+test agent_tool_paths::tests::locate_edit_ratio_matches_phase0_lower_bound ... ok
+test agent_tool_paths::tests::objective_weights_match_adr ... ok
+test agent_tool_paths::tests::optimal_beats_naive_on_every_job ... ok
+test agent_tool_paths::tests::phase0_job_a_constants_unchanged ... ok
+test agent_tool_paths::tests::recommended_paths_are_nonempty ... ok
+test agent_tool_paths::tests::suite_mean_j_reduction_meets_target ... ok
+test allowlist::tests::autonomy_edge_preset_denies_mutators_and_closed_loop ... ok
+test allowlist::tests::autonomy_preset_is_read_only ... ok
+test allowlist::tests::cloud_1607_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3513_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3514_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3515_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3516_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3517_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3518_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3519_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3520_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3524_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3525_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::ctxpack_1801_leaves_the_public_edge_tool_list_unchanged ... ok
+test allowlist::tests::live_0004_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::live_0005_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::live_0007_bpftime_schema_documents_allowlisted_debug_binary ... ok
+test allowlist::tests::live_0008_usdt_schema_documents_allowlisted_jit_fixture ... ok
+test allowlist::tests::live_0011_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::live_0012_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::live_0013_keeps_pack_context_off_autonomy_edge ... ok
+test agent_leases::tests::a3_overlapping_write_acquire_refuses ... ok
+test allowlist::tests::world_3302_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::world_3303_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::parse_csv_and_presets ... ok
+test allowlist::tests::world_3304_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::world_3305_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::world_3404_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::world_3306_keeps_pack_context_off_autonomy_edge ... ok
+test auth::tests::matching_tokens_accept ... ok
+test bref_fleet_gate::tests::averaging_forbidden_conjunction_chat_k8_visible ... ok
+test auth::tests::token_file_round_trip ... ok
+test bref_fleet_gate::tests::documented_non_fixture_without_live_refuses ... ok
+test agent_leases::tests::a4_expired_and_steal_refuse ... ok
+test agent_leases::tests::gate_durable_mutator_refuse_and_admit ... ok
+test bref_fleet_gate::tests::fixture_only_cannot_set_gate_pass ... ok
+test bref_fleet_gate::tests::l5_promote_ready_blocks ... ok
+test bref_fleet_gate::tests::live_k_lie_from_estimator_fails ... ok
+test bref_fleet_gate::tests::neural_nli_claim_while_unshipped_fails ... ok
+test bref_fleet_gate::tests::not_aliased_to_3608_w_vector ... ok
+test delivery::tests::committed_memory_file_artifact_is_not_stale ... ok
+test bref_fleet_gate::tests::synthetic_live_can_pass_conjunction_without_claiming_live_swarm ... ok
+test delivery::tests::generated_channels_never_leak_a_secret_or_widen_the_edge ... ok
+test bref_fleet_gate::tests::private_plane_live_envelope_passes_without_live_k ... ok
+test delivery::tests::instructions_carry_the_measured_carve_out_and_the_prefix_rule ... ok
+test e3_crdt::tests::associativity ... ok
+test delivery::tests::rule_sections_cover_every_shipped_rule_id ... ok
+test e3_crdt::tests::cross_tenant_refused ... ok
+test e3_crdt::tests::commutativity_byte_stable_h_s ... ok
+test e3_crdt::tests::eviction_respects_budget_no_clamp_proxy ... ok
+test e3_crdt::tests::idempotence ... ok
+test e3_crdt::tests::tenant_partition_prefix_and_opaque ... ok
+test delivery::tests::every_channel_carries_every_rule_and_is_not_materially_cheaper ... ok
+test e6_sticky::tests::blast_radius_drops_foreign_continent ... ok
+test e6_sticky::tests::cross_tenant_sticky_refused_zero_leak ... ok
+test delivery::tests::instructions_survive_the_shortest_client_truncation ... ok
+test e6_sticky::tests::eviction_respects_budget ... ok
+test e6_sticky::tests::parse_sticky_focus_prefix ... ok
+test e3_crdt::tests::merge_complexity_is_n_log_n_bound_not_exponential ... ok
+test e6_sticky::tests::complexity_bound_not_exponential ... ok
+test e6_sticky::tests::host_mismatch_refuses_when_env_differs ... ok
+test e_infinity_cov::tests::budget_law_flagged_when_retained_exceeds_b ... ok
+test e6_sticky::tests::tenant_affinity_and_pin_reuse_floor ... ok
+test e_infinity_cov::tests::constrained_soak_lifts_toward_one ... ok
+test e_infinity_cov::tests::empty_unseen_set_selects_nothing ... ok
+test e_infinity_cov::tests::double_count_same_hub_does_not_inflate_cov ... ok
+test e_infinity_cov::tests::expected_turns_bound_matches_claim ... ok
+test e_infinity_cov::tests::overload_abort_stops_without_fake_floor ... ok
+test e_infinity_cov::tests::parse_force_unseen_strips_policy_token ... ok
+test e_infinity_cov::tests::forced_unseen_reaches_phi_within_eight_on_12_hub_corpus ... ok
+test e_infinity_cov::tests::complexity_caps_refuse_unbounded_growth ... ok
+test e_infinity_cov::tests::saturating_corpus_stays_at_one ... ok
+test e_infinity_cov::tests::record_soak_turn_emits_envelope ... ok
+test engram_meaning::unit::empty_summary_refuses ... ok
+test engram_meaning::unit::gold_hash_is_3805_content_hash ... ok
+test engram_replay::closed_form_tests::b1_closed_form_5120_leq_b_and_8320_gt_b ... ok
+test e_infinity_cov::tests::single_cold_land_does_not_claim_omniscience_on_partial ... ok
+test engram_replay::closed_form_tests::no_load_all_symbol_in_this_module ... ok
+test engram_replay::closed_form_tests::old_evolve_reply_without_lambda_fields_still_parses ... ok
+test fleet_kpi_gate::tests::a12_maturity_pin_constant_matches ... ok
+test fleet_kpi_gate::tests::a3_w7_maturity_pin ... ok
+test fleet_kpi_gate::tests::a4_w8_edge_and_tools ... ok
+test fleet_kpi_gate::tests::a1_unlock_absent_single_host_posture ... ok
+test fleet_kpi_gate::tests::a5_fixture_only_cannot_set_gate_pass ... ok
+test fleet_kpi_gate::tests::a6_gate_pass_false_when_wi_fails ... ok
+test fleet_kpi_gate::tests::a7_l5_promote_ready_blocks_gate ... ok
+test fleet_kpi_gate::tests::a9_complexity_bounds_documented ... ok
+test fleet_kpi_gate::tests::ci_gate_report_unlock_absent_green ... ok
+test fleet_kpi_gate::tests::documented_non_fixture_without_live_refuses_gate_pass ... ok
+test fleet_kpi_gate::tests::unlock_absent_rejects_multi_host_claim_inflation ... ok
+test fluency_multi_host_soak::tests::job_a_non_steal_from_compile_mission ... ok
+test fluency_multi_host_soak::tests::ci_gate_unlock_absent_green ... ok
+test fluency_multi_host_soak::tests::fixture_cannot_set_live_multi_host_claimed ... ok
+test fluency_multi_host_soak::tests::mission_diverge_documents_lww_when_world_identical ... ok
+test fluency_multi_host_soak::tests::peer_absent_and_cross_tenant_refuse ... ok
+test fs_identity::tests::attach_does_not_overwrite ... ok
+test fs_identity::tests::env_override_local ... ok
+test fluency_multi_host_soak::tests::unlock_absent_refuses_live_and_multi_host_claim ... ok
+test fs_identity::tests::env_override_plane_split ... ok
+test fs_identity::tests::parse_wire_values ... ok
+test fs_identity::tests::redact_keeps_tail ... ok
+test fs_identity::tests::relativize_strips_runner_work_and_root_prefixes ... ok
+test fs_identity::tests::with_fs_identity_stamps_object ... ok
+test fluency_multi_host_soak::tests::unlock_present_mission_and_world_bit_identical ... ok
+test fs_identity::tests::workspace_session_activates_session_identity ... ok
+test homeostasis::tests::adaptive_tau_moves_only_under_lt_predicates ... ok
+test homeostasis::tests::brand_new_session_residual_energy_is_zero ... ok
+test homeostasis::tests::clamped_rate_proxy_happy_path_zero ... ok
+test fluency_multi_host_soak::tests::world_lww_when_hashes_diverge ... ok
+test homeostasis::tests::coverage_fluid_at_1_5x ... ok
+test homeostasis::tests::delta_theta_equals_kernel_threshold_delta ... ok
+test homeostasis::tests::fixed_schedule_when_adaptive_disabled_is_deterministic ... ok
+test homeostasis::tests::hysteresis_recovers_from_shedding ... ok
+test homeostasis::tests::hub_cap_keeps_highest_density ... ok
+test homeostasis::tests::ladder_climbs_to_roam_only_under_sustained_overload ... ok
+test homeostasis::tests::first_1_5x_turn_is_threshold_up_not_roam_only ... ok
+test homeostasis::tests::last_residual_energy_reused_when_no_new_push ... ok
+test homeostasis::tests::on_turn_ingests_residual_energy_and_reports_unify_reason ... ok
+test homeostasis::tests::replay_buffer_bounded_and_ologn_consolidate ... ok
+test homeostasis::tests::replay_improves_tau_recovery_vs_no_replay ... ok
+test homeostasis::tests::unify_2403_shadow_unify_keep_does_not_mutate_control_mode ... ok
+test homeostasis::tests::unify_2404_overload_band_shadow_does_not_write_production ... ok
+test homeostasis::tests::smt_hard_cbf_bypasses_load_ladder ... ok
+test k_agent_eval::unit::estimator_cannot_claim_live ... ok
+test k_agent_eval::unit::single_process_loop_is_not_live ... ok
+test mission_compiler::tests::blank_goal_structured_refuse ... ok
+test mission_compiler::tests::catalog_size_within_bound ... ok
+test mcp::tests::catalog_includes_required_tools ... ok
+test mcp::tests::pack_context_schema_documents_comprehend_and_edit_contract ... ok
+test mission_compiler::tests::fluency_3717_bind_edit_from_query_reply ... ok
+test mission_compiler::tests::fluency_3717_context_loss_lowers_threshold ... ok
+test mission_compiler::tests::fluency_3717_job_a_without_last_reply_unchanged ... ok
+test mission_compiler::tests::fluency_3717_known_symbol_never_continues_to_land ... ok
+test mission_compiler::tests::fluency_3717_mut_query_binds_edit_not_surgery ... ok
+test mission_compiler::tests::fluency_3717_narrow_clamp_drops_to_one_path ... ok
+test mission_compiler::tests::fluency_3717_recovery_hint_is_the_next_call ... ok
+test mission_compiler::tests::fluency_3717_product_ask_explores_without_last_reply ... ok
+test mission_compiler::tests::fluency_3717_same_payload_retry_refused ... ok
+test mission_compiler::tests::fluency_3718_advance_kind_not_bind_edit ... ok
+test mission_compiler::tests::fluency_3718_named_miss_comprehends_not_unbound_edit ... ok
+test mcp::tests::initialize_instructions_deliver_the_generated_rules ... ok
+test mission_compiler::tests::fluency_3721_council_to_ponytail_continuation ... ok
+test mission_compiler::tests::fluency_3719_ponytail_implement_reuse_before_mut ... ok
+test mission_compiler::tests::fluency_3721_council_design_does_not_steal ... ok
+test mission_compiler::tests::fluency_3721_product_term_lexicon_binds_file ... ok
+test mission_compiler::tests::fluency_3722_face_refuses_adviser_personas ... ok
+test mission_compiler::tests::fluency_3722_face_envelope_first_party ... ok
+test mission_compiler::tests::fluency_explore_roam_focus_is_source_file ... ok
+test mission_compiler::tests::fluency_how_are_you_using_explores ... ok
+test mission_compiler::tests::fluency_lexicon_search_sast_verify_slash_and_checklist ... ok
+test mission_compiler::tests::fluency_mcp_land_clamped_advances_to_bound_roam_not_threshold_only ... ok
+test mission_compiler::tests::fluency_3722_self_evolution_runbook_loop ... ok
+test mission_compiler::tests::fluency_3721_prompt_ir_golden ... ok
+test mission_compiler::tests::fluency_3722_lovability_suite_gate ... ok
+test mission_compiler::tests::fluency_mcp_roam_advances_to_comprehend_read_via_own_focus_fallback ... ok
+test mission_compiler::tests::fluency_mcp_roam_advances_to_comprehend_read ... ok
+test mission_compiler::tests::fluency_mcp_world_navigate_binds_roam_focus_from_land_hub ... ok
+test mission_compiler::tests::j_weights_frozen ... ok
+test mission_compiler::tests::known_symbol_golden_allowlist_from_names ... ok
+test mission_compiler::tests::force_playbook_override ... ok
+test mission_compiler::tests::fluency_toolset_lexicon_comprehends_atelier_crate ... ok
+test mission_compiler::tests::land_on_known_is_hard_fail_class ... ok
+test mission_compiler::tests::known_symbol_never_lands_even_if_explore_wording ... ok
+test mission_compiler::tests::non_ast_adapt_full_after_3707 ... ok
+test mission_compiler::tests::mcp_mission_not_in_catalog_and_refuse_path ... ok
+test mission_compiler::tests::novel_splice_full_after_3706 ... ok
+test mission_compiler::tests::l5_promote_human_full_after_3710 ... ok
+test mission_compiler::tests::scheduled_e_infinity_soak_full_after_3708 ... ok
+test mission_compiler::tests::select_is_linear_in_catalog ... ok
+test mission_q::tests::epsilon_excludes_greenfield_from_job_a_band ... ok
+test mission_q::tests::fail_closed_pins_default ... ok
+test mission_compiler::tests::verify_on_apply_full_after_3709 ... ok
+test mission_q::tests::fluency_3721_ir_bits_do_not_shift_3711_phi ... ok
+test multi_host_soak::tests::a10_complexity_bounds_documented_no_theta_n_pack ... ok
+test multi_host_soak::tests::a12_maturity_pin_constant_matches ... ok
+test multi_host_soak::tests::a1_unlock_absent_refuses_multi_host_claim ... ok
+test multi_host_soak::tests::a1_unlock_env_granted_allows_soak_path ... ok
+test multi_host_soak::tests::a2_lww_documented_when_hashes_diverge ... ok
+test multi_host_soak::tests::a3_e4_does_not_advance_without_two_host_or_on_unlock_absent ... ok
+test multi_host_soak::tests::a4_peer_absent_refuses_no_silent_success ... ok
+test multi_host_soak::tests::a5_cross_tenant_refuse_leakage_zero ... ok
+test multi_host_soak::tests::unlock_absent_path_still_green_under_ci_gate ... ok
+test online_plasticity::tests::cal_gate_rejects_fixed_source ... ok
+test mission_compiler::tests::mutate_via_template_full_after_3715 ... ok
+test multi_host_soak::tests::unlock_artifact_granted_file ... ok
+test online_plasticity::tests::clip_projection_bounds_weights ... ok
+test online_plasticity::tests::crdt_elementwise_merge_commutes_and_preserves_peer_coords ... ok
+test online_plasticity::tests::credit_buffer_caps_at_max ... ok
+test mission_compiler::tests::scripted_eval_meets_acceptance ... ok
+test online_plasticity::tests::crdt_pin_merges_divergent_peers_pin_off_keeps_whole_artifact_lww ... ok
+test online_plasticity::tests::durable_load0_refuses_even_if_plasticity_and_write_on ... ok
+test online_plasticity::tests::durable_no_write_by_default_when_armed ... ok
+test online_plasticity::tests::durable_persist_reload_roundtrip_and_promote_refuse ... ok
+test online_plasticity::tests::durable_plasticity_off_under_load1_no_write ... ok
+test online_plasticity::tests::durable_promote_authorize_sets_promote_ready_but_never_maturity ... ok
+test online_plasticity::tests::guarded_step_stays_within_clip ... ok
+test online_plasticity::tests::envelope_advertises_crdt_ticket_under_default_pins ... ok
+test online_plasticity::tests::envelope_advertises_stitch_ticket_under_default_pins ... ok
+test online_plasticity::tests::envelope_marks_maturity_fs_not_mutated ... ok
+test online_plasticity::tests::load0_pin_refuses_update ... ok
+test online_plasticity::tests::plasticity_disabled_by_default ... ok
+test online_plasticity::tests::sync_fail_closed_under_default_ci_pins ... ok
+test online_plasticity::tests::sync_lww_peer_wins_and_cross_tenant_refused ... ok
+test online_plasticity::tests::sync_plane_split_peer_without_rpc_pin_refuses ... ok
+test online_plasticity::tests::sync_plane_split_rpc_bit_identical_and_lww ... ok
+test online_plasticity::tests::sync_plane_split_rpc_no_peer_no_session_names_bridge_missing ... ok
+test online_plasticity::tests::sync_plane_split_rpc_without_session_keeps_peer_path_rpc ... ok
+test online_plasticity::tests::sync_plane_split_without_peer_refuses_remote_claim ... ok
+test online_plasticity::tests::sync_prior_hash_mismatch_refuses_peer ... ok
+test online_plasticity::tests::sync_session_fs_rpc_bit_identical_upgrades_e4_stitch ... ok
+test online_plasticity::tests::sync_session_fs_rpc_byte_budget_refuses ... ok
+test online_plasticity::tests::sync_shared_fs_same_tenant_two_sessions ... ok
+test online_plasticity::tests::tint_applies_after_admitted_overlay_and_stays_in_clip ... ok
+test online_plasticity::tests::tint_gate_load0_even_if_plasticity_on ... ok
+test ontology::tests::affordance_gate_refuses_raw_pack_on_secret_masked ... ok
+test online_plasticity::tests::tint_gate_plasticity_off_under_load1 ... ok
+test online_plasticity::tests::tint_no_overlay_when_plasticity_armed_but_empty_registry ... ok
+test ontology::tests::default_on_loads_calibrated_when_artifact_present ... ok
+test ontology::tests::calibrated_load_requires_explicit_flag_and_stamps_hash ... ok
+test ontology::tests::feature_dim_freeze_constant_is_ten ... ok
+test ontology::tests::deploy_honesty_embedded_maturity_when_fs_miss_and_load0_fixed ... ok
+test ontology::tests::deploy_honesty_loads_committed_fixture_rel_path ... ok
+test ontology::tests::explicit_disable_keeps_fixed_even_if_artifact_present ... ok
+test ontology::tests::no_llm_baseline_is_deterministic ... ok
+test ontology::tests::override_path_beats_calibrated_and_stamps_override_hash ... ok
+test ontology::tests::refuse_load_on_feature_dim_mismatch_falls_back_to_fixed ... ok
+test ontology::tests::refuse_load_on_missing_context_keys ... ok
+test ontology::tests::sigma_explore_positive_on_lib_fixture ... ok
+test ontology::tests::sigma_explore_vs_security_can_flip_sign_on_secret_fixture ... ok
+test pack_reply_journal::parse_tests::ok_false_is_not_journaled ... ok
+test pack_reply_journal::parse_tests::parse_rejects_hex_hs_and_out_of_range ... ok
+test pack_reply_journal::parse_tests::parse_turn_colon_and_all_digit ... ok
+test pack_reply_journal::parse_tests::docs_cite_ok_true_is_journaled ... ok
+test pack_reply_journal::parse_tests::rewind_does_not_increment_turn_seq ... ok
+test pack_reply_journal::parse_tests::first_pack_schema_prefix_not_stored ... ok
+test peg::closed_form_tests::b4_closed_form_k4_k8 ... ok
+test peg::closed_form_tests::chat_protocol_refused ... ok
+test peg::closed_form_tests::old_evolve_without_peg_fields_still_parses ... ok
+test peg::closed_form_tests::predict_all_refused ... ok
+test peg::closed_form_tests::residue_stream_is_e_tokens ... ok
+test peg::closed_form_tests::w6_peg_k8_meets_chat_fails_p1_misses ... ok
+test pack_reply_journal::parse_tests::turn_window_after_nine_packs ... ok
+test platform::pack_context_tests::agent_3704_rust_parameterized_query_dry_run_admits ... ok
+test platform::pack_context_tests::comprehend_emits_schema_prefix_once_per_session_then_a_stable_ref ... ok
+test platform::pack_context_tests::comprehend_and_edit_cover_every_typescript_extension ... ok
+test platform::pack_context_tests::comprehend_meets_stream_304_target_on_typescript_and_tsx_fixtures ... ok
+test platform::pack_context_tests::comprehend_meets_stream_304_reduction_target_on_benchmark_suite ... ok
+test platform::pack_context_tests::comprehend_packs_the_whole_typescript_corpus_and_honours_r4b ... ok
+test platform::pack_context_tests::comprehend_skips_thresholding_below_the_symbol_floor_on_04_point_kt ... ok
+test platform::pack_context_tests::comprehend_recovers_snippet_context_loss_at_a_lower_cutoff ... ok
+test platform::pack_context_tests::dispatch_tool_applies_the_clamp_end_to_end_for_every_tool ... ok
+test platform::pack_context_tests::edit_mode_keeps_the_1803_contract_on_repeated_typescript_structure ... ok
+test platform::pack_context_tests::edit_mode_refuses_multi_file_and_missing_hash ... ok
+test platform::pack_context_tests::edit_mode_refuses_ambiguous_h_nodes_and_resolves_them_by_node_id ... ok
+test platform::pack_context_tests::edit_mode_returns_byte_exact_subtree_and_refuses_whole_file_dumps ... ok
+test platform::pack_context_tests::heal_refuse_clamp_passthrough_dispatch_land_b20_keeps_floor ... ok
+test platform::pack_context_tests::heal_refuse_clamp_passthrough_preserves_land_budget_floor_under_tiny_b ... ok
+test platform::pack_context_tests::heal_sast_first_parse_delta_cold_vs_warm_honesty ... ok
+test platform::pack_context_tests::edit_mode_returns_the_span_query_ast_node_located_for_the_report_repro ... ok
+test pack_reply_journal::parse_tests::hex_since_is_not_intercepted ... ok
+test platform::pack_context_tests::list_promote_status_absent_file_is_structured_honesty ... ok
+test platform::pack_context_tests::live_0005_blank_name_with_hash_uses_hash_selector ... ok
+test platform::pack_context_tests::live_0005_empty_and_whitespace_name_refuse ... ok
+test platform::pack_context_tests::live_0005_named_zero_match_not_found ... ok
+test platform::pack_context_tests::live_0005_path_only_keeps_selector_absent ... ok
+test platform::pack_context_tests::live_0005_recovery_blank_then_name_then_edit ... ok
+test pack_reply_journal::parse_tests::rewind_after_evolve_delta_is_stale ... ok
+test platform::pack_context_tests::live_0008_usdt_allowlisted_jit_fixture_inject_and_attach ... ok
+test platform::pack_context_tests::live_0008_usdt_missing_allowlisted_jit_structured_refuse ... ok
+test platform::pack_context_tests::live_0010_dispatch_tool_rust_codegen_structured_refuse ... ok
+test platform::pack_context_tests::live_0010_rust_parameterized_query_language_unsupported_codegen ... ok
+test platform::pack_context_tests::live_0011_dispatch_tool_five_named_client_errors_structured ... ok
+test platform::pack_context_tests::live_0011_probe_binary_not_found_structured_refuse ... ok
+test platform::pack_context_tests::live_0007_allowlisted_debug_binary_attach ... ok
+test platform::pack_context_tests::live_0011_surgery_happy_path_dry_run_holds ... ok
+test platform::pack_context_tests::live_0011_usdt_language_unsupported_structured_refuse ... ok
+test platform::pack_context_tests::live_0012_kind_priority_classes ... ok
+test platform::pack_context_tests::live_0011_surgery_target_not_found_structured_refuse ... ok
+test platform::pack_context_tests::live_0012_small_file_path_only_preserves_full_page_and_named_lookup ... ok
+test platform::pack_context_tests::live_0013_dispatch_empty_sources_structured_refuse ... ok
+test platform::pack_context_tests::live_0013_probe_sources_absent_structured_refuse ... ok
+test platform::pack_context_tests::opt_platform_pack_clamp_stamps_recovery_hint_on_forced_clamp ... ok
+test platform::pack_context_tests::opt_ringbuf_drain_observe_stamps_p95_and_counters ... ok
+test platform::pack_context_tests::query_ast_node_ident_index_matches_find_named_subtree ... ok
+test platform::pack_context_tests::query_ast_node_nxdomain_hits_on_second_named_miss ... ok
+test platform::pack_context_tests::land_then_roam_emits_schema_prefix_once_and_meets_kpis ... ok
+test platform::pack_context_tests::land_then_travel_then_probe_emits_schema_prefix_once ... ok
+test platform::pack_context_tests::query_ast_node_still_returns_complete_replies_when_they_fit ... ok
+test platform::pack_context_tests::query_ast_node_prefers_playbooks_const_decl_over_call ... ok
+test platform::pack_context_tests::query_ast_node_warm_skips_parse_on_hash_node_id_and_index ... ok
+test platform::pack_context_tests::query_ast_node_warm_skips_upsert_until_source_hash_changes ... ok
+test platform::pack_context_tests::query_ast_node_warm_named_p95_under_5ms ... ok
+test platform::pack_context_tests::response_budget_clamp_marks_oversized_replies_and_passes_small_ones_through ... ok
+test platform::pack_context_tests::live_0012_path_only_named_decl_density_on_platform_rs ... ok
+test platform::pack_context_tests::schema_emitted_exempts_prefix_tokens_from_platform_clamp ... ok
+test platform::pack_context_tests::secret_bearing_file_warm_hits_on_second_comprehend ... ok
+test platform::pack_context_tests::secret_fixture_name_lookup_and_comprehend_use_masked_coordinates ... ok
+test platform::pack_context_tests::secret_masking_survives_edit_mode_egress ... ok
+test platform::pack_context_tests::secret_masking_survives_typescript_comprehend_and_edit ... ok
+test platform::pack_context_tests::threshold_floor_and_escalation_never_both_apply_across_the_corpus ... FAILED
+test platform::pack_context_tests::unify_2405_clamp_replaces_payload_and_drops_pack_turn ... ok
+test quotient::tests::bucket_build_is_linear_and_groups_by_signature ... ok
+test quotient::tests::emit_hub_rows_marks_instance_refs ... ok
+test quotient::tests::greedy_cover_beats_baseline_when_classes_large ... ok
+test quotient::tests::h_node_does_not_override_signature_bucket ... ok
+test platform::pack_context_tests::query_ast_node_replies_fit_the_default_budget_on_the_largest_first_party_file ... ok
+test real_repo_baseline::tests::corpus_is_defined_by_rule_and_every_exclusion_is_justified ... FAILED
+test platform::pack_context_tests::run_sast_scan_reply_fits_the_default_budget_for_a_large_changed_batch ... ok
+test real_repo_baseline::tests::distribution_reports_escalations_clamps_and_the_named_worst_files ... ok
+test real_repo_baseline::tests::ratchet_fails_on_a_regression_and_passes_on_an_improvement ... ok
+test real_repo_baseline::tests::world_3305_repo_fit_ratchet_from_2002_numbers ... ok
+test residual_roam::tests::certificate_residual_l1_reported_and_at_most_epsilon_envelope ... ok
+test residual_roam::tests::empty_focus_does_not_uniform_teleport_into_other_continent ... ok
+test residual_roam::tests::locality_two_continents_nodes_touched_half_and_b_zero ... ok
+test residual_roam::tests::unify_2400_phase4_two_continent_clique_n_below_fora_gate ... ok
+test residual_roam::tests::union_horizon_wins_over_bank_same_path ... ok
+test server::tests::allowlist_hides_mutating_tools ... ok
+test server::tests::cloud_run_port_maps_to_all_interfaces ... ok
+test server::tests::default_socket_avoids_unwritable_var_run ... ok
+test server::tests::parse_listen_accepts_cloud_run_bind ... ok
+test server::tests::unauthorized_without_token ... ok
+test session_accounting::tests::delivery_channels_bill_the_worst_case_client ... ok
+test real_repo_baseline::tests::the_frozen_synthetic_suite_is_not_replaced ... ok
+test session_accounting::tests::economics_do_not_restructure_the_existing_report ... ok
+test session_accounting::tests::economics_measure_the_break_even_and_the_short_session_arm ... ok
+test platform::pack_context_tests::read_only_tool_replies_survive_the_dispatch_point_on_realistic_input has been running for over 60 seconds
+test session_accounting::tests::packed_arm_pays_more_system_prompt_and_one_schema_prefix ... ok
+test session_accounting::tests::session_reduction_meets_the_ctxpack_1800_dod ... ok
+test session_accounting::tests::task_list_covers_the_stream_304_fixture_suite ... ok
+test session_accounting::tests::world_3305_session_envelope_beats_ctxpack_1802 ... ok
+test span_clamp::tests::clamp_ratio_r_is_at_least_ceil_p95 ... ok
+test span_clamp::tests::empty_pred_is_unrecoverable ... ok
+test span_clamp::tests::tokenizer_token_spans_match_count ... ok
+test span_clamp::tests::utf8_never_splits_codepoint ... ok
+test span_clamp::tests::wide_cite_clamps_to_b ... ok
+test structured_refuse::tests::land_budget_floor_emits_required_fields ... ok
+test structured_refuse::tests::language_unsupported_codegen_emits_required_fields ... ok
+test structured_refuse::tests::parse_unsupported_codegen_language_kind_extracts_pair ... ok
+test structured_refuse::tests::probe_binary_not_found_emits_required_fields ... ok
+test structured_refuse::tests::probe_sources_absent_emits_required_fields ... ok
+test structured_refuse::tests::refuse_codes_are_stable_strings ... ok
+test structured_refuse::tests::roam_focus_absent_emits_required_fields ... ok
+test structured_refuse::tests::roam_focus_not_file_emits_required_fields ... ok
+test structured_refuse::tests::surgery_target_not_found_emits_required_fields ... ok
+test structured_refuse::tests::usdt_language_unsupported_emits_required_fields ... ok
+test structured_refuse::tests::usdt_source_not_found_emits_required_fields ... ok
+test structured_refuse::tests::world_id_blank_emits_required_fields ... ok
+test symbodoc::tests::agent_prompt_pack_tokens_le_500 ... ok
+test symbodoc::tests::code_comprehend_edit_path_unchanged_hello_rs ... ok
+test symbodoc::tests::comprehend_docs_mixed_conflict_retains_openapi_must ... ok
+test symbodoc::tests::comprehend_docs_openapi_emits_must_and_no_quarantine ... ok
+test symbodoc::tests::comprehend_docs_verify_focus_stamps_hess ... ok
+test symbodoc::tests::comprehend_echoes_version_pin_and_webhook_freshness_honesty ... ok
+test symbodoc::tests::docs_land_quest_travel_refuse_without_invoking_world ... ok
+test symbodoc::tests::docs_schema_prefix_tokens_le_400 ... ok
+test symbodoc::tests::docs_task_detects_focus_prefix ... ok
+test symbodoc::tests::edit_cite_ambiguous_h_claim_refuses_without_node_id ... ok
+test symbodoc::tests::edit_cite_returns_evidence_bytes_not_surgery ... ok
+test symbodoc::tests::evolve_session_known_files_empty_delta_compact_envelope ... ok
+test symbodoc::tests::evolve_unchanged_corpus_empty_delta_body_le_envelope ... ok
+test symbodoc::tests::land_quest_travel_still_docs_forbidden_after_3811 ... ok
+test symbodoc::tests::mcp_tools_new_is_zero_and_mode_enum_unchanged ... ok
+test symbodoc::tests::mixed_code_then_docs_iso_vocab_extra_prefix_s_is_zero ... ok
+test symbodoc::tests::pack_context_schema_delta_vs_main_le_80 ... ok
+test symbodoc::tests::prefer_raw_and_cascade_honesty_echoed ... ok
+test symbodoc::tests::roam_docs_uses_approx_ppr_not_world_roam ... ok
+test symbodoc::tests::span_clamp_holdout_must_cite_unclamped ... ok
+test symbodoc::tests::span_clamp_secret_masked_after_clamp ... ok
+test symbodoc::tests::span_clamp_wide_cite_via_markdown_section ... ok
+test symbodoc::tests::span_unrecoverable_does_not_ingest_heal ... ok
+test symbodoc::tests::tiny_openapi_stream_echoes_threshold_floor ... ok
+test symbodoc::tests::warm_query_cq_le_80_clock_skip_on_ci ... ok
+test symbodoc_edge_poa::tests::happy_path_gate_pass ... ok
+test symbodoc_edge_poa::tests::quarantine_chaos_does_not_block ... ok
+test symbodoc_edge_poa::tests::required_ec_fail_blocks_gate ... ok
+test symbodoc_edge_poa::tests::rho_below_floor_blocks_even_when_ec_green ... ok
+test symbodoc_session::tests::docs_session_accounting_runs_offline_and_is_honest ... ok
+test symbodoc_session::tests::empty_delta_prefill_bills_live_envelope_not_fat_json ... ok
+test symbodoc_session::tests::flake_n2_identity_skip_n20 ... ok
+test symbodoc_session::tests::public_edge_untouched_and_no_new_pack_context_mode ... ok
+test symbodoc_session::tests::task_list_has_twelve_concrete_turns ... ok
+test task_algebra_suite::tests::cov_t_gate_under_load0_unlock_absent ... ok
+test task_algebra_suite::tests::flakiness_under_one_percent ... ok
+test task_algebra_suite::tests::heavy_roam_present_but_does_not_break_cov ... ok
+test task_algebra_suite::tests::published_f_meets_size_and_atom_span ... ok
+test task_algebra_suite::tests::select_complexity_bound_documented ... ok
+test task_orchestrator::tests::a1_k2_disjoint_from_scores ... ok
+test task_orchestrator::tests::a2_overlapping_plan_refuses ... ok
+test task_orchestrator::tests::a3_a4_a5_wall_clock_and_j_gates ... ok
+test task_orchestrator::tests::a6_straggler_recorded_without_silent_corruption ... ok
+test task_orchestrator::tests::apply_disjoint_acquires_and_overlap_acquire_refuses ... ok
+test task_orchestrator::tests::assignment_prefers_higher_scores ... ok
+test task_orchestrator::tests::empty_score_set_refuses ... ok
+test task_orchestrator::tests::j_aggregation_matches_pathcost_formula ... ok
+test ultimate_fluency_poa::tests::claimed_without_unlock_honesty_blocks ... ok
+test ultimate_fluency_poa::tests::fixture_only_cannot_set_gate_pass ... ok
+test ultimate_fluency_poa::tests::required_fail_blocks_gate ... ok
+test ultimate_fluency_poa::tests::unlock_absent_quarantine_still_gate_pass ... ok
+test workspace_fs::tests::cloud_1611_r7_allowlisted_mirror_opt_out_and_crates_session_only ... ok
+test workspace_fs::tests::list_refuses_whole_tree ... ok
+test workspace_fs::tests::plane_checkout_read_text_does_not_truncate_past_fs_byte_budget ... ok
+test workspace_fs::tests::rewrite_normalizes_dot_segments ... ok
+test workspace_fs::tests::rewrite_rejects_parent_escape ... ok
+test workspace_fs::tests::rpc_read_stages_and_stat ... ok
+test workspace_fs::tests::session_miss_falls_back_to_plane_checkout ... ok
+test workspace_fs::tests::session_miss_respects_fallback_opt_out ... ok
+test workspace_fs::tests::session_stage_read_roundtrip ... ok
+test workspace_fs::tests::session_write_deny_crates_and_pending_drain ... ok
+test workspace_fs::tests::write_allowlist_symbotree_ok_crates_denied ... ok
+test world::tests::affordance_gate_secret_fixture_blocks_raw_pack_hint ... ok
+test session_accounting::tests::stream_304_file_reduction_is_preserved ... ok
+test world::tests::blank_world_id_is_refused ... ok
+test platform::pack_context_tests::read_only_tool_replies_survive_the_dispatch_point_on_realistic_input ... ok
+test world::tests::agent_3708_force_unseen_roam_lifts_or_honest_abort ... ok
+test real_repo_baseline::tests::fresh_run_does_not_regress_against_the_committed_baseline has been running for over 60 seconds
+test world::tests::e3_merge_cross_tenant_refused_no_leak ... ok
+test world::tests::cloud_1611_land_empty_hub_error_and_quest_rehydrate_gates ... ok
+test world::tests::cogarch_3501_overload_soak_eviction_beats_clamp ... ok
+test world::tests::e3_merge_same_tenant_commutative_and_budgeted ... ok
+test world::tests::e6_sticky_cross_tenant_refused_no_leak ... ok
+test world::tests::evict_until_fits_binary_search_matches_linear_and_logs_rebuilds ... ok
+test world::tests::evict_until_fits_linear_fallback_when_tokens_are_not_monotone ... ok
+test world::tests::evict_until_fits_with_bank_still_rehydrates_when_last_hub_overflows ... ok
+test world::tests::e_infinity_land_emits_cov_soak_envelope ... ok
+test world::tests::evolve_after_roam_reuses_last_residual_l1 ... ok
+test world::tests::evolve_patch_changes_h_s_when_delta_nonempty_and_idempotent_when_empty ... ok
+test world::tests::e6_sticky_same_tenant_reuse_and_pin ... ok
+test world::tests::evolve_patch_over_b_at_most_005_for_five_changed_roots ... ok
+test world::tests::land_rejects_budget_below_schema_headroom ... ok
+test world::tests::land_emits_e2_quotient_atlas_fields ... ok
+test world::tests::land_meets_kpi_floors_on_workspace ... ok
+test world::tests::land_roam_travel_loci_include_kind_and_sigma ... ok
+test world::tests::live_0011_roam_focus_absent_structured_refuse ... ok
+test world::tests::meta_graph_includes_cargo_edges_and_documented_bridges ... ok
+test world::tests::land_then_evolve_and_land_travel_evolve_emit_schema_prefix_once ... ok
+test world::tests::live_0004_recovery_hints_succeed_on_next_call ... ok
+test world::tests::plasticity_land_emits_fail_closed_envelope_under_load0 ... ok
+test world::tests::probe_k1_is_corridor_not_full_continent_dump ... ok
+test world::tests::quotient_cover_on_duplicate_bank_meets_kpi ... ok
+test world::tests::repo_fit_ratio_ratchet_flags_travel_when_above_one ... ok
+test world::tests::quest_mode_on_landed_world_schema_prefix_once ... ok
+test world::tests::quest_rejects_budget_below_schema_headroom_like_land ... ok
+test world::tests::roam_rejects_directory_focus_with_clear_error ... ok
+test world::tests::roam_residual_honesty_reports_certificate_and_local_touch ... ok
+test world::tests::sync_world_complexity_fields_documented ... ok
+test world::tests::roam_hub_ids_bit_stable_on_samples_hello ... ok
+test world::tests::roam_stays_under_budget_with_clamped_false ... ok
+test world::tests::sync_world_empty_delta_idempotent ... ok
+test world::tests::sync_world_corrupt_and_missing_cold_land ... ok
+test world::tests::sync_world_huge_delta_evict_b_clamp_not_success ... ok
+test world::tests::sync_world_tip_advance_one_evolve ... ok
+test world::tests::sync_world_tip_match_noop ... ok
+test world::tests::travel_dest_hubs_non_empty_when_dest_crate_exists ... ok
+test world::tests::travel_meets_kpi_floors_on_continent_sample ... ok
+test world::tests::travel_policies_fast_safe_hunt_resolve_paths ... ok
+test world::tests::unify_2400_phase_n_one_state_four_queries_on_benchmark ... ok
+test world::tests::unify_2400_phase4_atlas_nm_hello_and_benchmark ... ok
+test world::tests::unify_2402_worldstate_holds_pack_turn_residual_after_land_roam_comprehend ... ok
+test world::tests::unify_2403_evolve_clears_pack_turn ... ok
+test world::tests::unify_2403_h_budget_shadow_vs_phase2_on_r00 ... ok
+test world::tests::unify_2403_land_comprehend_roam_n_zero ... ok
+test world::tests::unify_2403_land_only_pack_turn_none ... ok
+test world::tests::unify_2403_land_roam_stream_n_zero_keep_none ... ok
+test world::tests::unify_2404_comprehend_stamp_is_this_pack_token_slack ... ok
+test world::tests::unify_2404_overload_band_shadow_with_live_pack_turn ... ok
+test world::tests::unify_2405_comprehend_does_not_step_ladder ... ok
+test world::tests::unify_2405_dispatch_clamp_drops_pack_turn_and_does_not_step ... ok
+test world::tests::unify_2406_clamped_edit_does_not_clear_this_pack ... ok
+test world::tests::unify_2406_dispatch_clamp_clears_this_pack_session_wire ... ok
+test world::tests::unify_2407_clamped_edit_does_not_rollback_stream_ingest ... ok
+test world::tests::unify_2407_dispatch_clamp_rollbacks_stream_ingest_to_post_roam ... ok
+test world::tests::world_commit_corrupt_json_cold_path_maturity_untouched ... ok
+test world::tests::warm_land_at_floor_budget_recovers_hub_stream_cov ... ok
+test world::tests::world_commit_mismatch_triggers_cold_land_honesty ... ok
+test world::tests::world_session_envelope_beats_1802_floors ... ok
+test world::tests::world_commit_missing_file_absent_then_written ... ok
+test world::tests::world_commit_restart_bit_identical_h_s ... ok
+test world_commit::tests::attach_tip_lag_does_not_claim_sync_or_mutate_maturity_pin ... ok
+test world_commit::tests::complexity_fields_document_bounds ... ok
+test world_commit::tests::corrupt_json_refuses_without_panic ... ok
+test world_commit::tests::every_commit_carries_git_sha_w2 ... ok
+test world_commit::tests::h_s_tamper_detected_as_corrupt ... ok
+test world_commit::tests::maturity_pin_constant_matches_expected ... ok
+test world_commit::tests::missing_file_is_absent ... ok
+test world_commit::tests::pre4002_commit_without_engrams_head_still_loads ... ok
+test world_commit::tests::round_trip_persist_load_bit_identical_h_s ... ok
+test world_commit::tests::tip_lag_code_when_name_only_diff_has_non_docs ... ok
+test world_commit::tests::tip_lag_docs_only_when_name_only_diff_is_docs ... ok
+test world_commit::tests::tip_lag_match_present_false_lag_kind_none ... ok
+test world::tests::world_to_repo_refuses_false_promote_status ... ok
+test world_commit::tests::tip_lag_mismatch_via_agent_workspace_present_true ... ok
+test world_commit::tests::world_sync_honesty_documents_w3_bounds ... ok
+test world_commit::tests::tip_lag_origin_main_fallback_without_agent_workspace ... ok
+test world_commit::tests::wrong_git_sha_refuses_silent_use ... ok
+test world::tests::world_to_repo_sandbox_then_post_merge_sync ... ok
+test real_repo_baseline::tests::fresh_run_does_not_regress_against_the_committed_baseline ... ok
+
+failures:
+
+---- platform::pack_context_tests::threshold_floor_and_escalation_never_both_apply_across_the_corpus stdout ----
+
+thread 'platform::pack_context_tests::threshold_floor_and_escalation_never_both_apply_across_the_corpus' (44596) panicked at crates/symbotree-daemon/src/platform.rs:6384:17:
+/home/runner/work/tinf/tinf/samples/hello/corpus/csharp/04_point.cs reduction 0.6875 < 0.75: {"anchor_count":0,"body":"module\nparam X\nparam Y\n","context_loss":false,"language":"csharp","path":"/home/runner/work/tinf/tinf/samples/hello/corpus/csharp/04_point.cs","pre_threshold_symbols":3,"raw_tokens":16,"reduction_ratio":0.6875,"retained_symbols":3,"stream_tokens":5,"threshold_floor_applied":true}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- real_repo_baseline::tests::corpus_is_defined_by_rule_and_every_exclusion_is_justified stdout ----
+
+thread 'real_repo_baseline::tests::corpus_is_defined_by_rule_and_every_exclusion_is_justified' (44602) panicked at crates/symbotree-daemon/src/real_repo_baseline.rs:831:9:
+assertion `left == right` failed
+  left: 2
+ right: 18
+
+
+failures:
+    platform::pack_context_tests::threshold_floor_and_escalation_never_both_apply_across_the_corpus
+    real_repo_baseline::tests::corpus_is_defined_by_rule_and_every_exclusion_is_justified
+
+test result: FAILED. 508 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 464.39s
+
+error: test failed, to rerun pass `-p symbotree-daemon --lib`
+workspace failed; retry --test-threads=1 for remaining honesty
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running unittests src/lib.rs (target/debug/deps/symbotree_benchmarks-39c9896e87889255)
+
+running 1 test
+test catalog::tests::manifest_has_exactly_fifty_polyglot_scenarios ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/agentic_eval_smoke.rs (target/debug/deps/agentic_eval_smoke-93196620a60ca9d6)
+
+running 2 tests
+test manifest_loads_fifty_scenarios ... ok
+test smoke_one_scenario_per_language_and_category ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/bpftime_smoke.rs (target/debug/deps/bpftime_smoke-6292c1c6c3432fb0)
+
+running 1 test
+test bpftime_overhead_suite_passes_dod_gates ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/cli_patch_surface.rs (target/debug/deps/cli_patch_surface-d773ff56a1fcd804)
+
+running 1 test
+test cli_decode_and_patch_python_sql_scenario ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/lib.rs (target/debug/deps/symbotree_bootstrap-a07b3e87670b0d80)
+
+running 19 tests
+test architect_inventory::tests::detect_missing_on_empty_root ... ok
+test architect_inventory::tests::required_components_are_eleven ... ok
+test heal_queue::tests::benign_soak_does_not_enqueue ... ok
+test heal_queue::tests::fingerprint_dedupes ... ok
+test heal_queue::tests::soak_crash_enqueues_bug_fix ... ok
+test heal_queue::tests::timestamp_formats ... ok
+test host_parse::tests::raw_line_count_matches_newline_terminated_file ... ok
+test host_parse::tests::rust_raw_function_regex_counts_items ... ok
+test self_heal::tests::poisoned_detector_roundtrip ... ok
+test self_host::tests::decoder_emits_all_core_kinds ... ok
+test self_host::tests::fixture_contains_multipass_markers ... ok
+test self_host::tests::fnv_matches_across_empty_and_simple ... ok
+test self_host::tests::hot_swap_replaces_active_atomically ... ok
+test self_host::tests::self_host_injected_meets_dod ... ok
+test self_optimize::tests::inject_fixture_contains_inefficient_loop ... ok
+test self_optimize::tests::model_timing_shows_optimized_faster ... ok
+test self_optimize::tests::optimized_emission_drops_bubble_sort ... ok
+test self_optimize::tests::pareto_marks_low_vram_winner ... ok
+test self_optimize::tests::self_optimize_rewrites_injected_loop ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.62s
+
+     Running tests/architect_inventory.rs (target/debug/deps/architect_inventory-62e734992eaa3ef1)
+
+running 3 tests
+test fixture_subset_includes_crate_entrypoints ... ok
+test inventory_covers_all_first_party_crates_with_h_node_links ... ok
+test missing_crate_detection_fails_ticket ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.32s
+
+     Running tests/closed_loop.rs (target/debug/deps/closed_loop-9ed86abdad3f682a)
+
+running 16 tests
+test agent_3710_dry_run_never_promote_ready_even_with_unlock ... ok
+test agent_3710_evaluate_l5_conjunction_and_falsifiers ... ok
+test agent_3710_force_regression_never_promote_ready ... ok
+test agent_3710_unlock_absent_refuses_promote_ready_on_demo_apply ... ok
+test agent_3710_unlock_artifact_file_grants ... ok
+test agent_3710_unlock_present_fixture_only_still_refuses ... ok
+test agent_3710_unlock_present_non_fixture_sets_promote_ready ... ok
+test apply_regression_rolls_back_cleanly ... ok
+test apply_sandbox_creates_pr_artifacts_without_force_pushing_main ... ok
+test ci_gate_surface_includes_fmt_clippy_test_sast ... ok
+test dry_run_empty_queue_is_soft_ok_without_status_claim ... ok
+test dry_run_produces_plan_only_without_mutating_main ... ok
+test live_0009_ci_discovery_default_is_fail_closed ... ok
+test live_0009_ci_discovery_deterministic_across_k_dry_runs ... ok
+test live_0009_ci_discovery_fails_closed_without_workflows ... ok
+test persist_status_false_omits_status_path_even_when_demo_ok ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.62s
+
+     Running tests/heal_queue.rs (target/debug/deps/heal_queue-a477f6f09cac7a89)
+
+running 5 tests
+test benign_noise_does_not_enqueue_duplicates ... ok
+test enqueue_unique_rejects_identical_fingerprint ... ok
+test known_bug_fixture_enqueues_component_and_repro ... ok
+test sample_fixtures_build_durable_dod_queue ... ok
+test synthetic_soak_and_ci_failure_enqueue ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/host_parse.rs (target/debug/deps/host_parse-59514bc48085dae7)
+
+running 2 tests
+test host_parse_maps_memory_pointers_when_present ... ok
+test host_parse_self_ingests_without_error_nodes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 40.25s
+
+     Running tests/self_heal.rs (target/debug/deps/self_heal-ae49bcef84041830)
+
+running 4 tests
+test inject_helpers_enqueue_unique_items ... ok
+test poisoned_fixture_is_buggy_before_heal ... ok
+test stage4_deny_rolls_back_without_main_mutation ... ok
+test surgical_heal_loop_meets_dod_without_mutating_main ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.57s
+
+     Running tests/self_host.rs (target/debug/deps/self_host-0435fa4f7e8655f4)
+
+running 6 tests
+test convenience_injected_entry_meets_dod ... ok
+test decoder_emits_parser_encoder_patcher_targets ... ok
+test fixture_file_self_hosts ... ok
+test hot_swap_is_atomic_and_preserves_prior ... ok
+test injected_fixture_self_hosts_with_multipass_dod ... ok
+test multipass_fingerprints_are_stable_across_reruns ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.99s
+
+     Running tests/self_optimize.rs (target/debug/deps/self_optimize-aa0ff7f1a7a458a0)
+
+running 4 tests
+test convenience_injected_entry_meets_dod ... ok
+test detects_and_rewrites_injected_inefficient_parser_sort ... ok
+test fixture_file_self_optimizes_with_hash_halt ... ok
+test second_pass_on_optimized_source_halts_on_matching_hash ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.65s
+
+     Running unittests src/lib.rs (target/debug/deps/symbotree_cache-6a5a6a3743561831)
+
+running 32 tests
+test diff::tests::a_deleted_child_is_the_only_reported_change ... ok
+test diff::tests::a_modified_leaf_does_not_drag_in_its_siblings ... ok
+test diff::tests::a_replaced_subtree_is_reported_once_not_per_descendant ... ok
+test diff::tests::an_inserted_child_is_the_only_reported_change ... ok
+test diff::tests::cold_cache_is_not_content_change ... ok
+test diff::tests::identical_trees_report_no_changes ... ok
+test diff::tests::structural_mode_ignores_content_only_edits ... ok
+test diff::tests::warm_modified_leaf_is_content_change ... ok
+test mvcc::tests::distinct_subtree_commits_both_succeed ... ok
+test mvcc::tests::second_writer_to_the_same_subtree_is_rejected_with_hashes ... ok
+test tests::a_non_mask_token_is_refused_before_it_reaches_the_database ... ok
+test tests::diff_against_a_reordered_sibling_leaves_the_untouched_branch_cached ... ok
+test tests::edges_table_mirrors_parent_child_structure ... ok
+test tests::ident_decl_rank_v8_invalidates_v7_file_rows ... ok
+test tests::ident_index_prefers_const_item_over_call_expression ... ok
+test tests::ident_index_prefers_function_kind_and_redacts_cred_masks ... ok
+test tests::ident_index_skips_when_source_omitted ... ok
+test tests::integrity_check_passes_after_large_insert ... ok
+test tests::masks_api_keys ... ok
+test tests::merkle_tree_is_recomputable_from_cached_rows_and_detects_tampering ... ok
+test tests::on_disk_database_uses_wal_journal_mode ... ok
+test tests::opening_a_v2_database_adds_the_content_hash_columns_in_place ... ok
+test tests::redactions_are_persisted_against_their_node ... ok
+test tests::reopening_on_disk_database_preserves_schema_and_data ... ok
+test tests::reparsing_replaces_stale_redactions ... ok
+test tests::schema_instantiates_with_zero_validation_errors_in_memory ... ok
+test tests::schema_instantiates_with_zero_validation_errors_on_disk ... ok
+test tests::subtree_query_is_exercised_top_down_and_bottom_up ... ok
+test tests::ten_thousand_node_insert_and_full_tree_retrieval_under_budget ... ok
+test tests::upsert_and_read_root_hash ... ok
+test tests::upsert_replaces_edges_on_reparse ... ok
+test tests::verify_merkle_on_an_unknown_path_is_not_consistent ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+
+     Running tests/asg_boundary.rs (target/debug/deps/asg_boundary-e5d3317935b4268e)
+
+running 2 tests
+test asg_edges_cleared_on_replace_and_survive_unrelated_ast_child_queries ... ok
+test go_cpp_asg_edges_persist_in_cache_schema ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/differential_scan.rs (target/debug/deps/differential_scan-0d47521d6afd2be0)
+
+running 8 tests
+test a_rename_invalidates_only_the_enclosing_function ... ok
+test added_comments_do_not_invalidate_anything ... ok
+test both_hashes_are_persisted_for_every_node ... ok
+test cold_cache_reports_the_whole_file_as_one_addition ... ok
+test reparsing_a_reformatted_file_reports_zero_changed_subtrees ... ok
+test reparsing_byte_identical_source_writes_nothing ... ok
+test structural_leaf_change_propagates_to_the_root_hash ... ok
+test whitespace_only_variant_keeps_the_root_hash_strictly_identical ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/mvcc_concurrency.rs (target/debug/deps/mvcc_concurrency-df9e25fa3fecd419)
+
+running 5 tests
+test cas_merge_refuses_plaintext_redactions ... ok
+test concurrent_agents_never_surface_sqlite_busy_or_locked ... ok
+test fifty_agents_distinct_subtrees_finish_inside_ticket_window ... ok
+test two_agents_same_subtree_one_commit_one_rejection_with_hashes ... ok
+test unchanged_file_still_reports_zero_changed_subtrees_after_branch ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/secret_masking.rs (target/debug/deps/secret_masking-559479ba856fbf35)
+
+running 6 tests
+test masking_leaves_the_differential_scan_invariant_intact ... ok
+test placeholder_only_sources_produce_no_redactions ... ok
+test sqlite_holds_masks_and_never_the_plaintext ... ok
+test the_encrypted_vault_round_trips_a_mask_back_to_native_code ... ok
+test the_outbound_ast_stream_scrubs_aws_keys_and_connection_strings ... ok
+test the_same_api_key_masks_identically_in_two_different_files ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running unittests src/main.rs (target/debug/deps/symbotree-bd6b95ccd790927f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (target/debug/deps/cli-46ec7d8f809bfa50)
+
+running 42 tests
+test application_errors_use_structured_stderr_and_exit_one ... ok
+test architect_inventory_covers_first_party_crates ... ok
+test asg_maps_go_handler_to_cpp_memory_pointer ... ok
+test decode_raw_sql_to_parameterized_query_compiles ... ok
+test diff_reports_only_genuinely_changed_subtrees ... ok
+test doctor_reports_components ... ok
+test generate_module_inject_risk_bypass_exits_smt_failure ... ok
+test generate_module_latency_profile_maps_h_node ... ok
+test generate_module_ma_crossover_beats_python ... ok
+test generate_module_smt_gate_accepts_sound_strategy ... ok
+test hash_masks_the_ast_and_the_database_payload ... ok
+test heal_queue_injects_known_bug_and_dedupes ... ok
+test help_lists_subcommands ... ok
+test host_parse_self_ingests_with_parity ... ok
+test intent_constrained_decoding_at_high_temperature_is_schema_compliant ... ok
+test intent_inject_np_hard_times_out_with_cascading_fallback ... ok
+test intent_inject_risk_bypass_is_smt_rejected ... ok
+test intent_routes_vuln_fixture_to_surgery_intents ... ok
+test intent_smt_gate_approves_sound_trade_fixture ... ok
+test invalid_arguments_are_descriptive ... ok
+test mask_audits_a_batch_and_reports_deterministic_tokens ... ok
+test obs_1301_json_spans_track_parse_patch_parent_child ... ok
+test parse_batch_matches_single_file_parse_hashes ... ok
+test parse_batch_reports_failures_without_aborting_siblings ... ok
+test parse_batch_reports_worker_pool_results ... ok
+test parse_completes_under_50ms ... ok
+test parse_json_output_is_scrubbed_of_credentials ... ok
+test parse_polyglot_sample_fixtures ... ok
+test parse_python_file ... ok
+test patch_intent_payload_applies_surgery ... ok
+test scan_reports_differential_invalidations ... ok
+test scan_sast_flags_unsafe_exec_emits_sarif_and_blocks ... ok
+test self_host_emits_binaries_and_multipass_edits ... ok
+test self_optimize_rewrites_inefficient_parser_sort ... ok
+test stream_benchmark_meets_token_reduction_and_cache_targets ... ok
+test stream_cpp_fixture_omits_punctuation ... ok
+test stream_rank_keeps_semantic_anchors_at_99_percent ... ok
+test stream_rank_thresholds_mock_app_graph ... ok
+test supply_audit_blocks_malicious_and_admits_benign ... ok
+test translate_black_scholes_math_match ... ok
+test translate_ma_crossover_records_h_node_pairs ... ok
+test vuln_patch_injection_suite_sql_and_buffer ... ok
+
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 133.51s
+
+     Running unittests src/lib.rs (target/debug/deps/symbotree_core-1a994593378cbddf)
+
+running 53 tests
+test asg::tests::asg_edge_type_never_collides_with_ast_child ... ok
+test asg::tests::connection_label_matches_parser_104_dod ... ok
+test hash::tests::comment_children_do_not_contribute_to_parent_hashes ... ok
+test hash::tests::encoding_is_unambiguous_across_field_boundaries ... ok
+test hash::tests::formatting_only_kinds_cover_common_grammar_spellings ... ok
+test hash::tests::leaf_structural_change_propagates_to_ancestors ... ok
+test hash::tests::rehash_subtree_matches_incremental_hashing ... ok
+test hash::tests::structural_hash_depends_on_child_order ... ok
+test hash::tests::structural_hash_ignores_leaf_text ... ok
+test mask::tests::a_custom_resolver_can_widen_tokens ... ok
+test mask::tests::a_disabled_policy_passes_source_through_untouched ... ok
+test mask::tests::a_longer_assignment_value_wins_over_an_embedded_key ... ok
+test mask::tests::audit_reports_plaintext_and_clears_after_masking ... ok
+test mask::tests::detects_aws_keys_connection_strings_and_assignments ... ok
+test mask::tests::distinct_secrets_get_distinct_masks ... ok
+test mask::tests::mask_tokens_have_the_documented_shape ... ok
+test mask::tests::masking_is_idempotent ... ok
+test mask::tests::nested_identifiers_still_match_the_secret_name ... ok
+test mask::tests::only_the_literal_is_replaced_so_syntax_survives ... ok
+test mask::tests::placeholders_and_env_references_are_not_masked ... ok
+test mask::tests::redaction_spans_point_at_the_masks_in_the_masked_text ... ok
+test mask::tests::the_same_secret_masks_identically_in_two_different_files ... ok
+test mask::tests::unrelated_urls_and_key_value_runs_are_not_masked ... ok
+test residual::tests::budget_cbf_never_exceeds_b_when_must_fits ... ok
+test residual::tests::empty_graph_is_a_noop ... ok
+test residual::tests::ingest_pagerank_is_on_copy_with_zero_residual ... ok
+test residual::tests::l1_error_bounded_by_residual_mass ... ok
+test residual::tests::local_ppr_does_not_cross_disconnected_component ... ok
+test residual::tests::lyapunov_decreases_and_mass_is_conserved ... ok
+test residual::tests::one_state_answers_rank_evict_roam_and_keep ... ok
+test residual::tests::pack_turn_residual_two_graphs_one_type ... ok
+test residual::tests::sigma_tint_changes_support_not_operator ... ok
+test residual::tests::unify_2400_phase4_fora_bound_loses_on_n_le_20_clique ... ok
+test residual::tests::unify_2400_phase4_qp_soak_zero_mode_disagreement ... ok
+test residual::tests::unify_turn_climbs_homeostasis_ladder ... ok
+test residual::tests::unify_turn_reads_residual_energy_without_climbing ... ok
+test residual::tests::unify_turn_smt_is_hard_cbf ... ok
+test telemetry::tests::counting_sink_accepts ... ok
+test telemetry::tests::emit_without_sink_is_noop ... ok
+test tests::language_from_path_detects_common_extensions ... ok
+test tests::language_from_path_separates_typescript_from_tsx ... ok
+test tests::node_hash_is_stable ... ok
+test vault::tests::a_ciphertext_moved_to_another_mask_fails_authentication ... ok
+test vault::tests::a_different_key_cannot_open_the_vault ... ok
+test vault::tests::a_source_without_secrets_creates_no_files ... ok
+test vault::tests::a_world_readable_key_file_is_refused ... ok
+test vault::tests::an_environment_key_is_used_verbatim ... ok
+test vault::tests::colliding_masks_are_widened_rather_than_overwritten ... ok
+test vault::tests::key_and_vault_files_are_created_private ... ok
+test vault::tests::plaintext_is_never_written_to_the_vault_file ... ok
+test vault::tests::round_trips_a_masked_secret_back_to_plaintext ... ok
+test vault::tests::survives_a_reopen_and_keeps_masks_stable ... ok
+test vault::tests::unknown_masks_survive_unmasking_untouched ... ok
+
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running unittests src/lib.rs (target/debug/deps/symbotree_daemon-c30aca07abf3d7c5)
+
+running 510 tests
+test agent_leases::tests::a1_write_without_lease_refuses ... ok
+test agent_leases::tests::a2_disjoint_write_leases_both_admit ... ok
+test agent_leases::tests::a3_overlapping_write_acquire_refuses ... ok
+test agent_leases::tests::a4_expired_and_steal_refuse ... ok
+test agent_leases::tests::a5_cross_tenant_refuse_leakage_zero ... ok
+test agent_leases::tests::a8_lease_index_is_hashmap_o1_expected ... ok
+test agent_leases::tests::gate_durable_mutator_refuse_and_admit ... ok
+test agent_leases::tests::maturity_path_never_admitted ... ok
+test agent_leases::tests::read_wider_than_write ... ok
+test agent_tool_paths::tests::harness_optimal_beats_naive_ci_green ... ok
+test agent_tool_paths::tests::heavy_roam_outlier_has_low_gamma_but_does_not_flip_median ... ok
+test agent_tool_paths::tests::known_symbol_j_le_naive_third ... ok
+test agent_tool_paths::tests::land_on_known_regression_fails_known_gates_even_if_median_ok ... ok
+test agent_tool_paths::tests::locate_edit_ratio_matches_phase0_lower_bound ... ok
+test agent_tool_paths::tests::objective_weights_match_adr ... ok
+test agent_tool_paths::tests::optimal_beats_naive_on_every_job ... ok
+test agent_tool_paths::tests::phase0_job_a_constants_unchanged ... ok
+test agent_tool_paths::tests::recommended_paths_are_nonempty ... ok
+test agent_tool_paths::tests::suite_mean_j_reduction_meets_target ... ok
+test allowlist::tests::autonomy_edge_preset_denies_mutators_and_closed_loop ... ok
+test allowlist::tests::autonomy_preset_is_read_only ... ok
+test allowlist::tests::cloud_1607_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3513_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3514_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3515_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3516_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3517_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3518_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3519_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3520_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3524_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::cogarch_3525_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::ctxpack_1801_leaves_the_public_edge_tool_list_unchanged ... ok
+test allowlist::tests::live_0004_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::live_0005_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::live_0007_bpftime_schema_documents_allowlisted_debug_binary ... ok
+test allowlist::tests::live_0008_usdt_schema_documents_allowlisted_jit_fixture ... ok
+test allowlist::tests::live_0011_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::live_0012_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::live_0013_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::parse_csv_and_presets ... ok
+test allowlist::tests::world_3302_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::world_3303_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::world_3304_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::world_3305_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::world_3306_keeps_pack_context_off_autonomy_edge ... ok
+test allowlist::tests::world_3404_keeps_pack_context_off_autonomy_edge ... ok
+test auth::tests::matching_tokens_accept ... ok
+test auth::tests::token_file_round_trip ... ok
+test bref_fleet_gate::tests::averaging_forbidden_conjunction_chat_k8_visible ... ok
+test bref_fleet_gate::tests::documented_non_fixture_without_live_refuses ... ok
+test bref_fleet_gate::tests::fixture_only_cannot_set_gate_pass ... ok
+test bref_fleet_gate::tests::l5_promote_ready_blocks ... ok
+test bref_fleet_gate::tests::live_k_lie_from_estimator_fails ... ok
+test bref_fleet_gate::tests::neural_nli_claim_while_unshipped_fails ... ok
+test bref_fleet_gate::tests::not_aliased_to_3608_w_vector ... ok
+test bref_fleet_gate::tests::private_plane_live_envelope_passes_without_live_k ... ok
+test bref_fleet_gate::tests::synthetic_live_can_pass_conjunction_without_claiming_live_swarm ... ok
+test delivery::tests::committed_memory_file_artifact_is_not_stale ... ok
+test delivery::tests::every_channel_carries_every_rule_and_is_not_materially_cheaper ... ok
+test delivery::tests::generated_channels_never_leak_a_secret_or_widen_the_edge ... ok
+test delivery::tests::instructions_carry_the_measured_carve_out_and_the_prefix_rule ... ok
+test delivery::tests::instructions_survive_the_shortest_client_truncation ... ok
+test delivery::tests::rule_sections_cover_every_shipped_rule_id ... ok
+test e3_crdt::tests::associativity ... ok
+test e3_crdt::tests::commutativity_byte_stable_h_s ... ok
+test e3_crdt::tests::cross_tenant_refused ... ok
+test e3_crdt::tests::eviction_respects_budget_no_clamp_proxy ... ok
+test e3_crdt::tests::idempotence ... ok
+test e3_crdt::tests::merge_complexity_is_n_log_n_bound_not_exponential ... ok
+test e3_crdt::tests::tenant_partition_prefix_and_opaque ... ok
+test e6_sticky::tests::blast_radius_drops_foreign_continent ... ok
+test e6_sticky::tests::complexity_bound_not_exponential ... ok
+test e6_sticky::tests::cross_tenant_sticky_refused_zero_leak ... ok
+test e6_sticky::tests::eviction_respects_budget ... ok
+test e6_sticky::tests::host_mismatch_refuses_when_env_differs ... ok
+test e6_sticky::tests::parse_sticky_focus_prefix ... ok
+test e6_sticky::tests::tenant_affinity_and_pin_reuse_floor ... ok
+test e_infinity_cov::tests::budget_law_flagged_when_retained_exceeds_b ... ok
+test e_infinity_cov::tests::complexity_caps_refuse_unbounded_growth ... ok
+test e_infinity_cov::tests::constrained_soak_lifts_toward_one ... ok
+test e_infinity_cov::tests::double_count_same_hub_does_not_inflate_cov ... ok
+test e_infinity_cov::tests::empty_unseen_set_selects_nothing ... ok
+test e_infinity_cov::tests::expected_turns_bound_matches_claim ... ok
+test e_infinity_cov::tests::forced_unseen_reaches_phi_within_eight_on_12_hub_corpus ... ok
+test e_infinity_cov::tests::overload_abort_stops_without_fake_floor ... ok
+test e_infinity_cov::tests::parse_force_unseen_strips_policy_token ... ok
+test e_infinity_cov::tests::record_soak_turn_emits_envelope ... ok
+test e_infinity_cov::tests::saturating_corpus_stays_at_one ... ok
+test e_infinity_cov::tests::single_cold_land_does_not_claim_omniscience_on_partial ... ok
+test engram_meaning::unit::empty_summary_refuses ... ok
+test engram_meaning::unit::gold_hash_is_3805_content_hash ... ok
+test engram_replay::closed_form_tests::b1_closed_form_5120_leq_b_and_8320_gt_b ... ok
+test engram_replay::closed_form_tests::no_load_all_symbol_in_this_module ... ok
+test engram_replay::closed_form_tests::old_evolve_reply_without_lambda_fields_still_parses ... ok
+test fleet_kpi_gate::tests::a12_maturity_pin_constant_matches ... ok
+test fleet_kpi_gate::tests::a1_unlock_absent_single_host_posture ... ok
+test fleet_kpi_gate::tests::a3_w7_maturity_pin ... ok
+test fleet_kpi_gate::tests::a4_w8_edge_and_tools ... ok
+test fleet_kpi_gate::tests::a5_fixture_only_cannot_set_gate_pass ... ok
+test fleet_kpi_gate::tests::a6_gate_pass_false_when_wi_fails ... ok
+test fleet_kpi_gate::tests::a7_l5_promote_ready_blocks_gate ... ok
+test fleet_kpi_gate::tests::a9_complexity_bounds_documented ... ok
+test fleet_kpi_gate::tests::ci_gate_report_unlock_absent_green ... ok
+test fleet_kpi_gate::tests::documented_non_fixture_without_live_refuses_gate_pass ... ok
+test fleet_kpi_gate::tests::unlock_absent_rejects_multi_host_claim_inflation ... ok
+test fluency_multi_host_soak::tests::ci_gate_unlock_absent_green ... ok
+test fluency_multi_host_soak::tests::fixture_cannot_set_live_multi_host_claimed ... ok
+test fluency_multi_host_soak::tests::job_a_non_steal_from_compile_mission ... ok
+test fluency_multi_host_soak::tests::mission_diverge_documents_lww_when_world_identical ... ok
+test fluency_multi_host_soak::tests::peer_absent_and_cross_tenant_refuse ... ok
+test fluency_multi_host_soak::tests::unlock_absent_refuses_live_and_multi_host_claim ... ok
+test fluency_multi_host_soak::tests::unlock_present_mission_and_world_bit_identical ... ok
+test fluency_multi_host_soak::tests::world_lww_when_hashes_diverge ... ok
+test fs_identity::tests::attach_does_not_overwrite ... ok
+test fs_identity::tests::env_override_local ... ok
+test fs_identity::tests::env_override_plane_split ... ok
+test fs_identity::tests::parse_wire_values ... ok
+test fs_identity::tests::redact_keeps_tail ... ok
+test fs_identity::tests::relativize_strips_runner_work_and_root_prefixes ... ok
+test fs_identity::tests::with_fs_identity_stamps_object ... ok
+test fs_identity::tests::workspace_session_activates_session_identity ... ok
+test homeostasis::tests::adaptive_tau_moves_only_under_lt_predicates ... ok
+test homeostasis::tests::brand_new_session_residual_energy_is_zero ... ok
+test homeostasis::tests::clamped_rate_proxy_happy_path_zero ... ok
+test homeostasis::tests::coverage_fluid_at_1_5x ... ok
+test homeostasis::tests::delta_theta_equals_kernel_threshold_delta ... ok
+test homeostasis::tests::first_1_5x_turn_is_threshold_up_not_roam_only ... ok
+test homeostasis::tests::fixed_schedule_when_adaptive_disabled_is_deterministic ... ok
+test homeostasis::tests::hub_cap_keeps_highest_density ... ok
+test homeostasis::tests::hysteresis_recovers_from_shedding ... ok
+test homeostasis::tests::ladder_climbs_to_roam_only_under_sustained_overload ... ok
+test homeostasis::tests::last_residual_energy_reused_when_no_new_push ... ok
+test homeostasis::tests::on_turn_ingests_residual_energy_and_reports_unify_reason ... ok
+test homeostasis::tests::replay_buffer_bounded_and_ologn_consolidate ... ok
+test homeostasis::tests::replay_improves_tau_recovery_vs_no_replay ... ok
+test homeostasis::tests::smt_hard_cbf_bypasses_load_ladder ... ok
+test homeostasis::tests::unify_2403_shadow_unify_keep_does_not_mutate_control_mode ... ok
+test homeostasis::tests::unify_2404_overload_band_shadow_does_not_write_production ... ok
+test k_agent_eval::unit::estimator_cannot_claim_live ... ok
+test k_agent_eval::unit::single_process_loop_is_not_live ... ok
+test mcp::tests::catalog_includes_required_tools ... ok
+test mcp::tests::initialize_instructions_deliver_the_generated_rules ... ok
+test mcp::tests::pack_context_schema_documents_comprehend_and_edit_contract ... ok
+test mission_compiler::tests::blank_goal_structured_refuse ... ok
+test mission_compiler::tests::catalog_size_within_bound ... ok
+test mission_compiler::tests::fluency_3717_bind_edit_from_query_reply ... ok
+test mission_compiler::tests::fluency_3717_context_loss_lowers_threshold ... ok
+test mission_compiler::tests::fluency_3717_job_a_without_last_reply_unchanged ... ok
+test mission_compiler::tests::fluency_3717_known_symbol_never_continues_to_land ... ok
+test mission_compiler::tests::fluency_3717_mut_query_binds_edit_not_surgery ... ok
+test mission_compiler::tests::fluency_3717_narrow_clamp_drops_to_one_path ... ok
+test mission_compiler::tests::fluency_3717_product_ask_explores_without_last_reply ... ok
+test mission_compiler::tests::fluency_3717_recovery_hint_is_the_next_call ... ok
+test mission_compiler::tests::fluency_3717_same_payload_retry_refused ... ok
+test mission_compiler::tests::fluency_3718_advance_kind_not_bind_edit ... ok
+test mission_compiler::tests::fluency_3718_named_miss_comprehends_not_unbound_edit ... ok
+test mission_compiler::tests::fluency_3719_ponytail_implement_reuse_before_mut ... ok
+test mission_compiler::tests::fluency_3721_council_design_does_not_steal ... ok
+test mission_compiler::tests::fluency_3721_council_to_ponytail_continuation ... ok
+test mission_compiler::tests::fluency_3721_product_term_lexicon_binds_file ... ok
+test mission_compiler::tests::fluency_3721_prompt_ir_golden ... ok
+test mission_compiler::tests::fluency_3722_face_envelope_first_party ... ok
+test mission_compiler::tests::fluency_3722_face_refuses_adviser_personas ... ok
+test mission_compiler::tests::fluency_3722_lovability_suite_gate ... ok
+test mission_compiler::tests::fluency_3722_self_evolution_runbook_loop ... ok
+test mission_compiler::tests::fluency_explore_roam_focus_is_source_file ... ok
+test mission_compiler::tests::fluency_how_are_you_using_explores ... ok
+test mission_compiler::tests::fluency_lexicon_search_sast_verify_slash_and_checklist ... ok
+test mission_compiler::tests::fluency_mcp_land_clamped_advances_to_bound_roam_not_threshold_only ... ok
+test mission_compiler::tests::fluency_mcp_roam_advances_to_comprehend_read ... ok
+test mission_compiler::tests::fluency_mcp_roam_advances_to_comprehend_read_via_own_focus_fallback ... ok
+test mission_compiler::tests::fluency_mcp_world_navigate_binds_roam_focus_from_land_hub ... ok
+test mission_compiler::tests::fluency_toolset_lexicon_comprehends_atelier_crate ... ok
+test mission_compiler::tests::force_playbook_override ... ok
+test mission_compiler::tests::j_weights_frozen ... ok
+test mission_compiler::tests::known_symbol_golden_allowlist_from_names ... ok
+test mission_compiler::tests::known_symbol_never_lands_even_if_explore_wording ... ok
+test mission_compiler::tests::l5_promote_human_full_after_3710 ... ok
+test mission_compiler::tests::land_on_known_is_hard_fail_class ... ok
+test mission_compiler::tests::mcp_mission_not_in_catalog_and_refuse_path ... ok
+test mission_compiler::tests::mutate_via_template_full_after_3715 ... ok
+test mission_compiler::tests::non_ast_adapt_full_after_3707 ... ok
+test mission_compiler::tests::novel_splice_full_after_3706 ... ok
+test mission_compiler::tests::scheduled_e_infinity_soak_full_after_3708 ... ok
+test mission_compiler::tests::scripted_eval_meets_acceptance ... ok
+test mission_compiler::tests::select_is_linear_in_catalog ... ok
+test mission_compiler::tests::verify_on_apply_full_after_3709 ... ok
+test mission_q::tests::epsilon_excludes_greenfield_from_job_a_band ... ok
+test mission_q::tests::fail_closed_pins_default ... ok
+test mission_q::tests::fluency_3721_ir_bits_do_not_shift_3711_phi ... ok
+test multi_host_soak::tests::a10_complexity_bounds_documented_no_theta_n_pack ... ok
+test multi_host_soak::tests::a12_maturity_pin_constant_matches ... ok
+test multi_host_soak::tests::a1_unlock_absent_refuses_multi_host_claim ... ok
+test multi_host_soak::tests::a1_unlock_env_granted_allows_soak_path ... ok
+test multi_host_soak::tests::a2_lww_documented_when_hashes_diverge ... ok
+test multi_host_soak::tests::a3_e4_does_not_advance_without_two_host_or_on_unlock_absent ... ok
+test multi_host_soak::tests::a4_peer_absent_refuses_no_silent_success ... ok
+test multi_host_soak::tests::a5_cross_tenant_refuse_leakage_zero ... ok
+test multi_host_soak::tests::unlock_absent_path_still_green_under_ci_gate ... ok
+test multi_host_soak::tests::unlock_artifact_granted_file ... ok
+test online_plasticity::tests::cal_gate_rejects_fixed_source ... ok
+test online_plasticity::tests::clip_projection_bounds_weights ... ok
+test online_plasticity::tests::crdt_elementwise_merge_commutes_and_preserves_peer_coords ... ok
+test online_plasticity::tests::crdt_pin_merges_divergent_peers_pin_off_keeps_whole_artifact_lww ... ok
+test online_plasticity::tests::credit_buffer_caps_at_max ... ok
+test online_plasticity::tests::durable_load0_refuses_even_if_plasticity_and_write_on ... ok
+test online_plasticity::tests::durable_no_write_by_default_when_armed ... ok
+test online_plasticity::tests::durable_persist_reload_roundtrip_and_promote_refuse ... ok
+test online_plasticity::tests::durable_plasticity_off_under_load1_no_write ... ok
+test online_plasticity::tests::durable_promote_authorize_sets_promote_ready_but_never_maturity ... ok
+test online_plasticity::tests::envelope_advertises_crdt_ticket_under_default_pins ... ok
+test online_plasticity::tests::envelope_advertises_stitch_ticket_under_default_pins ... ok
+test online_plasticity::tests::envelope_marks_maturity_fs_not_mutated ... ok
+test online_plasticity::tests::guarded_step_stays_within_clip ... ok
+test online_plasticity::tests::load0_pin_refuses_update ... ok
+test online_plasticity::tests::plasticity_disabled_by_default ... ok
+test online_plasticity::tests::sync_fail_closed_under_default_ci_pins ... ok
+test online_plasticity::tests::sync_lww_peer_wins_and_cross_tenant_refused ... ok
+test online_plasticity::tests::sync_plane_split_peer_without_rpc_pin_refuses ... ok
+test online_plasticity::tests::sync_plane_split_rpc_bit_identical_and_lww ... ok
+test online_plasticity::tests::sync_plane_split_rpc_no_peer_no_session_names_bridge_missing ... ok
+test online_plasticity::tests::sync_plane_split_rpc_without_session_keeps_peer_path_rpc ... ok
+test online_plasticity::tests::sync_plane_split_without_peer_refuses_remote_claim ... ok
+test online_plasticity::tests::sync_prior_hash_mismatch_refuses_peer ... ok
+test online_plasticity::tests::sync_session_fs_rpc_bit_identical_upgrades_e4_stitch ... ok
+test online_plasticity::tests::sync_session_fs_rpc_byte_budget_refuses ... ok
+test online_plasticity::tests::sync_shared_fs_same_tenant_two_sessions ... ok
+test online_plasticity::tests::tint_applies_after_admitted_overlay_and_stays_in_clip ... ok
+test online_plasticity::tests::tint_gate_load0_even_if_plasticity_on ... ok
+test online_plasticity::tests::tint_gate_plasticity_off_under_load1 ... ok
+test online_plasticity::tests::tint_no_overlay_when_plasticity_armed_but_empty_registry ... ok
+test ontology::tests::affordance_gate_refuses_raw_pack_on_secret_masked ... ok
+test ontology::tests::calibrated_load_requires_explicit_flag_and_stamps_hash ... ok
+test ontology::tests::default_on_loads_calibrated_when_artifact_present ... ok
+test ontology::tests::deploy_honesty_embedded_maturity_when_fs_miss_and_load0_fixed ... ok
+test ontology::tests::deploy_honesty_loads_committed_fixture_rel_path ... ok
+test ontology::tests::explicit_disable_keeps_fixed_even_if_artifact_present ... ok
+test ontology::tests::feature_dim_freeze_constant_is_ten ... ok
+test ontology::tests::no_llm_baseline_is_deterministic ... ok
+test ontology::tests::override_path_beats_calibrated_and_stamps_override_hash ... ok
+test ontology::tests::refuse_load_on_feature_dim_mismatch_falls_back_to_fixed ... ok
+test ontology::tests::refuse_load_on_missing_context_keys ... ok
+test ontology::tests::sigma_explore_positive_on_lib_fixture ... ok
+test ontology::tests::sigma_explore_vs_security_can_flip_sign_on_secret_fixture ... ok
+test pack_reply_journal::parse_tests::docs_cite_ok_true_is_journaled ... ok
+test pack_reply_journal::parse_tests::first_pack_schema_prefix_not_stored ... ok
+test pack_reply_journal::parse_tests::hex_since_is_not_intercepted ... ok
+test pack_reply_journal::parse_tests::ok_false_is_not_journaled ... ok
+test pack_reply_journal::parse_tests::parse_rejects_hex_hs_and_out_of_range ... ok
+test pack_reply_journal::parse_tests::parse_turn_colon_and_all_digit ... ok
+test pack_reply_journal::parse_tests::rewind_after_evolve_delta_is_stale ... ok
+test pack_reply_journal::parse_tests::rewind_does_not_increment_turn_seq ... ok
+test pack_reply_journal::parse_tests::turn_window_after_nine_packs ... ok
+test peg::closed_form_tests::b4_closed_form_k4_k8 ... ok
+test peg::closed_form_tests::chat_protocol_refused ... ok
+test peg::closed_form_tests::old_evolve_without_peg_fields_still_parses ... ok
+test peg::closed_form_tests::predict_all_refused ... ok
+test peg::closed_form_tests::residue_stream_is_e_tokens ... ok
+test peg::closed_form_tests::w6_peg_k8_meets_chat_fails_p1_misses ... ok
+test platform::pack_context_tests::agent_3704_rust_parameterized_query_dry_run_admits ... ok
+test platform::pack_context_tests::comprehend_and_edit_cover_every_typescript_extension ... ok
+test platform::pack_context_tests::comprehend_emits_schema_prefix_once_per_session_then_a_stable_ref ... ok
+test platform::pack_context_tests::comprehend_meets_stream_304_reduction_target_on_benchmark_suite ... ok
+test platform::pack_context_tests::comprehend_meets_stream_304_target_on_typescript_and_tsx_fixtures ... ok
+test platform::pack_context_tests::comprehend_packs_the_whole_typescript_corpus_and_honours_r4b ... ok
+test platform::pack_context_tests::comprehend_recovers_snippet_context_loss_at_a_lower_cutoff ... ok
+test platform::pack_context_tests::comprehend_skips_thresholding_below_the_symbol_floor_on_04_point_kt ... ok
+test platform::pack_context_tests::dispatch_tool_applies_the_clamp_end_to_end_for_every_tool ... ok
+test platform::pack_context_tests::edit_mode_keeps_the_1803_contract_on_repeated_typescript_structure ... ok
+test platform::pack_context_tests::edit_mode_refuses_ambiguous_h_nodes_and_resolves_them_by_node_id ... ok
+test platform::pack_context_tests::edit_mode_refuses_multi_file_and_missing_hash ... ok
+test platform::pack_context_tests::edit_mode_returns_byte_exact_subtree_and_refuses_whole_file_dumps ... ok
+test platform::pack_context_tests::edit_mode_returns_the_span_query_ast_node_located_for_the_report_repro ... ok
+test platform::pack_context_tests::heal_refuse_clamp_passthrough_dispatch_land_b20_keeps_floor ... ok
+test platform::pack_context_tests::heal_refuse_clamp_passthrough_preserves_land_budget_floor_under_tiny_b ... ok
+test platform::pack_context_tests::heal_sast_first_parse_delta_cold_vs_warm_honesty ... ok
+test platform::pack_context_tests::land_then_roam_emits_schema_prefix_once_and_meets_kpis ... ok
+test platform::pack_context_tests::land_then_travel_then_probe_emits_schema_prefix_once ... ok
+test platform::pack_context_tests::list_promote_status_absent_file_is_structured_honesty ... ok
+test platform::pack_context_tests::live_0005_blank_name_with_hash_uses_hash_selector ... ok
+test platform::pack_context_tests::live_0005_empty_and_whitespace_name_refuse ... ok
+test platform::pack_context_tests::live_0005_named_zero_match_not_found ... ok
+test platform::pack_context_tests::live_0005_path_only_keeps_selector_absent ... ok
+test platform::pack_context_tests::live_0005_recovery_blank_then_name_then_edit ... ok
+test platform::pack_context_tests::live_0007_allowlisted_debug_binary_attach ... ok
+test platform::pack_context_tests::live_0008_usdt_allowlisted_jit_fixture_inject_and_attach ... ok
+test platform::pack_context_tests::live_0008_usdt_missing_allowlisted_jit_structured_refuse ... ok
+test platform::pack_context_tests::live_0010_dispatch_tool_rust_codegen_structured_refuse ... ok
+test platform::pack_context_tests::live_0010_rust_parameterized_query_language_unsupported_codegen ... ok
+test platform::pack_context_tests::live_0011_dispatch_tool_five_named_client_errors_structured ... ok
+test platform::pack_context_tests::live_0011_probe_binary_not_found_structured_refuse ... ok
+test platform::pack_context_tests::live_0011_surgery_happy_path_dry_run_holds ... ok
+test platform::pack_context_tests::live_0011_surgery_target_not_found_structured_refuse ... ok
+test platform::pack_context_tests::live_0011_usdt_language_unsupported_structured_refuse ... ok
+test platform::pack_context_tests::live_0012_kind_priority_classes ... ok
+test platform::pack_context_tests::live_0012_path_only_named_decl_density_on_platform_rs ... ok
+test platform::pack_context_tests::live_0012_small_file_path_only_preserves_full_page_and_named_lookup ... ok
+test platform::pack_context_tests::live_0013_dispatch_empty_sources_structured_refuse ... ok
+test platform::pack_context_tests::live_0013_probe_sources_absent_structured_refuse ... ok
+test platform::pack_context_tests::opt_platform_pack_clamp_stamps_recovery_hint_on_forced_clamp ... ok
+test platform::pack_context_tests::opt_ringbuf_drain_observe_stamps_p95_and_counters ... ok
+test platform::pack_context_tests::query_ast_node_ident_index_matches_find_named_subtree ... ok
+test platform::pack_context_tests::query_ast_node_nxdomain_hits_on_second_named_miss ... ok
+test platform::pack_context_tests::query_ast_node_prefers_playbooks_const_decl_over_call ... ok
+test platform::pack_context_tests::query_ast_node_replies_fit_the_default_budget_on_the_largest_first_party_file ... ok
+test platform::pack_context_tests::query_ast_node_still_returns_complete_replies_when_they_fit ... ok
+test platform::pack_context_tests::query_ast_node_warm_named_p95_under_5ms ... ok
+test platform::pack_context_tests::query_ast_node_warm_skips_parse_on_hash_node_id_and_index ... ok
+test platform::pack_context_tests::query_ast_node_warm_skips_upsert_until_source_hash_changes ... ok
+test platform::pack_context_tests::read_only_tool_replies_survive_the_dispatch_point_on_realistic_input ... ok
+test platform::pack_context_tests::response_budget_clamp_marks_oversized_replies_and_passes_small_ones_through ... ok
+test platform::pack_context_tests::run_sast_scan_reply_fits_the_default_budget_for_a_large_changed_batch ... ok
+test platform::pack_context_tests::schema_emitted_exempts_prefix_tokens_from_platform_clamp ... ok
+test platform::pack_context_tests::secret_bearing_file_warm_hits_on_second_comprehend ... ok
+test platform::pack_context_tests::secret_fixture_name_lookup_and_comprehend_use_masked_coordinates ... ok
+test platform::pack_context_tests::secret_masking_survives_edit_mode_egress ... ok
+test platform::pack_context_tests::secret_masking_survives_typescript_comprehend_and_edit ... ok
+test platform::pack_context_tests::threshold_floor_and_escalation_never_both_apply_across_the_corpus ... FAILED
+test platform::pack_context_tests::unify_2405_clamp_replaces_payload_and_drops_pack_turn ... ok
+test quotient::tests::bucket_build_is_linear_and_groups_by_signature ... ok
+test quotient::tests::emit_hub_rows_marks_instance_refs ... ok
+test quotient::tests::greedy_cover_beats_baseline_when_classes_large ... ok
+test quotient::tests::h_node_does_not_override_signature_bucket ... ok
+test real_repo_baseline::tests::corpus_is_defined_by_rule_and_every_exclusion_is_justified ... FAILED
+test real_repo_baseline::tests::distribution_reports_escalations_clamps_and_the_named_worst_files ... ok
+test real_repo_baseline::tests::fresh_run_does_not_regress_against_the_committed_baseline ... ok
+test real_repo_baseline::tests::ratchet_fails_on_a_regression_and_passes_on_an_improvement ... ok
+test real_repo_baseline::tests::the_frozen_synthetic_suite_is_not_replaced ... ok
+test real_repo_baseline::tests::world_3305_repo_fit_ratchet_from_2002_numbers ... ok
+test residual_roam::tests::certificate_residual_l1_reported_and_at_most_epsilon_envelope ... ok
+test residual_roam::tests::empty_focus_does_not_uniform_teleport_into_other_continent ... ok
+test residual_roam::tests::locality_two_continents_nodes_touched_half_and_b_zero ... ok
+test residual_roam::tests::unify_2400_phase4_two_continent_clique_n_below_fora_gate ... ok
+test residual_roam::tests::union_horizon_wins_over_bank_same_path ... ok
+test server::tests::allowlist_hides_mutating_tools ... ok
+test server::tests::cloud_run_port_maps_to_all_interfaces ... ok
+test server::tests::default_socket_avoids_unwritable_var_run ... ok
+test server::tests::parse_listen_accepts_cloud_run_bind ... ok
+test server::tests::unauthorized_without_token ... ok
+test session_accounting::tests::delivery_channels_bill_the_worst_case_client ... ok
+test session_accounting::tests::economics_do_not_restructure_the_existing_report ... ok
+test session_accounting::tests::economics_measure_the_break_even_and_the_short_session_arm ... ok
+test session_accounting::tests::packed_arm_pays_more_system_prompt_and_one_schema_prefix ... ok
+test session_accounting::tests::session_reduction_meets_the_ctxpack_1800_dod ... ok
+test session_accounting::tests::stream_304_file_reduction_is_preserved ... ok
+test session_accounting::tests::task_list_covers_the_stream_304_fixture_suite ... ok
+test session_accounting::tests::world_3305_session_envelope_beats_ctxpack_1802 ... ok
+test span_clamp::tests::clamp_ratio_r_is_at_least_ceil_p95 ... ok
+test span_clamp::tests::empty_pred_is_unrecoverable ... ok
+test span_clamp::tests::tokenizer_token_spans_match_count ... ok
+test span_clamp::tests::utf8_never_splits_codepoint ... ok
+test span_clamp::tests::wide_cite_clamps_to_b ... ok
+test structured_refuse::tests::land_budget_floor_emits_required_fields ... ok
+test structured_refuse::tests::language_unsupported_codegen_emits_required_fields ... ok
+test structured_refuse::tests::parse_unsupported_codegen_language_kind_extracts_pair ... ok
+test structured_refuse::tests::probe_binary_not_found_emits_required_fields ... ok
+test structured_refuse::tests::probe_sources_absent_emits_required_fields ... ok
+test structured_refuse::tests::refuse_codes_are_stable_strings ... ok
+test structured_refuse::tests::roam_focus_absent_emits_required_fields ... ok
+test structured_refuse::tests::roam_focus_not_file_emits_required_fields ... ok
+test structured_refuse::tests::surgery_target_not_found_emits_required_fields ... ok
+test structured_refuse::tests::usdt_language_unsupported_emits_required_fields ... ok
+test structured_refuse::tests::usdt_source_not_found_emits_required_fields ... ok
+test structured_refuse::tests::world_id_blank_emits_required_fields ... ok
+test symbodoc::tests::agent_prompt_pack_tokens_le_500 ... ok
+test symbodoc::tests::code_comprehend_edit_path_unchanged_hello_rs ... ok
+test symbodoc::tests::comprehend_docs_mixed_conflict_retains_openapi_must ... ok
+test symbodoc::tests::comprehend_docs_openapi_emits_must_and_no_quarantine ... ok
+test symbodoc::tests::comprehend_docs_verify_focus_stamps_hess ... ok
+test symbodoc::tests::comprehend_echoes_version_pin_and_webhook_freshness_honesty ... ok
+test symbodoc::tests::docs_land_quest_travel_refuse_without_invoking_world ... ok
+test symbodoc::tests::docs_schema_prefix_tokens_le_400 ... ok
+test symbodoc::tests::docs_task_detects_focus_prefix ... ok
+test symbodoc::tests::edit_cite_ambiguous_h_claim_refuses_without_node_id ... ok
+test symbodoc::tests::edit_cite_returns_evidence_bytes_not_surgery ... ok
+test symbodoc::tests::evolve_session_known_files_empty_delta_compact_envelope ... ok
+test symbodoc::tests::evolve_unchanged_corpus_empty_delta_body_le_envelope ... ok
+test symbodoc::tests::land_quest_travel_still_docs_forbidden_after_3811 ... ok
+test symbodoc::tests::mcp_tools_new_is_zero_and_mode_enum_unchanged ... ok
+test symbodoc::tests::mixed_code_then_docs_iso_vocab_extra_prefix_s_is_zero ... ok
+test symbodoc::tests::pack_context_schema_delta_vs_main_le_80 ... ok
+test symbodoc::tests::prefer_raw_and_cascade_honesty_echoed ... ok
+test symbodoc::tests::roam_docs_uses_approx_ppr_not_world_roam ... ok
+test symbodoc::tests::span_clamp_holdout_must_cite_unclamped ... ok
+test symbodoc::tests::span_clamp_secret_masked_after_clamp ... ok
+test symbodoc::tests::span_clamp_wide_cite_via_markdown_section ... ok
+test symbodoc::tests::span_unrecoverable_does_not_ingest_heal ... ok
+test symbodoc::tests::tiny_openapi_stream_echoes_threshold_floor ... ok
+test symbodoc::tests::warm_query_cq_le_80_clock_skip_on_ci ... ok
+test symbodoc_edge_poa::tests::happy_path_gate_pass ... ok
+test symbodoc_edge_poa::tests::quarantine_chaos_does_not_block ... ok
+test symbodoc_edge_poa::tests::required_ec_fail_blocks_gate ... ok
+test symbodoc_edge_poa::tests::rho_below_floor_blocks_even_when_ec_green ... ok
+test symbodoc_session::tests::docs_session_accounting_runs_offline_and_is_honest ... ok
+test symbodoc_session::tests::empty_delta_prefill_bills_live_envelope_not_fat_json ... ok
+test symbodoc_session::tests::flake_n2_identity_skip_n20 ... ok
+test symbodoc_session::tests::public_edge_untouched_and_no_new_pack_context_mode ... ok
+test symbodoc_session::tests::task_list_has_twelve_concrete_turns ... ok
+test task_algebra_suite::tests::cov_t_gate_under_load0_unlock_absent ... ok
+test task_algebra_suite::tests::flakiness_under_one_percent ... ok
+test task_algebra_suite::tests::heavy_roam_present_but_does_not_break_cov ... ok
+test task_algebra_suite::tests::published_f_meets_size_and_atom_span ... ok
+test task_algebra_suite::tests::select_complexity_bound_documented ... ok
+test task_orchestrator::tests::a1_k2_disjoint_from_scores ... ok
+test task_orchestrator::tests::a2_overlapping_plan_refuses ... ok
+test task_orchestrator::tests::a3_a4_a5_wall_clock_and_j_gates ... ok
+test task_orchestrator::tests::a6_straggler_recorded_without_silent_corruption ... ok
+test task_orchestrator::tests::apply_disjoint_acquires_and_overlap_acquire_refuses ... ok
+test task_orchestrator::tests::assignment_prefers_higher_scores ... ok
+test task_orchestrator::tests::empty_score_set_refuses ... ok
+test task_orchestrator::tests::j_aggregation_matches_pathcost_formula ... ok
+test ultimate_fluency_poa::tests::claimed_without_unlock_honesty_blocks ... ok
+test ultimate_fluency_poa::tests::fixture_only_cannot_set_gate_pass ... ok
+test ultimate_fluency_poa::tests::required_fail_blocks_gate ... ok
+test ultimate_fluency_poa::tests::unlock_absent_quarantine_still_gate_pass ... ok
+test workspace_fs::tests::cloud_1611_r7_allowlisted_mirror_opt_out_and_crates_session_only ... ok
+test workspace_fs::tests::list_refuses_whole_tree ... ok
+test workspace_fs::tests::plane_checkout_read_text_does_not_truncate_past_fs_byte_budget ... ok
+test workspace_fs::tests::rewrite_normalizes_dot_segments ... ok
+test workspace_fs::tests::rewrite_rejects_parent_escape ... ok
+test workspace_fs::tests::rpc_read_stages_and_stat ... ok
+test workspace_fs::tests::session_miss_falls_back_to_plane_checkout ... ok
+test workspace_fs::tests::session_miss_respects_fallback_opt_out ... ok
+test workspace_fs::tests::session_stage_read_roundtrip ... ok
+test workspace_fs::tests::session_write_deny_crates_and_pending_drain ... ok
+test workspace_fs::tests::write_allowlist_symbotree_ok_crates_denied ... ok
+test world::tests::affordance_gate_secret_fixture_blocks_raw_pack_hint ... ok
+test world::tests::agent_3708_force_unseen_roam_lifts_or_honest_abort ... ok
+test world::tests::blank_world_id_is_refused ... ok
+test world::tests::cloud_1611_land_empty_hub_error_and_quest_rehydrate_gates ... ok
+test world::tests::cogarch_3501_overload_soak_eviction_beats_clamp ... ok
+test world::tests::e3_merge_cross_tenant_refused_no_leak ... ok
+test world::tests::e3_merge_same_tenant_commutative_and_budgeted ... ok
+test world::tests::e6_sticky_cross_tenant_refused_no_leak ... ok
+test world::tests::e6_sticky_same_tenant_reuse_and_pin ... ok
+test world::tests::e_infinity_land_emits_cov_soak_envelope ... ok
+test world::tests::evict_until_fits_binary_search_matches_linear_and_logs_rebuilds ... ok
+test world::tests::evict_until_fits_linear_fallback_when_tokens_are_not_monotone ... ok
+test world::tests::evict_until_fits_with_bank_still_rehydrates_when_last_hub_overflows ... ok
+test world::tests::evolve_after_roam_reuses_last_residual_l1 ... ok
+test world::tests::evolve_patch_changes_h_s_when_delta_nonempty_and_idempotent_when_empty ... ok
+test world::tests::evolve_patch_over_b_at_most_005_for_five_changed_roots ... ok
+test world::tests::land_emits_e2_quotient_atlas_fields ... ok
+test world::tests::land_meets_kpi_floors_on_workspace ... ok
+test world::tests::land_rejects_budget_below_schema_headroom ... ok
+test world::tests::land_roam_travel_loci_include_kind_and_sigma ... ok
+test world::tests::land_then_evolve_and_land_travel_evolve_emit_schema_prefix_once ... ok
+test world::tests::live_0004_recovery_hints_succeed_on_next_call ... ok
+test world::tests::live_0011_roam_focus_absent_structured_refuse ... ok
+test world::tests::meta_graph_includes_cargo_edges_and_documented_bridges ... ok
+test world::tests::plasticity_land_emits_fail_closed_envelope_under_load0 ... ok
+test world::tests::probe_k1_is_corridor_not_full_continent_dump ... ok
+test world::tests::quest_mode_on_landed_world_schema_prefix_once ... ok
+test world::tests::quest_rejects_budget_below_schema_headroom_like_land ... ok
+test world::tests::quotient_cover_on_duplicate_bank_meets_kpi ... ok
+test world::tests::repo_fit_ratio_ratchet_flags_travel_when_above_one ... ok
+test world::tests::roam_hub_ids_bit_stable_on_samples_hello ... ok
+test world::tests::roam_rejects_directory_focus_with_clear_error ... ok
+test world::tests::roam_residual_honesty_reports_certificate_and_local_touch ... ok
+test world::tests::roam_stays_under_budget_with_clamped_false ... ok
+test world::tests::sync_world_complexity_fields_documented ... ok
+test world::tests::sync_world_corrupt_and_missing_cold_land ... ok
+test world::tests::sync_world_empty_delta_idempotent ... ok
+test world::tests::sync_world_huge_delta_evict_b_clamp_not_success ... ok
+test world::tests::sync_world_tip_advance_one_evolve ... ok
+test world::tests::sync_world_tip_match_noop ... ok
+test world::tests::travel_dest_hubs_non_empty_when_dest_crate_exists ... ok
+test world::tests::travel_meets_kpi_floors_on_continent_sample ... ok
+test world::tests::travel_policies_fast_safe_hunt_resolve_paths ... ok
+test world::tests::unify_2400_phase4_atlas_nm_hello_and_benchmark ... ok
+test world::tests::unify_2400_phase_n_one_state_four_queries_on_benchmark ... ok
+test world::tests::unify_2402_worldstate_holds_pack_turn_residual_after_land_roam_comprehend ... ok
+test world::tests::unify_2403_evolve_clears_pack_turn ... ok
+test world::tests::unify_2403_h_budget_shadow_vs_phase2_on_r00 ... ok
+test world::tests::unify_2403_land_comprehend_roam_n_zero ... ok
+test world::tests::unify_2403_land_only_pack_turn_none ... ok
+test world::tests::unify_2403_land_roam_stream_n_zero_keep_none ... ok
+test world::tests::unify_2404_comprehend_stamp_is_this_pack_token_slack ... ok
+test world::tests::unify_2404_overload_band_shadow_with_live_pack_turn ... ok
+test world::tests::unify_2405_comprehend_does_not_step_ladder ... ok
+test world::tests::unify_2405_dispatch_clamp_drops_pack_turn_and_does_not_step ... ok
+test world::tests::unify_2406_clamped_edit_does_not_clear_this_pack ... ok
+test world::tests::unify_2406_dispatch_clamp_clears_this_pack_session_wire ... ok
+test world::tests::unify_2407_clamped_edit_does_not_rollback_stream_ingest ... ok
+test world::tests::unify_2407_dispatch_clamp_rollbacks_stream_ingest_to_post_roam ... ok
+test world::tests::warm_land_at_floor_budget_recovers_hub_stream_cov ... ok
+test world::tests::world_commit_corrupt_json_cold_path_maturity_untouched ... ok
+test world::tests::world_commit_mismatch_triggers_cold_land_honesty ... ok
+test world::tests::world_commit_missing_file_absent_then_written ... ok
+test world::tests::world_commit_restart_bit_identical_h_s ... ok
+test world::tests::world_session_envelope_beats_1802_floors ... ok
+test world::tests::world_to_repo_refuses_false_promote_status ... ok
+test world::tests::world_to_repo_sandbox_then_post_merge_sync ... ok
+test world_commit::tests::attach_tip_lag_does_not_claim_sync_or_mutate_maturity_pin ... ok
+test world_commit::tests::complexity_fields_document_bounds ... ok
+test world_commit::tests::corrupt_json_refuses_without_panic ... ok
+test world_commit::tests::every_commit_carries_git_sha_w2 ... ok
+test world_commit::tests::h_s_tamper_detected_as_corrupt ... ok
+test world_commit::tests::maturity_pin_constant_matches_expected ... ok
+test world_commit::tests::missing_file_is_absent ... ok
+test world_commit::tests::pre4002_commit_without_engrams_head_still_loads ... ok
+test world_commit::tests::round_trip_persist_load_bit_identical_h_s ... ok
+test world_commit::tests::tip_lag_code_when_name_only_diff_has_non_docs ... ok
+test world_commit::tests::tip_lag_docs_only_when_name_only_diff_is_docs ... ok
+test world_commit::tests::tip_lag_match_present_false_lag_kind_none ... ok
+test world_commit::tests::tip_lag_mismatch_via_agent_workspace_present_true ... ok
+test world_commit::tests::tip_lag_origin_main_fallback_without_agent_workspace ... ok
+test world_commit::tests::world_sync_honesty_documents_w3_bounds ... ok
+test world_commit::tests::wrong_git_sha_refuses_silent_use ... ok
+
+failures:
+
+---- platform::pack_context_tests::threshold_floor_and_escalation_never_both_apply_across_the_corpus stdout ----
+
+thread 'platform::pack_context_tests::threshold_floor_and_escalation_never_both_apply_across_the_corpus' (47712) panicked at crates/symbotree-daemon/src/platform.rs:6384:17:
+/home/runner/work/tinf/tinf/samples/hello/corpus/csharp/04_point.cs reduction 0.6875 < 0.75: {"anchor_count":0,"body":"module\nparam X\nparam Y\n","context_loss":false,"language":"csharp","path":"/home/runner/work/tinf/tinf/samples/hello/corpus/csharp/04_point.cs","pre_threshold_symbols":3,"raw_tokens":16,"reduction_ratio":0.6875,"retained_symbols":3,"stream_tokens":5,"threshold_floor_applied":true}
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- real_repo_baseline::tests::corpus_is_defined_by_rule_and_every_exclusion_is_justified stdout ----
+
+thread 'real_repo_baseline::tests::corpus_is_defined_by_rule_and_every_exclusion_is_justified' (47718) panicked at crates/symbotree-daemon/src/real_repo_baseline.rs:831:9:
+assertion `left == right` failed
+  left: 2
+ right: 18
+
+
+failures:
+    platform::pack_context_tests::threshold_floor_and_escalation_never_both_apply_across_the_corpus
+    real_repo_baseline::tests::corpus_is_defined_by_rule_and_every_exclusion_is_justified
+
+test result: FAILED. 508 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 943.95s
+
+error: test failed, to rerun pass `-p symbotree-daemon --lib`
+===== END cargo_test_workspace_full rc=101 elapsed=1802s =====
+DECISIVE STATUS:
+  bootstrap: rc=0 elapsed=0s via bootstrap1
+  bootstrap: rc=0 elapsed=0s via bootstrap2
+  ruff: rc=0 elapsed=0s via ruff_rerun
+  pytest: rc=0 elapsed=70s via pytest_rerun
+  fmt: rc=0 elapsed=1s via fmt
+  clippy: rc=0 elapsed=30s via clippy
+  rust_test: rc=101 elapsed=1802s via cargo_test_workspace_full
+  sast_build: rc=0 elapsed=79s via sast_build
+  sast_scan: rc=0 elapsed=0s via sast_scan
+FULL_LOCAL_CI=FAIL

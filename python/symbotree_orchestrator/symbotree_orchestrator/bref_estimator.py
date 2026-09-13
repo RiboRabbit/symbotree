@@ -78,8 +78,8 @@ COMM_BANDWIDTH_TOKENS_PER_UNIT = 500.0
 MC_ROUNDS = 2000
 MC_SEED = 4000
 
-# Pinned rust+python source bytes measured 2026-08-28 on tip 13f32ea.
-PINNED_SOURCE_BYTES = 7_053_322
+# Pinned rust+python source bytes measured 2026-09-13 on tip with Phase 52 charter.
+PINNED_SOURCE_BYTES = 8_600_878
 LIVE_BYTES_TOLERANCE = 0.20
 
 
