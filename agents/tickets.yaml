@@ -7155,24 +7155,27 @@ phases:
           ]
         notes: >
           IMPLEMENTED (charter). Stored 6×500 catechism; architect epic + gap research;
-          parking lot total triage; LangGraph structural validate node. Child tickets
-          4201–4205 remain pending. mcp_tools_new=0. next_open(52)=KERNEL-4201.
+          parking lot total triage; LangGraph structural validate node. KERNEL-4201
+          implemented; 4202/4204/4205/4203 pending. mcp_tools_new=0.
+          next_open(52)=KERNEL-4202.
         depends_on: [WORLD-4008, AGENT-3702, CTXPACK-1802]
 
       - id: KERNEL-4201
         title: one_parse_per_epoch (memo tree + reply stream; CI on parse_count)
         epic: KERNEL-4200
         priority: 248
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/19-kernel/KERNEL-4201-one-parse-per-epoch-notes.md,
+            docs/project-files/19-kernel/KERNEL-4201-one-parse-per-epoch-evidence.json,
+            crates/symbotree-daemon/src/parse_epoch.rs,
             crates/symbotree-daemon/src/platform.rs,
           ]
         notes: >
-          PENDING. Before: parse_count>1 per tool on same file/contract. After:
-          parse_count=1 per (file,contract,epoch); memo hits elsewhere; CI red on
-          regression. No STREAM math change. mcp_tools_new=0.
+          IMPLEMENTED. parse_count=1 per (file,contract,epoch,digest); increment
+          only on Tree-sitter; pack/query stamp one_parse_per_epoch. Next: KERNEL-4202
+          BoundPath from epoch_paths(). mcp_tools_new=0.
         depends_on: [KERNEL-4200]
 
       - id: KERNEL-4202

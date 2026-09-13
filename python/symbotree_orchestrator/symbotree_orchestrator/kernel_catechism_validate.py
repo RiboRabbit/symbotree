@@ -1,7 +1,9 @@
 """KERNEL-4200 LangGraph structural validate — catechism kernel charter.
 
 LOAD=0. No live daemon. Proves doctrine corpus + epic docs + Phase 52 catalog
-shape + successor prefix. Does **not** claim KERNEL-4201..4205 implemented.
+shape + successor prefix. Child tickets may be implemented in ship order
+(4201 → 4202 → 4204 → 4205 → 4203); the charter check does not require
+them to stay pending.
 """
 
 from __future__ import annotations
@@ -24,6 +26,16 @@ CHILD_TICKETS = (
     "KERNEL-4203",
     "KERNEL-4204",
     "KERNEL-4205",
+)
+
+# Agent-loop track first; plane track (4203) last. Catalog next_open must
+# follow this order among pending children.
+SHIP_ORDER = (
+    "KERNEL-4201",
+    "KERNEL-4202",
+    "KERNEL-4204",
+    "KERNEL-4205",
+    "KERNEL-4203",
 )
 
 REQUIRED_DOCS = (
@@ -105,13 +117,8 @@ def verify_kernel_catechism(
     for cid in CHILD_TICKETS:
         if cid not in phase_tickets:
             errors.append(f"catalog_missing_{cid}")
-        elif ticket_id == EPIC and phase_tickets[cid].is_done:
-            errors.append(f"child_prematurely_done:{cid}")
 
     nxt52 = catalog.next_open(PHASE)
-    if nxt52 is None or nxt52.id != "KERNEL-4201":
-        errors.append(f"next_open_52:{None if nxt52 is None else nxt52.id}")
-
     nxt = catalog.next_open()
     if not is_allowed_successor_next_open(None if nxt is None else nxt.id):
         errors.append(f"successor_prefix_rejected:{None if nxt is None else nxt.id}")
@@ -119,10 +126,29 @@ def verify_kernel_catechism(
     pending_kids = [
         t.id for t in catalog.by_phase(PHASE) if t.id != EPIC and t.needs_work
     ]
+    implemented_kids = [
+        t.id for t in catalog.by_phase(PHASE) if t.id != EPIC and t.is_done
+    ]
     if len(pending_kids) > 5:
         errors.append(f"more_than_five_open_children:{pending_kids}")
-    if set(pending_kids) != set(CHILD_TICKETS):
-        errors.append(f"pending_children_mismatch:{sorted(pending_kids)}")
+    extra = sorted(set(pending_kids) - set(CHILD_TICKETS))
+    if extra:
+        errors.append(f"sixth_or_unknown_child:{extra}")
+
+    expected_next = next((tid for tid in SHIP_ORDER if tid in pending_kids), None)
+    got_next = None if nxt52 is None else nxt52.id
+    if got_next != expected_next:
+        errors.append(f"next_open_52:{got_next}!=expected:{expected_next}")
+
+    if ticket_id == "KERNEL-4201":
+        t4201 = phase_tickets.get("KERNEL-4201")
+        if t4201 is None or t4201.needs_work:
+            errors.append("KERNEL-4201_not_implemented")
+        evidence = (
+            root / "docs/project-files/19-kernel/KERNEL-4201-one-parse-per-epoch-evidence.json"
+        )
+        if not evidence.is_file():
+            errors.append("missing_4201_evidence")
 
     ok = not errors
     return {
@@ -133,13 +159,15 @@ def verify_kernel_catechism(
         "next_open_52": None if nxt52 is None else nxt52.id,
         "next_open_global": None if nxt is None else nxt.id,
         "pending_children": pending_kids,
+        "implemented_children": implemented_kids,
         "mcp_tools_new": 0,
         "catechism_answers": len(nums),
         "errors": errors,
         "claim_bound": (
             "charter_ok iff corpus_3000 and epic_docs and phase_52 "
-            "has KERNEL-4200 implemented and exactly five pending children "
-            "and next_open(52)=KERNEL-4201 and successor prefix allows KERNEL-42"
+            "has KERNEL-4200 implemented and at most five children from the "
+            "frozen set and next_open(52) follows ship order "
+            "4201→4202→4204→4205→4203 and successor prefix allows KERNEL-42"
         ),
     }
 

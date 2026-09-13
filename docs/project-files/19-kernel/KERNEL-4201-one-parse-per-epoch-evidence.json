@@ -1,0 +1,35 @@
+{
+  "ticket": "KERNEL-4201",
+  "epic": "KERNEL-4200",
+  "status": "implemented",
+  "catechism_name": "one_parse_per_epoch",
+  "mcp_tools_new": 0,
+  "claim_bound": "parse_count_eq_1_per_file_contract_epoch_digest_memo_elsewhere",
+  "one_parse_per_epoch": true,
+  "acceptance": {
+    "two_pack_same_epoch_parse_count": 1,
+    "two_query_same_epoch_parse_count": 1,
+    "touch_miss_new_digest_parse_count": 1,
+    "same_digest_double_record_is_2": true,
+    "threshold_change_new_epoch": true,
+    "stream_math_unchanged": true,
+    "maturity_pin_rewritten": false,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/parse_epoch.rs",
+    "hooks": [
+      "pack_context_comprehend",
+      "pack_context_edit",
+      "query_ast_node"
+    ],
+    "increment_on": "parse_masked_source only",
+    "epoch": "session|schema_ref|threshold",
+    "contract": "pack:{mode} | query"
+  },
+  "ponytail": {
+    "ceiling": "process-local ledger; world-nav/surgery parse sites not wrapped",
+    "upgrade": "KERNEL-4202 BoundPath from epoch_paths(); KERNEL-4205 digest_id durable identity"
+  },
+  "next": "KERNEL-4202"
+}
