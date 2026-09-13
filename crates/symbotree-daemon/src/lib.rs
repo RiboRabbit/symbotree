@@ -100,8 +100,12 @@ pub mod world_commit;
 
 pub use allowlist::{
     ToolAllowlist, ALL_PRESET, AUTONOMY_EDGE_PRESET, AUTONOMY_EDGE_TOOLS, AUTONOMY_PRESET,
-    AUTONOMY_READONLY_TOOLS, EDGE_MUTATOR_DENYLIST,
+    AUTONOMY_READONLY_TOOLS, EDGE_MUTATOR_DENYLIST, KERNEL_4203_MUTATOR_NM_TOKENS,
+    KERNEL_4203_TICKET,
 };
+
+#[cfg(not(feature = "public-edge"))]
+pub use platform::execute_ast_surgery;
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use delivery::{
     delivery_channel_tokens, mcp_instructions, memory_file, rule_ids, rule_sections,
@@ -119,9 +123,9 @@ pub use parse_epoch::{
 };
 pub use platform::{
     attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, drain_probe_telemetry,
-    execute_ast_surgery, ingest_heal_queue, inject_usdt_markers, list_heal_queue,
-    list_probe_targets, list_promote_status, list_stale_objects, list_telemetry_events,
-    pack_context, query_ast_node, run_closed_loop_tool, run_sast_scan, trace_object_staleness,
+    ingest_heal_queue, inject_usdt_markers, list_heal_queue, list_probe_targets,
+    list_promote_status, list_stale_objects, list_telemetry_events, pack_context, query_ast_node,
+    run_closed_loop_tool, run_sast_scan, trace_object_staleness,
     AttachBpftimeProbesRequest, AttachUsdtProbesRequest, DetachBpftimeProbesRequest,
     DrainProbeTelemetryRequest, ExecuteAstSurgeryRequest, IngestHealQueueRequest,
     InjectUsdtMarkersRequest, ListHealQueueRequest, ListProbeTargetsRequest,

@@ -49,19 +49,28 @@ use symbotree_bootstrap::{
     CLOSED_LOOP_TICKET,
 };
 use symbotree_cache::{AstCache, CachedNode, HashMode};
-use symbotree_core::{
-    mask_source, AstNode, Language, NodeHash, SurgeryIntent, SurgeryOp, AST_SPLICE_KIND,
-};
+use symbotree_core::{mask_source, AstNode, Language, NodeHash};
+#[cfg(not(feature = "public-edge"))]
+use symbotree_core::{SurgeryIntent, SurgeryOp, AST_SPLICE_KIND};
 use symbotree_decoder::{
-    apply_media_adapter_source, attach_verify_honesty, decode_with_rollback, find_named_subtree,
-    greenfield_inject_intent, inject_usdt_nops_for_jit_source, is_greenfield_request,
-    is_jit_language, is_lockfile_path, is_stage4_deny, localize_intents, materialize_greenfield,
-    parse_intent_batch_str, refuse_durable_on_verify_fail, refuse_path_escape, report_to_json,
-    resolve_under_root, run_ast_splice_v1, run_verify_bundle, wants_crate_root, DecodeRequest,
-    GreenfieldError, MediaPatch, NativeCompiler, VerifyBundleRequest, CRATE_ROOT_KIND,
-    EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET,
-    MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_TICKET, SPLICE_TICKET, VERIFY_TICKET,
+    find_named_subtree, inject_usdt_nops_for_jit_source, is_jit_language, MediaPatch,
 };
+#[cfg(not(feature = "public-edge"))]
+use symbotree_decoder::{
+    apply_media_adapter_source, attach_verify_honesty, greenfield_inject_intent,
+    materialize_greenfield, parse_intent_batch_str, refuse_durable_on_verify_fail,
+    refuse_path_escape, run_verify_bundle, wants_crate_root, GreenfieldError,
+    VerifyBundleRequest, CRATE_ROOT_KIND, EMPTY_MODULE_KIND, FILE_ROOT_KIND,
+    GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET, MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_TICKET,
+    VERIFY_TICKET,
+};
+#[cfg(not(feature = "public-edge"))]
+use symbotree_decoder::{
+    decode_with_rollback, is_greenfield_request, is_lockfile_path, is_stage4_deny, localize_intents,
+    report_to_json, resolve_under_root, run_ast_splice_v1, DecodeRequest, NativeCompiler,
+    SPLICE_TICKET,
+};
+#[cfg(not(feature = "public-edge"))]
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{
     discover_high_risk_targets, record_drain_latency_ns,
@@ -76,16 +85,21 @@ use symbotree_stream::{
 use thiserror::Error;
 
 use crate::parse_epoch::{
-    all_epoch_paths, contract_pack, contract_query, contract_surgery, epoch_id, epoch_id_query,
+    contract_pack, contract_query, epoch_id, epoch_id_query,
     note_epoch_path, parse_count, record_parse, stamp_digest_id, stamp_parse_epoch, BoundPath,
     ParseEpochKey,
 };
 use crate::structured_refuse::{
-    apply_path_forbidden_refuse, bound_path_unresolved_refuse, is_source_path_miss,
-    language_unsupported_codegen_refuse, parse_unsupported_codegen_language_kind,
-    probe_binary_not_found_refuse, probe_sources_absent_refuse,
-    surgery_target_not_found_refuse, usdt_language_unsupported_refuse,
+    apply_path_forbidden_refuse, is_source_path_miss,
+    probe_binary_not_found_refuse, probe_sources_absent_refuse, usdt_language_unsupported_refuse,
     usdt_source_not_found_refuse,
+};
+#[cfg(not(feature = "public-edge"))]
+use crate::parse_epoch::{all_epoch_paths, contract_surgery};
+#[cfg(not(feature = "public-edge"))]
+use crate::structured_refuse::{
+    bound_path_unresolved_refuse, language_unsupported_codegen_refuse,
+    parse_unsupported_codegen_language_kind, surgery_target_not_found_refuse,
 };
 
 #[derive(Debug, Error)]
@@ -208,6 +222,7 @@ impl Default for ExecuteAstSurgeryRequest {
 /// Ponytail: scan noted paths in the provided cache for `node_id` / `hash`
 /// (\(O(k)\), \(k \le 256\)). Multiple matches refuse rather than guess.
 /// Upgrade = KERNEL-4204 locus + digest_id durable identity.
+#[cfg(not(feature = "public-edge"))]
 fn resolve_surgery_bound_path(req: &ExecuteAstSurgeryRequest) -> Result<BoundPath, Value> {
     if let Some(bound) = req.bound_path.clone() {
         return Ok(bound);
@@ -2087,6 +2102,7 @@ pub(crate) fn open_cache(explicit: Option<&str>) -> Result<AstCache, PlatformErr
     AstCache::open(path_str).map_err(|err| PlatformError::msg(err.to_string()))
 }
 
+#[cfg(not(feature = "public-edge"))]
 fn load_intent_payload(spec: &str) -> Result<Vec<SurgeryIntent>, PlatformError> {
     let trimmed = spec.trim();
     if trimmed.starts_with('[') || trimmed.starts_with('{') {
@@ -2114,6 +2130,7 @@ fn parse_source_file(
 }
 
 /// AGENT-3707 + AGENT-3709 media-rail apply options (keeps arg count clippy-clean).
+#[cfg(not(feature = "public-edge"))]
 struct MediaAdapterRailOpts<'a> {
     path: &'a str,
     patch: &'a MediaPatch,
@@ -2127,6 +2144,7 @@ struct MediaAdapterRailOpts<'a> {
 }
 
 /// AGENT-3707: non-AST adapter apply via existing `execute_ast_surgery` surface.
+#[cfg(not(feature = "public-edge"))]
 fn execute_media_adapter_rail(opts: MediaAdapterRailOpts<'_>) -> Result<Value, PlatformError> {
     let path = opts.path;
     let patch = opts.patch;
@@ -2230,6 +2248,7 @@ fn execute_media_adapter_rail(opts: MediaAdapterRailOpts<'_>) -> Result<Value, P
 }
 
 /// AGENT-3705 greenfield apply options (Inject against synthetic FileRoot).
+#[cfg(not(feature = "public-edge"))]
 struct GreenfieldApplyOpts<'a> {
     path: &'a str,
     dry_run: bool,
@@ -2250,6 +2269,7 @@ struct GreenfieldApplyOpts<'a> {
 ///
 /// dry_run: return source without durable write (`applied=0`).
 /// apply: write bytes, upsert cache, record WorldCommit.created_paths.
+#[cfg(not(feature = "public-edge"))]
 fn execute_greenfield_inject(opts: GreenfieldApplyOpts<'_>) -> Result<Value, PlatformError> {
     let crate_root =
         wants_crate_root(opts.target_name, opts.intents) || opts.target_name == CRATE_ROOT_KIND;
@@ -2419,6 +2439,9 @@ fn attach_world_4002_engram(
 /// without writing durable bytes. Set `apply=true` (or `dry_run=false`) to
 /// attempt a write; `applied` never claims durable success when bytes were not
 /// persisted (cloud residual N4).
+///
+/// KERNEL-4203: compiled out of the `public-edge` artifact (`nm` token absent).
+#[cfg(not(feature = "public-edge"))]
 pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, PlatformError> {
     let bound = match resolve_surgery_bound_path(&req) {
         Ok(bp) => bp,
@@ -3095,6 +3118,7 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
 /// dry_run: still runs Verify for honesty (`verify_passed` / `verify_stages`) but
 /// never writes. apply: Verify must pass before [`stamp_surgery_persist_honesty`];
 /// on miss/timeout ⇒ `applied=0`, `persisted=false`, escape=0 (fail-closed).
+#[cfg(not(feature = "public-edge"))]
 fn stamp_with_verify_gate(
     value: &mut Value,
     path: &str,
@@ -3138,6 +3162,7 @@ fn stamp_with_verify_gate(
     Ok(())
 }
 
+#[cfg(not(feature = "public-edge"))]
 fn stamp_surgery_persist_honesty(
     value: &mut Value,
     path: &str,
@@ -4846,8 +4871,17 @@ fn dispatch_tool_inner(
                     return Ok(apply_path_forbidden_refuse(&hostile));
                 }
             }
-            let req: ExecuteAstSurgeryRequest = serde_json::from_value(arguments)?;
-            execute_ast_surgery(req)
+            // KERNEL-4203: public-edge artifact has no apply function. Env
+            // `SYMBOTREE_ALLOW_TOOLS=all` cannot restore it (symbol compiled out).
+            #[cfg(feature = "public-edge")]
+            {
+                Ok(crate::structured_refuse::public_bin_apply_refused())
+            }
+            #[cfg(not(feature = "public-edge"))]
+            {
+                let req: ExecuteAstSurgeryRequest = serde_json::from_value(arguments)?;
+                execute_ast_surgery(req)
+            }
         }
         "query_ast_node" => {
             let req: QueryAstNodeRequest = serde_json::from_value(arguments)?;
@@ -4958,6 +4992,7 @@ mod pack_context_tests {
     }
 
     /// KERNEL-4202: note then mint BoundPath (in-process factory, not From<String>).
+    #[cfg(not(feature = "public-edge"))]
     fn bind_observed_path(path: &str) -> BoundPath {
         note_epoch_path(crate::parse_epoch::KERNEL_4202_APPLY_EPOCH, path);
         BoundPath::try_from_epoch(crate::parse_epoch::KERNEL_4202_APPLY_EPOCH, path)
@@ -8390,6 +8425,7 @@ mod pack_context_tests {
     }
 
     /// LIVE-0011: surgery named-target miss → ok=false + refuse_code (not -32000).
+    #[cfg(not(feature = "public-edge"))]
     #[test]
     fn live_0011_surgery_target_not_found_structured_refuse() {
         let root = workspace_root();
@@ -8436,6 +8472,7 @@ mod pack_context_tests {
     }
 
     /// LIVE-0011: surgery happy-path dry_run non-regress (raw_sql planned≥1).
+    #[cfg(not(feature = "public-edge"))]
     #[test]
     fn live_0011_surgery_happy_path_dry_run_holds() {
         let root = workspace_root();
@@ -8480,6 +8517,7 @@ mod pack_context_tests {
 
     /// LIVE-0010 honesty retained for pairs outside K_core (AGENT-3704 absorbed
     /// rust×parameterized_query). rust×quant_execution_module still refuses.
+    #[cfg(not(feature = "public-edge"))]
     #[test]
     fn live_0010_rust_parameterized_query_language_unsupported_codegen() {
         let root = workspace_root();
@@ -8541,6 +8579,7 @@ mod pack_context_tests {
     }
 
     /// AGENT-3704: rust×parameterized_query dry_run admits (LIVE-0010 gap closed).
+    #[cfg(not(feature = "public-edge"))]
     #[test]
     fn agent_3704_rust_parameterized_query_dry_run_admits() {
         let root = workspace_root();
@@ -8590,6 +8629,7 @@ mod pack_context_tests {
     }
 
     /// LIVE-0010: dispatch_tool integration — unsupported pair honesty envelope.
+    #[cfg(not(feature = "public-edge"))]
     #[test]
     fn live_0010_dispatch_tool_rust_codegen_structured_refuse() {
         let root = workspace_root();
@@ -8872,6 +8912,7 @@ mod pack_context_tests {
 
     /// LIVE-0011 integration: dispatch_tool returns structuredContent shape
     /// (ok=false + refuse_code), never PlatformError for the five named paths.
+    #[cfg(not(feature = "public-edge"))]
     #[test]
     fn live_0011_dispatch_tool_five_named_client_errors_structured() {
         let probes = ProbeManager::default();
@@ -9093,6 +9134,7 @@ mod pack_context_tests {
     }
 
     /// KERNEL-4202: missing epoch list / missing selector → refuse.
+    #[cfg(not(feature = "public-edge"))]
     #[test]
     fn kernel_4202_missing_epoch_list_refuses() {
         crate::parse_epoch::reset_parse_epoch_ledger();
@@ -9113,6 +9155,7 @@ mod pack_context_tests {
     }
 
     /// KERNEL-4202: observe then apply by node_id (no path) still works.
+    #[cfg(not(feature = "public-edge"))]
     #[test]
     fn kernel_4202_observe_then_apply_by_node_id() {
         crate::parse_epoch::reset_parse_epoch_ledger();
@@ -9242,5 +9285,127 @@ mod pack_context_tests {
         assert_eq!(refuse["refuse_code"], "schema_mismatch", "{refuse}");
         assert_eq!(refuse["ticket"], crate::parse_epoch::KERNEL_4205_TICKET);
         assert_eq!(refuse["recovery_hint"]["next_call"]["get_session"], true);
+    }
+
+    /// KERNEL-4203: allow-all on the public-edge lib still refuses apply.
+    #[cfg(feature = "public-edge")]
+    #[test]
+    fn kernel_4203_allow_all_dispatch_still_refuses_apply() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        assert!(!crate::allowlist::ToolAllowlist::parse("all")
+            .unwrap()
+            .allows("execute_ast_surgery"));
+        let reply = dispatch_tool(
+            "execute_ast_surgery",
+            json!({
+                "target_name": "RawSQLExecution",
+                "dry_run": true,
+                "apply": true
+            }),
+        )
+        .expect("dispatch Ok");
+        assert_eq!(reply["ok"], false, "{reply}");
+        assert_eq!(reply["refuse_code"], "capability_denied", "{reply}");
+        assert_eq!(reply["ticket"], crate::allowlist::KERNEL_4203_TICKET);
+        assert_eq!(reply["applied"], 0);
+        assert_eq!(reply["persisted"], false);
+        assert_eq!(reply["public_bin_no_mutator"], true);
+        assert_eq!(
+            crate::structured_refuse::canonical_error_id("capability_denied"),
+            Some(crate::structured_refuse::ErrorId::CapabilityDenied)
+        );
+        assert_eq!(crate::structured_refuse::ErrorId::ALL.len(), 20);
+    }
+
+    /// KERNEL-4203: `nm -C` text symbols on this public-edge test image have
+    /// zero apply-mutator tokens. String literals in rodata do not count.
+    #[cfg(feature = "public-edge")]
+    #[test]
+    fn kernel_4203_nm_text_symbol_count_is_zero() {
+        let exe = std::env::current_exe().expect("test image");
+        let out = std::process::Command::new("nm")
+            .args(["-C", "--defined-only"])
+            .arg(&exe)
+            .output()
+            .expect("nm -C --defined-only on public-edge test image");
+        assert!(
+            out.status.success(),
+            "nm failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let mut hits = Vec::new();
+        for line in stdout.lines() {
+            let mut parts = line.split_whitespace();
+            let _addr = parts.next();
+            let kind = parts.next().unwrap_or("");
+            if kind != "T" && kind != "t" {
+                continue;
+            }
+            let name = parts.collect::<Vec<_>>().join(" ");
+            for token in crate::allowlist::KERNEL_4203_MUTATOR_NM_TOKENS {
+                if name.rsplit("::").next() == Some(*token) {
+                    hits.push(name.clone());
+                }
+            }
+        }
+        assert!(
+            hits.is_empty(),
+            "public-edge text symbols must not include apply mutators: {hits:?}"
+        );
+    }
+
+    /// KERNEL-4203 private plane: pathless dry_run/apply still works (4202).
+    #[cfg(not(feature = "public-edge"))]
+    #[test]
+    fn kernel_4203_private_plane_pathless_apply_still_works() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let root = workspace_root();
+        let path = root
+            .join("samples/intent/raw_sql.c")
+            .to_string_lossy()
+            .into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir
+            .path()
+            .join("kernel-4203-private.db")
+            .to_string_lossy()
+            .into_owned();
+        let q = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("RawSQLExecution".into()),
+            cache: Some(cache.clone()),
+        })
+        .expect("observe");
+        assert_eq!(q["ok"], true, "{q}");
+        let node_id = q["matches"][0]["node_id"].as_u64().expect("node_id");
+        let hash = q["matches"][0]["hash"].as_str().unwrap().to_string();
+        let reply = dispatch_tool(
+            "execute_ast_surgery",
+            json!({
+                "node_id": node_id,
+                "hash": hash,
+                "target_name": "RawSQLExecution",
+                "replacement_kind": "parameterized_query",
+                "dry_run": true,
+                "cache": cache
+            }),
+        )
+        .expect("private pathless apply");
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert_eq!(reply["persisted"], false);
+        assert!(
+            reply["planned"].as_u64().unwrap_or(0) >= 1,
+            "planned≥1: {reply}"
+        );
+        assert!(
+            crate::allowlist::ToolAllowlist::parse("all")
+                .unwrap()
+                .allows("execute_ast_surgery")
+        );
     }
 }

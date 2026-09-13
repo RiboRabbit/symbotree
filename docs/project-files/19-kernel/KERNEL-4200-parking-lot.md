@@ -3,6 +3,8 @@
 **Rule (Set 5 §491–§497):** parking has **no dates** and is not a roadmap.  
 If an idea is not one of KERNEL-4201..4205, it lives here or as a **red grep**. Triage is total.
 
+**Phase 52 close (KERNEL-4203):** the five children are shipped. Nothing here is promoted. Do **not** open a sixth Phase-52 ticket.
+
 **Tattoo reminder:** Bytes only at the splice, structure everywhere else.
 
 ---

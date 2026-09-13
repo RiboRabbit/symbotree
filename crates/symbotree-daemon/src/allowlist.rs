@@ -83,6 +83,19 @@ pub const EDGE_MUTATOR_DENYLIST: &[&str] = &[
     "run_closed_loop",
 ];
 
+/// KERNEL-4203 rustc/`nm -C` tokens that must be absent from a `public-edge`
+/// text (`T`/`t`) symbol table. Apply door only — USDT write / heal ingest
+/// stay parked (parking-lot §E); do not gold-plate those into this list.
+pub const KERNEL_4203_MUTATOR_NM_TOKENS: &[&str] = &[
+    "execute_ast_surgery",
+    "execute_greenfield_inject",
+    "stamp_surgery_persist_honesty",
+];
+
+/// KERNEL-4203 ticket stamp (plane-track last). Not an ErrorId — edge deny
+/// reuses `capability_denied` (cap stays 20).
+pub const KERNEL_4203_TICKET: &str = "KERNEL-4203";
+
 /// Optional least-privilege filter applied to `tools/list` and tool dispatch.
 #[derive(Debug, Clone, Default)]
 pub struct ToolAllowlist {
@@ -91,9 +104,21 @@ pub struct ToolAllowlist {
 }
 
 impl ToolAllowlist {
-    /// Unrestricted catalog (local UNIX socket default).
+    /// Unrestricted catalog (local UNIX socket / private plane default).
+    ///
+    /// KERNEL-4203: on the `public-edge` artifact this is **not** unrestricted —
+    /// `SYMBOTREE_ALLOW_TOOLS=all` collapses to `autonomy-edge` so env cannot
+    /// re-enable apply. Physics is compile-out of `execute_ast_surgery`; this
+    /// is defense-in-depth.
     pub fn all() -> Self {
-        Self { allowed: None }
+        #[cfg(feature = "public-edge")]
+        {
+            Self::autonomy_edge()
+        }
+        #[cfg(not(feature = "public-edge"))]
+        {
+            Self { allowed: None }
+        }
     }
 
     /// Autonomy read-only preset (soak / private Actions remote).
@@ -150,6 +175,13 @@ impl ToolAllowlist {
                 return Err(format!(
                     "unknown tool in allow-tools: {name} (known: {})",
                     known.iter().cloned().collect::<Vec<_>>().join(", ")
+                ));
+            }
+            // KERNEL-4203: CSV cannot smuggle apply onto the public artifact.
+            #[cfg(feature = "public-edge")]
+            if EDGE_MUTATOR_DENYLIST.contains(&name.as_str()) {
+                return Err(format!(
+                    "public-edge cannot allow mutator {name} (KERNEL-4203 public_bin_no_mutator)"
                 ));
             }
         }
@@ -264,7 +296,14 @@ mod tests {
 
     #[test]
     fn parse_csv_and_presets() {
+        #[cfg(not(feature = "public-edge"))]
         assert!(!ToolAllowlist::parse("all").unwrap().is_restricted());
+        #[cfg(feature = "public-edge")]
+        {
+            let all = ToolAllowlist::parse("all").unwrap();
+            assert!(all.is_restricted());
+            assert!(!all.allows("execute_ast_surgery"));
+        }
         assert!(ToolAllowlist::parse("autonomy").unwrap().is_restricted());
         assert!(ToolAllowlist::parse("autonomy-edge")
             .unwrap()
@@ -279,6 +318,49 @@ mod tests {
         assert!(custom.allows("query_ast_node"));
         assert!(!custom.allows("list_probe_targets"));
         assert!(ToolAllowlist::parse("not_a_real_tool").is_err());
+    }
+
+    /// KERNEL-4203: `AUTONOMY_EDGE_TOOLS` is byte-stable (len=8; no widen).
+    #[test]
+    fn kernel_4203_autonomy_edge_list_byte_stable() {
+        const FROZEN: &[&str] = &[
+            "query_ast_node",
+            "run_sast_scan",
+            "list_probe_targets",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_promote_status",
+        ];
+        assert_eq!(AUTONOMY_EDGE_TOOLS, FROZEN);
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        for denied in EDGE_MUTATOR_DENYLIST {
+            assert!(!AUTONOMY_EDGE_TOOLS.contains(denied));
+        }
+        assert_eq!(
+            KERNEL_4203_MUTATOR_NM_TOKENS,
+            &[
+                "execute_ast_surgery",
+                "execute_greenfield_inject",
+                "stamp_surgery_persist_honesty",
+            ]
+        );
+    }
+
+    /// KERNEL-4203: `SYMBOTREE_ALLOW_TOOLS=all` cannot enable apply on public-edge.
+    #[cfg(feature = "public-edge")]
+    #[test]
+    fn kernel_4203_allow_all_cannot_enable_apply() {
+        let all = ToolAllowlist::parse("all").unwrap();
+        assert!(!all.allows("execute_ast_surgery"));
+        assert!(!ToolAllowlist::all().allows("execute_ast_surgery"));
+        assert!(ToolAllowlist::parse("execute_ast_surgery")
+            .unwrap_err()
+            .contains("public-edge"));
+        for denied in EDGE_MUTATOR_DENYLIST {
+            assert!(!all.allows(denied), "allow-all still denies {denied}");
+        }
     }
     /// WORLD-3302/3303: land/roam/travel/probe ride `pack_context` on autonomy
     /// only; edge deny list stays byte-stable (`AUTONOMY_EDGE_TOOLS` unchanged).

@@ -183,6 +183,20 @@ def verify_kernel_catechism(
         if not evidence.is_file():
             errors.append("missing_4205_evidence")
 
+    if ticket_id == "KERNEL-4203":
+        t4203 = phase_tickets.get("KERNEL-4203")
+        if t4203 is None or t4203.needs_work:
+            errors.append("KERNEL-4203_not_implemented")
+        evidence = (
+            root / "docs/project-files/19-kernel/KERNEL-4203-public-bin-no-mutator-evidence.json"
+        )
+        if not evidence.is_file():
+            errors.append("missing_4203_evidence")
+        if pending_kids:
+            errors.append(f"phase_52_still_has_pending_children:{pending_kids}")
+        if got_next is not None:
+            errors.append(f"next_open_52_not_empty:{got_next}")
+
     ok = not errors
     return {
         "ok": ok,

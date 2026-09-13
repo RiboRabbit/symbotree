@@ -7155,9 +7155,10 @@ phases:
           ]
         notes: >
           IMPLEMENTED (charter). Stored 6×500 catechism; architect epic + gap research;
-          parking lot total triage; LangGraph structural validate node. KERNEL-4201
-          and KERNEL-4202 and KERNEL-4204 and KERNEL-4205 implemented; 4203 pending.
-          mcp_tools_new=0. next_open(52)=KERNEL-4203.
+          parking lot total triage; LangGraph structural validate node.           KERNEL-4201
+          and KERNEL-4202 and KERNEL-4204 and KERNEL-4205 and KERNEL-4203
+          implemented. mcp_tools_new=0. next_open(52)=empty. Parking-lot items
+          stay parked (no sixth Phase-52 child).
         depends_on: [WORLD-4008, AGENT-3702, CTXPACK-1802]
 
       - id: KERNEL-4201
@@ -7203,16 +7204,23 @@ phases:
         title: public_bin_no_mutator (nm zero mutators; env cannot enable apply)
         epic: KERNEL-4200
         priority: 252
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/19-kernel/KERNEL-4203-public-bin-no-mutator-notes.md,
+            docs/project-files/19-kernel/KERNEL-4203-public-bin-no-mutator-evidence.json,
             crates/symbotree-daemon/src/allowlist.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/structured_refuse.rs,
+            scripts/audit_public_edge_mutator_symbols.sh,
           ]
         notes: >
-          PENDING. Plane-track last. Before: public apply blocked by allowlist config.
-          After: nm shows zero mutator symbols; SYMBOTREE_ALLOW_TOOLS=all cannot apply
-          on public bin. autonomy-edge must not widen. mcp_tools_new=0.
+          IMPLEMENTED. Plane-track last. public-edge feature compiles apply
+          mutators out (nm T/t tokens execute_ast_surgery / execute_greenfield_inject
+          / stamp_surgery_persist_honesty == 0). SYMBOTREE_ALLOW_TOOLS=all collapses
+          to autonomy-edge and dispatch reuses capability_denied (no 21st ErrorId).
+          AUTONOMY_EDGE_TOOLS byte-stable. next_open(52)=empty. Parking stays parked.
+          mcp_tools_new=0.
         depends_on: [KERNEL-4202]
 
       - id: KERNEL-4204
@@ -7250,7 +7258,7 @@ phases:
           ]
         notes: >
           IMPLEMENTED. One digest_id per pack/query/surgery reply; get_session field
-          paid once (not a new MCP tool). Strip/missing digest refuses schema_mismatch
-          (digest_id_missing alias; cap stays 20). Next: KERNEL-4203 public_bin_no_mutator.
+          paid once (not a new MCP tool).           Strip/missing digest refuses schema_mismatch
+          (digest_id_missing alias; cap stays 20). Hang-off KERNEL-4203 implemented.
           mcp_tools_new=0.
         depends_on: [KERNEL-4201, KERNEL-4204]

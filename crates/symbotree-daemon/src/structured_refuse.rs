@@ -72,6 +72,9 @@ pub const APPLY_PATH_FORBIDDEN: &str = "apply_path_forbidden";
 /// Apply selector could not mint a BoundPath from the epoch list.
 pub const BOUND_PATH_UNRESOLVED: &str = "bound_path_unresolved";
 
+/// KERNEL-4203: public-edge apply refuse. Reuses `capability_denied` — never id 21.
+pub const KERNEL_4203_TICKET: &str = crate::allowlist::KERNEL_4203_TICKET;
+
 /// KERNEL-4204: Set 4 §108 frozen twenty. Growth is a new ticket, not silent append.
 pub const KERNEL_4204_TICKET: &str = "KERNEL-4204";
 /// Wire alias for a missing/stripped `digest_id` (KERNEL-4205). Canonical = `schema_mismatch`.
@@ -623,6 +626,31 @@ pub fn apply_path_forbidden_refuse(hostile_path: &Value) -> Value {
                 "tool": "query_ast_node",
                 "note": "KERNEL-4202: MCP apply is pathless. query_ast_node / pack_context still take path (observe). Then execute_ast_surgery with node_id and/or hash only — never path/paths."
             }
+        }),
+        extras,
+    )
+}
+
+/// KERNEL-4203: apply on the public-edge artifact — `capability_denied`.
+///
+/// No 21st ErrorId. Runtime denylist is defense-in-depth; the apply function
+/// is compiled out (`nm` token `execute_ast_surgery` absent).
+pub fn public_bin_apply_refused() -> Value {
+    let mut extras = Map::new();
+    extras.insert("persisted".into(), json!(false));
+    extras.insert("applied".into(), json!(0));
+    extras.insert("write_pending".into(), json!(false));
+    extras.insert("dry_run".into(), json!(true));
+    extras.insert("public_bin_no_mutator".into(), json!(true));
+    extras.insert("canonical".into(), json!(ErrorId::CapabilityDenied.as_str()));
+    tool_refuse(
+        "execute_ast_surgery",
+        ErrorId::CapabilityDenied.as_str(),
+        KERNEL_4203_TICKET,
+        "public edge binary has no apply mutator; SYMBOTREE_ALLOW_TOOLS=all cannot enable execute_ast_surgery (KERNEL-4203 public_bin_no_mutator)",
+        json!({
+            "action": "never",
+            "next_call": error_id_next_call(ErrorId::CapabilityDenied)
         }),
         extras,
     )
@@ -1287,6 +1315,32 @@ mod tests {
             20,
             "KERNEL-4205 must not grow the table"
         );
+        let edge = public_bin_apply_refused();
+        assert_eq!(edge["refuse_code"], "capability_denied");
+        assert_eq!(edge["ticket"], KERNEL_4203_TICKET);
+        assert_eq!(
+            canonical_error_id(edge["refuse_code"].as_str().unwrap()),
+            Some(ErrorId::CapabilityDenied)
+        );
+        assert_eq!(ErrorId::ALL.len(), 20, "KERNEL-4203 must not grow the table");
+    }
+
+    #[test]
+    fn kernel_4203_public_bin_apply_reuses_capability_denied() {
+        let v = public_bin_apply_refused();
+        assert_eq!(v["ok"], false);
+        assert_eq!(v["refuse_code"], "capability_denied");
+        assert_eq!(v["ticket"], KERNEL_4203_TICKET);
+        assert_eq!(v["public_bin_no_mutator"], true);
+        assert_eq!(v["applied"], 0);
+        assert_eq!(v["persisted"], false);
+        assert_eq!(v["canonical"], "capability_denied");
+        assert_eq!(
+            canonical_error_id("capability_denied"),
+            Some(ErrorId::CapabilityDenied)
+        );
+        assert_eq!(ErrorId::ALL.len(), 20);
+        assert_ne!(v["refuse_code"], "apply_path_forbidden");
     }
 
     #[test]
