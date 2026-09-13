@@ -74,9 +74,24 @@
   },
   "next": "KERNEL-4205",
   "verified": {
-    "lib_tests": [],
-    "regressions_held": [],
+    "lib_tests": [
+      "structured_refuse::tests::kernel_4204_enum_table_bijection_and_cap",
+      "structured_refuse::tests::kernel_4204_twenty_soaks_each_have_next_call",
+      "structured_refuse::tests::kernel_4204_4202_and_live_wires_stay_stable_aliases",
+      "mission_compiler::tests::kernel_4204_fluency_binds_listed_refuse_codes",
+      "mission_compiler::tests::kernel_4204_fluency_surgery_next_call_is_pathless"
+    ],
+    "regressions_held": [
+      "platform::pack_context_tests::kernel_4201_one_parse_per_epoch_pack_and_query",
+      "parse_epoch::tests::first_parse_is_one_second_same_digest_is_regression",
+      "mcp::tests::kernel_4202_execute_ast_surgery_schema_has_no_path",
+      "platform::pack_context_tests::kernel_4202_hostile_path_json_structured_refuse",
+      "platform::pack_context_tests::kernel_4202_missing_epoch_list_refuses",
+      "mission_compiler::tests::mutate_via_template_full_after_3715",
+      "test_kernel_catechism_validate"
+    ],
     "catalog_next_open_52": "KERNEL-4205",
+    "clippy_daemon_lib_all_targets_d_warnings": true,
     "sigma_weights_load": 0,
     "workspace_session_unset_for_tempdir_tests": true
   }
