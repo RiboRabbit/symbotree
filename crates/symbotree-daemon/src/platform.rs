@@ -83,7 +83,7 @@ use crate::parse_epoch::{
 use crate::structured_refuse::{
     apply_path_forbidden_refuse, bound_path_unresolved_refuse, is_source_path_miss,
     language_unsupported_codegen_refuse, parse_unsupported_codegen_language_kind,
-    probe_binary_not_found_refuse, probe_sources_absent_refuse, require_digest_id,
+    probe_binary_not_found_refuse, probe_sources_absent_refuse,
     surgery_target_not_found_refuse, usdt_language_unsupported_refuse,
     usdt_source_not_found_refuse,
 };
@@ -4945,7 +4945,8 @@ fn dispatch_tool_inner(
 mod pack_context_tests {
     use super::*;
     use crate::structured_refuse::{
-        LIVE_0007_BPFTIME_ATTACH_SOURCE, LIVE_0007_BPFTIME_DEBUG_BINARY, LIVE_0008_USDT_JIT_FIXTURE,
+        require_digest_id, LIVE_0007_BPFTIME_ATTACH_SOURCE, LIVE_0007_BPFTIME_DEBUG_BINARY,
+        LIVE_0008_USDT_JIT_FIXTURE,
     };
     use tempfile::TempDir;
 

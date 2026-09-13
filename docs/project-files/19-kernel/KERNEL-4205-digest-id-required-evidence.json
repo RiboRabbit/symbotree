@@ -45,10 +45,25 @@
   },
   "next": "KERNEL-4203",
   "verified": {
-    "lib_tests": [],
-    "regressions_held": [],
+    "lib_tests": [
+      "parse_epoch::tests::kernel_4205_same_contract_same_digest_id",
+      "parse_epoch::tests::kernel_4205_threshold_change_changes_digest_id",
+      "parse_epoch::tests::kernel_4205_get_session_paid_once",
+      "platform::pack_context_tests::kernel_4205_digest_id_same_contract_and_threshold_change",
+      "platform::pack_context_tests::kernel_4205_strip_digest_id_schema_mismatch_soak",
+      "structured_refuse::tests::kernel_4205_strip_digest_id_is_schema_mismatch",
+      "structured_refuse::tests::kernel_4205_session_blob_without_id_is_schema_mismatch"
+    ],
+    "regressions_held": [
+      "platform::pack_context_tests::kernel_4201_one_parse_per_epoch_pack_and_query",
+      "parse_epoch::tests::first_parse_is_one_second_same_digest_is_regression",
+      "platform::pack_context_tests::kernel_4202_hostile_path_json_structured_refuse",
+      "platform::pack_context_tests::kernel_4202_observe_then_apply_by_node_id",
+      "structured_refuse::tests::kernel_4204_enum_table_bijection_and_cap",
+      "test_kernel_catechism_validate"
+    ],
     "catalog_next_open_52": "KERNEL-4203",
-    "clippy_daemon_lib_all_targets_d_warnings": false,
+    "clippy_daemon_lib_all_targets_d_warnings": true,
     "sigma_weights_load": 0,
     "workspace_session_unset_for_tempdir_tests": true
   }
