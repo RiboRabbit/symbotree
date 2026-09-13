@@ -26,7 +26,7 @@ artifacts; they are grouped here by role and epic ID.
 | 16 | [`15-cognitive/`](15-cognitive/) | Cognitive Architect — living-brain architecture mapping onto WORLD/ENGINE |
 | 17 | [`16-agent-fluency/`](16-agent-fluency/) | Ultimate Agent Fluency — mission + actuation + verify (**Phase 47**) |
 | 18 | [`17-symbodoc/`](17-symbodoc/) | SymboDoc — documentation claim packing (**Phase 48** complete) + cite-span / pack journal (**Phase 49**, open) |
-| 19 | [`19-kernel/`](19-kernel/) | Ultimate Catechism Kernel — Phase 52 (KERNEL-4200 five tickets from Answer sheet) |
+| 19 | [`19-kernel/`](19-kernel/) | Ultimate Catechism Kernel — Phase 52 closed; habit five is Phase 53 (`CTXPACK-4300`) |
 | 19 | [`18-unify/`](18-unify/) | Unified Residual Push + control barriers (UNIFY-2400) — one \((\pi,r)\) operator for rank/roam/evict/soak |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
@@ -155,6 +155,8 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2601-root-child-architecture.md` | `CTXPACK-2601` | Root-child F2 architecture + before-state — **implemented** |
 | `CTXPACK-2602-root-child-impl.md` | `CTXPACK-2602` | Implement L3d/L3e root-child install — **implemented** |
 | `CTXPACK-2603-root-child-freeze.md` | `CTXPACK-2603` | Freeze / LangGraph closeout — **implemented** |
+| `CTXPACK-4300-habit-five-epic.md` | `CTXPACK-4300` | Phase 53 Set 1 habit five (not CTXPACK-2700; Phase 52 closed) |
+| `CTXPACK-4301-first-tool-telemetry-notes.md` | `CTXPACK-4301` | PARK-S1-2 first-tool + shadow `would_refuse` — **implemented** |
 
 ## 09 — Ephemeral private-plane MCP sessions (TINF)
 
@@ -388,6 +390,8 @@ Duplicates kept for provenance only; prefer the canonical files above.
 | `KERNEL-4200-ultimate-catechism-kernel-epic.md` | Epic charter — five catechism tickets |
 | `KERNEL-4200-research-integration.md` | Gap analysis vs tip + triage |
 | `KERNEL-4200-parking-lot.md` | Total triage for non-five ideas |
-| `KERNEL-4201`…`4205-*-notes.md` | Per-ticket acceptance (pending impl) |
+| `KERNEL-4201`…`4205-*-notes.md` | Per-ticket acceptance (implemented; hang-off) |
+
+Habit five (Phase 53) lives under `08-ctxpack/CTXPACK-4300-*.md`. Phase 52 stays closed.
 
 Doctrine corpus: `08-ctxpack/CTXPACK-pack-first-catechism-3000.md`.

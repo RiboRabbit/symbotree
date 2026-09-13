@@ -7262,3 +7262,107 @@ phases:
           (digest_id_missing alias; cap stays 20). Hang-off KERNEL-4203 implemented.
           mcp_tools_new=0.
         depends_on: [KERNEL-4201, KERNEL-4204]
+
+
+  - id: 53
+    name: Set 1 habit five (pack-first behavior)
+    goal: >
+      Convert pack-first capability into measured habit: first-tool telemetry,
+      omitted-kind histogram, session pack-reuse, would_have_raw_tokens, and a
+      flag-off use_pack_context refuse. Exactly five tickets. Phase 52 KERNEL
+      physics stays closed. No CTXPACK-2700. mcp_tools_new=0. ErrorId cap=20.
+    tickets:
+      - id: CTXPACK-4300
+        title: Habit five epic charter (parking-lot §A → Phase 53)
+        epic: CTXPACK-4300
+        priority: 253
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-4300-habit-five-epic.md,
+            docs/project-files/08-ctxpack/CTXPACK-4300-charter-evidence.json,
+            docs/project-files/19-kernel/KERNEL-4200-parking-lot.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/habit_five_validate.py,
+            python/symbotree_orchestrator/tests/test_habit_five_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/catalog.py,
+          ]
+        notes: >
+          IMPLEMENTED (charter). Phase 53 opened with exactly five habit children.
+          CTXPACK-4301 implemented; 4302–4305 chartered pending. Phase 52
+          next_open empty. Parking-lot §B–§E stay parked. successor prefix
+          CTXPACK-43. mcp_tools_new=0. ErrorId cap stays 20.
+        depends_on: [KERNEL-4203]
+
+      - id: CTXPACK-4301
+        title: first_tool_telemetry (shadow would_refuse included)
+        epic: CTXPACK-4300
+        priority: 254
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-4301-first-tool-telemetry-notes.md,
+            docs/project-files/08-ctxpack/CTXPACK-4301-first-tool-telemetry-evidence.json,
+            crates/symbotree-daemon/src/parse_epoch.rs,
+            crates/symbotree-daemon/src/platform.rs,
+          ]
+        notes: >
+          IMPLEMENTED. First MCP tool per session × tokens-per-goal; would_refuse
+          shadow bit logs the §498 predicate and refuses nothing. Next:
+          CTXPACK-4302 omitted_kinds_histogram. mcp_tools_new=0.
+        depends_on: [CTXPACK-4300]
+
+      - id: CTXPACK-4302
+        title: omitted_kinds_histogram (top-5 kinds + other_count)
+        epic: CTXPACK-4300
+        priority: 255
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-4302-omitted-kinds-histogram-notes.md,
+          ]
+        notes: >
+          CHARTERED. Top-5 omitted Tree-sitter kinds + other_count; no
+          security-name claims. Do not implement in the 4301 PR.
+        depends_on: [CTXPACK-4301]
+
+      - id: CTXPACK-4303
+        title: session_pack_reuse (digest+threshold+schema hit)
+        epic: CTXPACK-4300
+        priority: 256
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-4303-session-pack-reuse-notes.md,
+          ]
+        notes: >
+          CHARTERED. Cache hit on digest_id ‖ cutoff ‖ schema; touch-miss /
+          no-touch-hit. Reuse 4201/4205; do not switch hash algorithm.
+        depends_on: [CTXPACK-4301, KERNEL-4205]
+
+      - id: CTXPACK-4304
+        title: would_have_raw_tokens (one monotone integer)
+        epic: CTXPACK-4300
+        priority: 257
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-4304-would-have-raw-tokens-notes.md,
+          ]
+        notes: >
+          CHARTERED. One session-scoped monotone integer of uncompressed
+          coverage including dropped. Never a prose lecture.
+        depends_on: [CTXPACK-4301]
+
+      - id: CTXPACK-4305
+        title: use_pack_context_refuse (flag-off; ErrorId alias)
+        epic: CTXPACK-4300
+        priority: 258
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-4305-use-pack-context-refuse-notes.md,
+          ]
+        notes: >
+          CHARTERED. Flag-off until 4301 shadow fire-rate is known. Alias
+          capability_denied (no 21st ErrorId). recovery_hint = exact pack_context.
+        depends_on: [CTXPACK-4301, KERNEL-4204]

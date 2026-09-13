@@ -1,0 +1,46 @@
+{
+  "ticket": "CTXPACK-4301",
+  "epic": "CTXPACK-4300",
+  "status": "implemented",
+  "catechism_name": "first_tool_telemetry",
+  "park_id": "PARK-S1-2",
+  "mcp_tools_new": 0,
+  "claim_bound": "first_tool_per_goal_tokens_per_goal_would_refuse_shadow_never_refuses",
+  "acceptance": {
+    "counters_exist": true,
+    "would_refuse_logs_and_does_not_refuse": true,
+    "first_tool_not_overwritten": true,
+    "tokens_per_goal_monotone": true,
+    "no_security_name_claims": true,
+    "error_id_cap": 20,
+    "phase_52_next_open": null,
+    "maturity_pin_rewritten": false,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/parse_epoch.rs",
+    "hooks": [
+      "pack_context_comprehend",
+      "pack_context_edit",
+      "query_ast_node",
+      "dispatch_tool_with_probes"
+    ],
+    "shadow_predicate": "packable AND byte_len > 8192 AND NOT explicit_verbatim AND pack_context_available",
+    "refuse_on_shadow": false
+  },
+  "ponytail": {
+    "ceiling": "process-local session ledger; query stamps default session; ticket 5 still flag-off",
+    "upgrade": "CTXPACK-4302 omitted_kinds_histogram; CTXPACK-4305 flag-off refuse after fire-rate"
+  },
+  "next": "CTXPACK-4302",
+  "verified": {
+    "lib_tests": [
+      "parse_epoch::tests::ctxpack_4301_first_tool_not_overwritten",
+      "parse_epoch::tests::ctxpack_4301_tokens_per_goal_is_monotone",
+      "parse_epoch::tests::ctxpack_4301_would_refuse_shadow_does_not_refuse",
+      "platform::pack_context_tests::ctxpack_4301_first_tool_telemetry_shadow_does_not_refuse",
+      "platform::pack_context_tests::ctxpack_4301_dispatch_first_tool_wins"
+    ],
+    "sigma_weights_load": 0
+  }
+}

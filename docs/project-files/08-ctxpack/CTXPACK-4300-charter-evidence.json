@@ -1,0 +1,22 @@
+{
+  "claim_bound": "habit_five_ok iff phase_52 next_open empty and phase_53 has CTXPACK-4300 plus exactly five children and next_open(53) follows 4301\u21924302\u21924303\u21924304\u21924305 and successor prefix allows CTXPACK-43",
+  "epic": "CTXPACK-4300",
+  "error_id_cap": 20,
+  "errors": [],
+  "implemented_children": [
+    "CTXPACK-4301"
+  ],
+  "mcp_tools_new": 0,
+  "next_open_52": null,
+  "next_open_53": "CTXPACK-4302",
+  "next_open_global": "CTXPACK-4302",
+  "ok": true,
+  "pending_children": [
+    "CTXPACK-4302",
+    "CTXPACK-4303",
+    "CTXPACK-4304",
+    "CTXPACK-4305"
+  ],
+  "phase": 53,
+  "ticket_id": "CTXPACK-4300"
+}

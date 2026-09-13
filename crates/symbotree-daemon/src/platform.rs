@@ -85,9 +85,9 @@ use symbotree_stream::{
 use thiserror::Error;
 
 use crate::parse_epoch::{
-    contract_pack, contract_query, epoch_id, epoch_id_query,
-    note_epoch_path, parse_count, record_parse, stamp_digest_id, stamp_parse_epoch, BoundPath,
-    ParseEpochKey,
+    contract_pack, contract_query, epoch_id, epoch_id_query, note_epoch_path, note_first_tool,
+    note_would_refuse, parse_count, record_parse, shadow_would_refuse_raw,
+    stamp_digest_id, stamp_first_tool_telemetry, stamp_parse_epoch, BoundPath, ParseEpochKey,
 };
 use crate::structured_refuse::{
     apply_path_forbidden_refuse, is_source_path_miss,
@@ -796,6 +796,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     }
     let tokenizer = ApproxCl100kTokenizer;
     let session = req.session_id.as_deref().unwrap_or(DEFAULT_PACK_SESSION);
+    note_first_tool(session, "pack_context");
     let epoch = epoch_id(session, PACK_SCHEMA_PREFIX_REF, threshold);
     let contract = contract_pack("comprehend");
     let mut parse_counts = Vec::with_capacity(paths.len());
@@ -822,6 +823,16 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
                 "unsupported language for path: {path}"
             )));
         }
+        // CTXPACK-4301: shadow only. Ticket 5 will refuse; we never flip `ok`.
+        note_would_refuse(
+            session,
+            shadow_would_refuse_raw(
+                Some(language.as_str()),
+                raw_source.len() as u64,
+                false,
+                true,
+            ),
+        );
 
         let masked = mask_source(&raw_source);
         let masked_digest = NodeHash::from_bytes(masked.text.as_bytes());
@@ -1117,6 +1128,18 @@ fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let masked_text = masked.text.clone();
     let masked_digest = NodeHash::from_bytes(masked_text.as_bytes());
     let session = req.session_id.as_deref().unwrap_or(DEFAULT_PACK_SESSION);
+    note_first_tool(session, "pack_context");
+    // R3 scoped edit is the verbatim oath — not a raw dump. Shadow stays off.
+    let explicit_verbatim = req.hash.as_deref().is_some() && req.node_id.is_some();
+    note_would_refuse(
+        session,
+        shadow_would_refuse_raw(
+            Some(language.as_str()),
+            raw_source.len() as u64,
+            explicit_verbatim,
+            true,
+        ),
+    );
     let edit_threshold = req.threshold.unwrap_or(DEFAULT_PACK_THRESHOLD_PERCENTILE);
     let edit_epoch = epoch_id(session, PACK_SCHEMA_PREFIX_REF, edit_threshold);
     let edit_key = ParseEpochKey::new(
@@ -3366,6 +3389,7 @@ fn try_named_ident_fast_path(
 
 /// MCP `query_ast_node` — parse + hash + CACHE-201 lookup.
 pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> {
+    note_first_tool(DEFAULT_PACK_SESSION, "query_ast_node");
     let path = req.path;
     let has_hash = req
         .hash
@@ -4815,11 +4839,23 @@ pub fn dispatch_tool_with_probes(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_string);
+    let telemetry_session = arguments
+        .get("session_id")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| world_id.clone())
+        .unwrap_or_else(|| "default".to_string());
+    note_first_tool(&telemetry_session, name);
     // UNIFY-2407: snapshot STREAM ingest only on this dispatch so clamp-drop
     // can restore the last delivered pack. Library `pack_context()` is unarmed
     // and still binds immediately. Not a second tokenize; not `on_turn`.
     let mut ingest_guard = crate::world::DispatchStreamIngestGuard::arm();
     let mut result = dispatch_tool_inner(name, arguments, probes)?;
+    if result.get("first_tool_ticket").is_none() {
+        stamp_first_tool_telemetry(&mut result, &telemetry_session);
+    }
     ingest_guard.keep_snapshot();
     // CLOUD-1607: stamp fs_identity on every MCP tool reply before clamp.
     crate::fs_identity::attach_fs_identity(&mut result);
@@ -9220,20 +9256,20 @@ mod pack_context_tests {
         std::fs::write(&file, "def greet():\n    return 1\n").unwrap();
         let path = file.to_string_lossy().into_owned();
         let cache = dir.path().join("digest.db");
-        let session = "kernel-4205-pack";
+        let session = format!("kernel-4205-pack-{}", std::process::id());
 
         let a = pack_context(base_request(
             vec![path.clone()],
             "comprehend",
             &cache,
-            session,
+            &session,
         ))
         .expect("pack a");
         let b = pack_context(base_request(
             vec![path.clone()],
             "comprehend",
             &cache,
-            session,
+            &session,
         ))
         .expect("pack b");
         assert_eq!(a["ok"], true, "{a}");
@@ -9252,7 +9288,7 @@ mod pack_context_tests {
         );
         require_digest_id(&a).expect("stamped digest must pass");
 
-        let mut low = base_request(vec![path], "comprehend", &cache, session);
+        let mut low = base_request(vec![path], "comprehend", &cache, &session);
         low.threshold = Some(40.0);
         let c = pack_context(low).expect("pack threshold 40");
         assert_ne!(
@@ -9406,6 +9442,115 @@ mod pack_context_tests {
             crate::allowlist::ToolAllowlist::parse("all")
                 .unwrap()
                 .allows("execute_ast_surgery")
+        );
+    }
+
+    /// CTXPACK-4301: first tool + tokens; large packable sets shadow bit; still ok.
+    #[test]
+    fn ctxpack_4301_first_tool_telemetry_shadow_does_not_refuse() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let small = dir.path().join("small.py");
+        std::fs::write(&small, "def greet():\n    return 1\n").unwrap();
+        let large = dir.path().join("large.py");
+        let mut body = String::from("def pad():\n");
+        while body.len() <= crate::parse_epoch::RAW_REFUSE_BYTE_FLOOR as usize {
+            body.push_str("    x = 1\n");
+        }
+        std::fs::write(&large, &body).unwrap();
+        let cache = dir.path().join("habit-4301.db");
+        let session = "ctxpack-4301-pack";
+
+        let small_reply = pack_context(base_request(
+            vec![small.to_string_lossy().into_owned()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("small pack");
+        assert_eq!(small_reply["ok"], true, "{small_reply}");
+        assert_eq!(small_reply["first_tool"], "pack_context", "{small_reply}");
+        assert_eq!(small_reply["would_refuse"], false, "{small_reply}");
+        let tokens_after_small = small_reply["tokens_per_goal"].as_u64().unwrap_or(0);
+        assert!(tokens_after_small > 0, "{small_reply}");
+
+        let large_reply = pack_context(base_request(
+            vec![large.to_string_lossy().into_owned()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("large pack");
+        assert_eq!(large_reply["ok"], true, "shadow must not refuse: {large_reply}");
+        assert_eq!(large_reply["first_tool"], "pack_context", "{large_reply}");
+        assert_eq!(large_reply["would_refuse"], true, "{large_reply}");
+        assert!(
+            large_reply["would_refuse_count"].as_u64().unwrap_or(0) >= 1,
+            "{large_reply}"
+        );
+        let tokens_after_large = large_reply["tokens_per_goal"].as_u64().unwrap_or(0);
+        assert!(
+            tokens_after_large >= tokens_after_small,
+            "tokens_per_goal must be monotone: {tokens_after_small} → {tokens_after_large}"
+        );
+        let dumped = large_reply.to_string();
+        assert!(!dumped.contains("CVE"), "{large_reply}");
+        assert!(!dumped.to_ascii_lowercase().contains("vulnerab"), "{large_reply}");
+
+        let q = query_ast_node(QueryAstNodeRequest {
+            path: small.to_string_lossy().into_owned(),
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: Some(dir.path().join("q.db").to_string_lossy().into_owned()),
+        })
+        .expect("query after pack");
+        assert_eq!(q["ok"], true, "{q}");
+        // query stamps the default session; pack session first_tool stays pack_context.
+        assert_eq!(
+            crate::parse_epoch::peek_first_tool(session).as_deref(),
+            Some("pack_context")
+        );
+    }
+
+    #[test]
+    fn ctxpack_4301_dispatch_first_tool_wins() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("greet.py");
+        std::fs::write(&file, "def greet():\n    return 1\n").unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache = dir.path().join("dispatch.db");
+        let session = "ctxpack-4301-dispatch";
+        let pack = dispatch_tool(
+            "pack_context",
+            json!({
+                "paths": [path.clone()],
+                "mode": "comprehend",
+                "cache": cache.to_string_lossy(),
+                "session_id": session,
+            }),
+        )
+        .expect("dispatch pack");
+        assert_eq!(pack["ok"], true, "{pack}");
+        assert_eq!(pack["first_tool"], "pack_context", "{pack}");
+        let q = dispatch_tool(
+            "query_ast_node",
+            json!({
+                "path": path,
+                "name": "greet",
+                "cache": dir.path().join("q2.db").to_string_lossy(),
+                "session_id": session,
+            }),
+        )
+        .expect("dispatch query");
+        assert_eq!(q["ok"], true, "{q}");
+        assert_eq!(
+            crate::parse_epoch::peek_first_tool(session).as_deref(),
+            Some("pack_context"),
+            "second tool must not overwrite first"
         );
     }
 }
