@@ -26,6 +26,7 @@ artifacts; they are grouped here by role and epic ID.
 | 16 | [`15-cognitive/`](15-cognitive/) | Cognitive Architect — living-brain architecture mapping onto WORLD/ENGINE |
 | 17 | [`16-agent-fluency/`](16-agent-fluency/) | Ultimate Agent Fluency — mission + actuation + verify (**Phase 47**) |
 | 18 | [`17-symbodoc/`](17-symbodoc/) | SymboDoc — documentation claim packing (**Phase 48** complete) + cite-span / pack journal (**Phase 49**, open) |
+| 19 | [`19-kernel/`](19-kernel/) | Ultimate Catechism Kernel — Phase 52 (KERNEL-4200 five tickets from Answer sheet) |
 | 19 | [`18-unify/`](18-unify/) | Unified Residual Push + control barriers (UNIFY-2400) — one \((\pi,r)\) operator for rank/roam/evict/soak |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
@@ -379,3 +380,14 @@ Duplicates kept for provenance only; prefer the canonical files above.
 |--------------|-------|
 | `SPEC-SYMBOTREE-2026-V2-MASTER.duplicate.docx` | Identical content to architecture spec |
 | `master-sprint-plan-all-tickets.duplicate.docx` | Identical document text to master sprint plan |
+
+## 19 — Kernel (Phase 52)
+
+| File | Content |
+|------|---------|
+| `KERNEL-4200-ultimate-catechism-kernel-epic.md` | Epic charter — five catechism tickets |
+| `KERNEL-4200-research-integration.md` | Gap analysis vs tip + triage |
+| `KERNEL-4200-parking-lot.md` | Total triage for non-five ideas |
+| `KERNEL-4201`…`4205-*-notes.md` | Per-ticket acceptance (pending impl) |
+
+Doctrine corpus: `08-ctxpack/CTXPACK-pack-first-catechism-3000.md`.

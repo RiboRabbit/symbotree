@@ -28,12 +28,18 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Global catalog empty after Phase 47 fluency PoA close (AGENT-3714).
+    # Global next_open may be a product-asked successor epic (Phase 52 KERNEL-4201).
+    # Empty selection → catalog_closure only when no successor is open.
+    from symbotree_orchestrator.catalog import is_allowed_successor_next_open
+
     state = run_orchestrator(root=root, dry_run=True)
     selected = state.get("selected")
-    assert selected is None
-    assert state.get("done") is True
-    assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+    if selected is None:
+        assert state.get("done") is True
+        assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+    else:
+        assert is_allowed_successor_next_open(selected.get("id"))
+        assert selected["id"].startswith("KERNEL-42")
     # Phase 47 alone has no open work after AGENT-3714 gate_pass.
     state = run_orchestrator(root=root, phase=47, dry_run=True)
     assert state.get("selected") is None

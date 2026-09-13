@@ -12,19 +12,19 @@
   "file_reduction_target": 0.75,
   "ratchet_tolerance": 0.01,
   "overall": {
-    "file_count": 346,
-    "source_tokens": 1037593,
-    "stream_tokens": 33017,
-    "aggregate_reduction_ratio": 0.9681792379092766,
-    "min_reduction_ratio": 0.8961346305548251,
-    "p25_reduction_ratio": 0.9633403282403472,
-    "median_reduction_ratio": 0.9693755274128663,
-    "p75_reduction_ratio": 0.9761316977851007,
-    "max_reduction_ratio": 0.9995066114071443,
+    "file_count": 495,
+    "source_tokens": 1755432,
+    "stream_tokens": 53131,
+    "aggregate_reduction_ratio": 0.9697333761717913,
+    "min_reduction_ratio": 0.8988988988988988,
+    "p25_reduction_ratio": 0.9638291322613357,
+    "median_reduction_ratio": 0.9704628501827041,
+    "p75_reduction_ratio": 0.9766039676220807,
+    "max_reduction_ratio": 0.9999794153972829,
     "worst_files": [
       [
         "python/symbotree_orchestrator/tests/test_catalog.py",
-        0.8961346305548251
+        0.8988988988988988
       ],
       [
         "python/symbotree_orchestrator/tests/test_fleet_isolation.py",
@@ -45,27 +45,71 @@
     ],
     "below_target_count": 0,
     "context_loss_count": 0,
-    "escalated_count": 15,
+    "escalated_count": 18,
     "escalation_cutoffs": {
-      "60": 15
+      "60": 18
     },
     "clamped_count": 0
   },
   "by_language": {
+    "json": {
+      "file_count": 1,
+      "source_tokens": 48580,
+      "stream_tokens": 1,
+      "aggregate_reduction_ratio": 0.9999794153972829,
+      "min_reduction_ratio": 0.9999794153972829,
+      "p25_reduction_ratio": 0.9999794153972829,
+      "median_reduction_ratio": 0.9999794153972829,
+      "p75_reduction_ratio": 0.9999794153972829,
+      "max_reduction_ratio": 0.9999794153972829,
+      "worst_files": [
+        [
+          "crates/symbotree-toolset/data/techniques.json",
+          0.9999794153972829
+        ]
+      ],
+      "below_target_count": 0,
+      "context_loss_count": 0,
+      "escalated_count": 0,
+      "escalation_cutoffs": {},
+      "clamped_count": 0
+    },
+    "markdown": {
+      "file_count": 1,
+      "source_tokens": 552,
+      "stream_tokens": 1,
+      "aggregate_reduction_ratio": 0.9981884057971014,
+      "min_reduction_ratio": 0.9981884057971014,
+      "p25_reduction_ratio": 0.9981884057971014,
+      "median_reduction_ratio": 0.9981884057971014,
+      "p75_reduction_ratio": 0.9981884057971014,
+      "max_reduction_ratio": 0.9981884057971014,
+      "worst_files": [
+        [
+          "python/symbotree_orchestrator/README.md",
+          0.9981884057971014
+        ]
+      ],
+      "below_target_count": 0,
+      "context_loss_count": 0,
+      "escalated_count": 0,
+      "escalation_cutoffs": {},
+      "clamped_count": 0
+    },
     "python": {
-      "file_count": 189,
-      "source_tokens": 371570,
-      "stream_tokens": 9745,
-      "aggregate_reduction_ratio": 0.9737734478025675,
-      "min_reduction_ratio": 0.8961346305548251,
-      "p25_reduction_ratio": 0.9679533867443554,
-      "median_reduction_ratio": 0.9723865877712031,
-      "p75_reduction_ratio": 0.9766454352441614,
-      "max_reduction_ratio": 0.9995066114071443,
+      "file_count": 233,
+      "source_tokens": 500623,
+      "stream_tokens": 12712,
+      "aggregate_reduction_ratio": 0.9746076388819531,
+      "min_reduction_ratio": 0.8988988988988988,
+      "p25_reduction_ratio": 0.9680638722554891,
+      "median_reduction_ratio": 0.9730377471539844,
+      "p75_reduction_ratio": 0.9773359840954274,
+      "max_reduction_ratio": 0.9995173745173745,
       "worst_files": [
         [
           "python/symbotree_orchestrator/tests/test_catalog.py",
-          0.8961346305548251
+          0.8988988988988988
         ],
         [
           "python/symbotree_orchestrator/tests/test_fleet_isolation.py",
@@ -86,22 +130,22 @@
       ],
       "below_target_count": 0,
       "context_loss_count": 0,
-      "escalated_count": 15,
+      "escalated_count": 18,
       "escalation_cutoffs": {
-        "60": 15
+        "60": 18
       },
       "clamped_count": 0
     },
     "rust": {
-      "file_count": 157,
-      "source_tokens": 666023,
-      "stream_tokens": 23272,
-      "aggregate_reduction_ratio": 0.9650582637536541,
+      "file_count": 246,
+      "source_tokens": 1201465,
+      "stream_tokens": 40403,
+      "aggregate_reduction_ratio": 0.9663718876538226,
       "min_reduction_ratio": 0.9369973190348525,
-      "p25_reduction_ratio": 0.9583023082650782,
-      "median_reduction_ratio": 0.9655172413793104,
-      "p75_reduction_ratio": 0.9713215160685977,
-      "max_reduction_ratio": 0.9978704747588626,
+      "p25_reduction_ratio": 0.9601397617671719,
+      "median_reduction_ratio": 0.9669310654396199,
+      "p75_reduction_ratio": 0.9741414014670284,
+      "max_reduction_ratio": 0.9981816441764763,
       "worst_files": [
         [
           "crates/symbotree-stream/src/encode.rs",
@@ -112,12 +156,12 @@
           0.9399819494584838
         ],
         [
-          "crates/symbotree-engine/src/smt/encode.rs",
-          0.9450325732899023
-        ],
-        [
           "crates/symbotree-instrument/src/elf.rs",
           0.9454056132256824
+        ],
+        [
+          "crates/symbotree-engine/src/smt/encode.rs",
+          0.9456652017578905
         ],
         [
           "crates/symbotree-daemon/src/auth.rs",
@@ -129,89 +173,47 @@
       "escalated_count": 0,
       "escalation_cutoffs": {},
       "clamped_count": 0
+    },
+    "toml": {
+      "file_count": 14,
+      "source_tokens": 4212,
+      "stream_tokens": 14,
+      "aggregate_reduction_ratio": 0.99667616334283,
+      "min_reduction_ratio": 0.990990990990991,
+      "p25_reduction_ratio": 0.994269949066214,
+      "median_reduction_ratio": 0.9954511620213382,
+      "p75_reduction_ratio": 0.9965895807874183,
+      "max_reduction_ratio": 0.9991796554552912,
+      "worst_files": [
+        [
+          "crates/symbotree-core/Cargo.toml",
+          0.990990990990991
+        ],
+        [
+          "crates/symbotree-toolset/Cargo.toml",
+          0.9931506849315068
+        ],
+        [
+          "crates/symbotree-stream/Cargo.toml",
+          0.9932885906040269
+        ],
+        [
+          "crates/symbotree-sast/Cargo.toml",
+          0.9941520467836258
+        ],
+        [
+          "crates/symbotree-engine/Cargo.toml",
+          0.9946236559139785
+        ]
+      ],
+      "below_target_count": 0,
+      "context_loss_count": 0,
+      "escalated_count": 0,
+      "escalation_cutoffs": {},
+      "clamped_count": 0
     }
   },
   "excluded": [
-    {
-      "path": "crates/symbotree-bootstrap/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 890
-    },
-    {
-      "path": "crates/symbotree-cache/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 1030
-    },
-    {
-      "path": "crates/symbotree-cli/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 1218
-    },
-    {
-      "path": "crates/symbotree-core/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 515
-    },
-    {
-      "path": "crates/symbotree-daemon/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 2245
-    },
-    {
-      "path": "crates/symbotree-decoder/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 789
-    },
-    {
-      "path": "crates/symbotree-engine/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 740
-    },
-    {
-      "path": "crates/symbotree-instrument/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 832
-    },
-    {
-      "path": "crates/symbotree-parser/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 939
-    },
-    {
-      "path": "crates/symbotree-quant/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 877
-    },
-    {
-      "path": "crates/symbotree-sast/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 667
-    },
-    {
-      "path": "crates/symbotree-stream/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 606
-    },
-    {
-      "path": "crates/symbotree-toolset/Cargo.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 607
-    },
-    {
-      "path": "crates/symbotree-toolset/data/techniques.json",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 183584
-    },
-    {
-      "path": "python/symbotree_orchestrator/README.md",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 2610
-    },
-    {
-      "path": "python/symbotree_orchestrator/pyproject.toml",
-      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
-      "source_bytes": 1036
-    },
     {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/__init__.py",
       "reason": "below the documented MIN_SOURCE_BYTES minimum (512): a reply this small measures its own envelope, not the compression",
@@ -225,6 +227,18 @@
   ],
   "sub_target_files": [],
   "files": [
+    {
+      "path": "crates/symbotree-bootstrap/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 890,
+      "source_tokens": 236,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9957627118644068,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
     {
       "path": "crates/symbotree-bootstrap/src/architect_inventory.rs",
       "language": "rust",
@@ -240,13 +254,13 @@
     {
       "path": "crates/symbotree-bootstrap/src/closed_loop.rs",
       "language": "rust",
-      "source_bytes": 35841,
-      "source_tokens": 7360,
-      "stream_tokens": 286,
-      "reduction_ratio": 0.9611413043478261,
+      "source_bytes": 66385,
+      "source_tokens": 13374,
+      "stream_tokens": 510,
+      "reduction_ratio": 0.961866307761328,
       "context_loss": false,
-      "retained_symbols": 192,
-      "pre_threshold_symbols": 957,
+      "retained_symbols": 338,
+      "pre_threshold_symbols": 1682,
       "clamped": false
     },
     {
@@ -276,10 +290,10 @@
     {
       "path": "crates/symbotree-bootstrap/src/lib.rs",
       "language": "rust",
-      "source_bytes": 4988,
-      "source_tokens": 782,
+      "source_bytes": 5379,
+      "source_tokens": 820,
       "stream_tokens": 5,
-      "reduction_ratio": 0.9936061381074168,
+      "reduction_ratio": 0.9939024390243902,
       "context_loss": false,
       "retained_symbols": 3,
       "pre_threshold_symbols": 15,
@@ -300,10 +314,10 @@
     {
       "path": "crates/symbotree-bootstrap/src/self_host.rs",
       "language": "rust",
-      "source_bytes": 33141,
-      "source_tokens": 6860,
+      "source_bytes": 33223,
+      "source_tokens": 6874,
       "stream_tokens": 255,
-      "reduction_ratio": 0.9628279883381924,
+      "reduction_ratio": 0.9629036950829212,
       "context_loss": false,
       "retained_symbols": 174,
       "pre_threshold_symbols": 862,
@@ -312,10 +326,10 @@
     {
       "path": "crates/symbotree-bootstrap/src/self_optimize.rs",
       "language": "rust",
-      "source_bytes": 38353,
-      "source_tokens": 8176,
+      "source_bytes": 38423,
+      "source_tokens": 8190,
       "stream_tokens": 361,
-      "reduction_ratio": 0.9558463796477495,
+      "reduction_ratio": 0.955921855921856,
       "context_loss": false,
       "retained_symbols": 230,
       "pre_threshold_symbols": 1147,
@@ -336,13 +350,13 @@
     {
       "path": "crates/symbotree-bootstrap/tests/closed_loop.rs",
       "language": "rust",
-      "source_bytes": 7897,
-      "source_tokens": 1978,
-      "stream_tokens": 72,
-      "reduction_ratio": 0.9635995955510617,
+      "source_bytes": 24347,
+      "source_tokens": 5825,
+      "stream_tokens": 197,
+      "reduction_ratio": 0.9661802575107297,
       "context_loss": false,
-      "retained_symbols": 41,
-      "pre_threshold_symbols": 200,
+      "retained_symbols": 113,
+      "pre_threshold_symbols": 523,
       "clamped": false
     },
     {
@@ -406,27 +420,39 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-cache/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 1030,
+      "source_tokens": 226,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.995575221238938,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-cache/src/diff.rs",
       "language": "rust",
-      "source_bytes": 21129,
-      "source_tokens": 5190,
-      "stream_tokens": 189,
-      "reduction_ratio": 0.9635838150289018,
+      "source_bytes": 23242,
+      "source_tokens": 5789,
+      "stream_tokens": 191,
+      "reduction_ratio": 0.9670063914320263,
       "context_loss": false,
-      "retained_symbols": 117,
-      "pre_threshold_symbols": 570,
+      "retained_symbols": 119,
+      "pre_threshold_symbols": 592,
       "clamped": false
     },
     {
       "path": "crates/symbotree-cache/src/lib.rs",
       "language": "rust",
-      "source_bytes": 104147,
-      "source_tokens": 23282,
-      "stream_tokens": 786,
-      "reduction_ratio": 0.9662400137445236,
+      "source_bytes": 114626,
+      "source_tokens": 25695,
+      "stream_tokens": 876,
+      "reduction_ratio": 0.9659077641564506,
       "context_loss": false,
-      "retained_symbols": 497,
-      "pre_threshold_symbols": 2480,
+      "retained_symbols": 554,
+      "pre_threshold_symbols": 2765,
       "clamped": false
     },
     {
@@ -456,10 +482,10 @@
     {
       "path": "crates/symbotree-cache/tests/differential_scan.rs",
       "language": "rust",
-      "source_bytes": 11597,
-      "source_tokens": 3000,
+      "source_bytes": 11672,
+      "source_tokens": 3021,
       "stream_tokens": 88,
-      "reduction_ratio": 0.9706666666666667,
+      "reduction_ratio": 0.9708705726580602,
       "context_loss": false,
       "retained_symbols": 54,
       "pre_threshold_symbols": 267,
@@ -490,15 +516,27 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-cli/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 1218,
+      "source_tokens": 319,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9968652037617555,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-cli/src/main.rs",
       "language": "rust",
-      "source_bytes": 158122,
-      "source_tokens": 29399,
+      "source_bytes": 158161,
+      "source_tokens": 29407,
       "stream_tokens": 927,
-      "reduction_ratio": 0.968468315248818,
+      "reduction_ratio": 0.9684768932567076,
       "context_loss": false,
       "retained_symbols": 652,
-      "pre_threshold_symbols": 3233,
+      "pre_threshold_symbols": 3234,
       "clamped": false
     },
     {
@@ -514,12 +552,24 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-core/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 515,
+      "source_tokens": 111,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.990990990990991,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-core/src/asg.rs",
       "language": "rust",
-      "source_bytes": 8693,
-      "source_tokens": 2084,
+      "source_bytes": 9471,
+      "source_tokens": 2295,
       "stream_tokens": 46,
-      "reduction_ratio": 0.9779270633397313,
+      "reduction_ratio": 0.9799564270152505,
       "context_loss": false,
       "retained_symbols": 28,
       "pre_threshold_symbols": 139,
@@ -540,13 +590,13 @@
     {
       "path": "crates/symbotree-core/src/lib.rs",
       "language": "rust",
-      "source_bytes": 8379,
-      "source_tokens": 2092,
-      "stream_tokens": 46,
-      "reduction_ratio": 0.9780114722753346,
+      "source_bytes": 17668,
+      "source_tokens": 4616,
+      "stream_tokens": 82,
+      "reduction_ratio": 0.9822357019064125,
       "context_loss": false,
-      "retained_symbols": 32,
-      "pre_threshold_symbols": 157,
+      "retained_symbols": 62,
+      "pre_threshold_symbols": 304,
       "clamped": false
     },
     {
@@ -559,6 +609,18 @@
       "context_loss": false,
       "retained_symbols": 103,
       "pre_threshold_symbols": 507,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-core/src/residual.rs",
+      "language": "rust",
+      "source_bytes": 38054,
+      "source_tokens": 10128,
+      "stream_tokens": 270,
+      "reduction_ratio": 0.9733412322274881,
+      "context_loss": false,
+      "retained_symbols": 195,
+      "pre_threshold_symbols": 974,
       "clamped": false
     },
     {
@@ -586,15 +648,51 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-daemon/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 4157,
+      "source_tokens": 1219,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9991796554552912,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/agent_leases.rs",
+      "language": "rust",
+      "source_bytes": 43717,
+      "source_tokens": 9746,
+      "stream_tokens": 406,
+      "reduction_ratio": 0.9583418838497846,
+      "context_loss": false,
+      "retained_symbols": 261,
+      "pre_threshold_symbols": 1304,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/agent_tool_paths.rs",
+      "language": "rust",
+      "source_bytes": 19454,
+      "source_tokens": 4535,
+      "stream_tokens": 91,
+      "reduction_ratio": 0.9799338478500551,
+      "context_loss": false,
+      "retained_symbols": 60,
+      "pre_threshold_symbols": 298,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-daemon/src/allowlist.rs",
       "language": "rust",
-      "source_bytes": 21049,
-      "source_tokens": 4686,
-      "stream_tokens": 100,
-      "reduction_ratio": 0.9786598378147674,
+      "source_bytes": 35472,
+      "source_tokens": 7637,
+      "stream_tokens": 143,
+      "reduction_ratio": 0.9812753699096504,
       "context_loss": false,
-      "retained_symbols": 61,
-      "pre_threshold_symbols": 302,
+      "retained_symbols": 94,
+      "pre_threshold_symbols": 393,
       "clamped": false
     },
     {
@@ -610,6 +708,30 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-daemon/src/bin/agent_lease.rs",
+      "language": "rust",
+      "source_bytes": 6213,
+      "source_tokens": 1297,
+      "stream_tokens": 40,
+      "reduction_ratio": 0.969159599074788,
+      "context_loss": false,
+      "retained_symbols": 27,
+      "pre_threshold_symbols": 133,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bin/bref_fleet_gate.rs",
+      "language": "rust",
+      "source_bytes": 2740,
+      "source_tokens": 667,
+      "stream_tokens": 11,
+      "reduction_ratio": 0.9835082458770614,
+      "context_loss": false,
+      "retained_symbols": 8,
+      "pre_threshold_symbols": 38,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-daemon/src/bin/delivery_channels.rs",
       "language": "rust",
       "source_bytes": 3365,
@@ -619,6 +741,66 @@
       "context_loss": false,
       "retained_symbols": 7,
       "pre_threshold_symbols": 34,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bin/fleet_kpi_gate.rs",
+      "language": "rust",
+      "source_bytes": 4230,
+      "source_tokens": 964,
+      "stream_tokens": 23,
+      "reduction_ratio": 0.9761410788381742,
+      "context_loss": false,
+      "retained_symbols": 16,
+      "pre_threshold_symbols": 78,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bin/fluency_multi_host_soak.rs",
+      "language": "rust",
+      "source_bytes": 8204,
+      "source_tokens": 1496,
+      "stream_tokens": 36,
+      "reduction_ratio": 0.9759358288770054,
+      "context_loss": false,
+      "retained_symbols": 26,
+      "pre_threshold_symbols": 117,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bin/k_agent_eval.rs",
+      "language": "rust",
+      "source_bytes": 3040,
+      "source_tokens": 764,
+      "stream_tokens": 14,
+      "reduction_ratio": 0.981675392670157,
+      "context_loss": false,
+      "retained_symbols": 9,
+      "pre_threshold_symbols": 44,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bin/mission_compiler.rs",
+      "language": "rust",
+      "source_bytes": 8459,
+      "source_tokens": 1807,
+      "stream_tokens": 85,
+      "reduction_ratio": 0.9529607083563918,
+      "context_loss": false,
+      "retained_symbols": 50,
+      "pre_threshold_symbols": 246,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bin/multi_host_soak.rs",
+      "language": "rust",
+      "source_bytes": 5935,
+      "source_tokens": 1311,
+      "stream_tokens": 23,
+      "reduction_ratio": 0.9824561403508771,
+      "context_loss": false,
+      "retained_symbols": 18,
+      "pre_threshold_symbols": 90,
       "clamped": false
     },
     {
@@ -643,6 +825,66 @@
       "context_loss": false,
       "retained_symbols": 14,
       "pre_threshold_symbols": 70,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bin/symbodoc_session_accounting.rs",
+      "language": "rust",
+      "source_bytes": 4052,
+      "source_tokens": 975,
+      "stream_tokens": 15,
+      "reduction_ratio": 0.9846153846153847,
+      "context_loss": false,
+      "retained_symbols": 12,
+      "pre_threshold_symbols": 60,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bin/sync_world_to_tip.rs",
+      "language": "rust",
+      "source_bytes": 2194,
+      "source_tokens": 636,
+      "stream_tokens": 15,
+      "reduction_ratio": 0.9764150943396226,
+      "context_loss": false,
+      "retained_symbols": 9,
+      "pre_threshold_symbols": 45,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bin/task_orchestrator.rs",
+      "language": "rust",
+      "source_bytes": 6204,
+      "source_tokens": 1310,
+      "stream_tokens": 42,
+      "reduction_ratio": 0.9679389312977099,
+      "context_loss": false,
+      "retained_symbols": 28,
+      "pre_threshold_symbols": 136,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bin/world_to_repo_after_merge.rs",
+      "language": "rust",
+      "source_bytes": 2968,
+      "source_tokens": 758,
+      "stream_tokens": 21,
+      "reduction_ratio": 0.9722955145118733,
+      "context_loss": false,
+      "retained_symbols": 12,
+      "pre_threshold_symbols": 60,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/bref_fleet_gate.rs",
+      "language": "rust",
+      "source_bytes": 30763,
+      "source_tokens": 7068,
+      "stream_tokens": 218,
+      "reduction_ratio": 0.9691567628749292,
+      "context_loss": false,
+      "retained_symbols": 137,
+      "pre_threshold_symbols": 677,
       "clamped": false
     },
     {
@@ -684,13 +926,73 @@
     {
       "path": "crates/symbotree-daemon/src/e_infinity_cov.rs",
       "language": "rust",
-      "source_bytes": 17286,
-      "source_tokens": 4214,
-      "stream_tokens": 133,
-      "reduction_ratio": 0.96843853820598,
+      "source_bytes": 33866,
+      "source_tokens": 8024,
+      "stream_tokens": 257,
+      "reduction_ratio": 0.9679710867397806,
       "context_loss": false,
-      "retained_symbols": 82,
-      "pre_threshold_symbols": 407,
+      "retained_symbols": 157,
+      "pre_threshold_symbols": 784,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/engram_ledger.rs",
+      "language": "rust",
+      "source_bytes": 26657,
+      "source_tokens": 6892,
+      "stream_tokens": 312,
+      "reduction_ratio": 0.954730121880441,
+      "context_loss": false,
+      "retained_symbols": 201,
+      "pre_threshold_symbols": 1002,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/engram_meaning.rs",
+      "language": "rust",
+      "source_bytes": 15312,
+      "source_tokens": 3794,
+      "stream_tokens": 132,
+      "reduction_ratio": 0.9652082235108066,
+      "context_loss": false,
+      "retained_symbols": 89,
+      "pre_threshold_symbols": 441,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/engram_replay.rs",
+      "language": "rust",
+      "source_bytes": 23353,
+      "source_tokens": 5607,
+      "stream_tokens": 213,
+      "reduction_ratio": 0.962011771000535,
+      "context_loss": false,
+      "retained_symbols": 137,
+      "pre_threshold_symbols": 640,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/fleet_kpi_gate.rs",
+      "language": "rust",
+      "source_bytes": 37119,
+      "source_tokens": 7731,
+      "stream_tokens": 314,
+      "reduction_ratio": 0.9593842969861596,
+      "context_loss": false,
+      "retained_symbols": 202,
+      "pre_threshold_symbols": 850,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/fluency_multi_host_soak.rs",
+      "language": "rust",
+      "source_bytes": 25635,
+      "source_tokens": 5040,
+      "stream_tokens": 190,
+      "reduction_ratio": 0.9623015873015873,
+      "context_loss": false,
+      "retained_symbols": 113,
+      "pre_threshold_symbols": 563,
       "clamped": false
     },
     {
@@ -708,25 +1010,37 @@
     {
       "path": "crates/symbotree-daemon/src/homeostasis.rs",
       "language": "rust",
-      "source_bytes": 27705,
-      "source_tokens": 6041,
-      "stream_tokens": 174,
-      "reduction_ratio": 0.9711968217182586,
+      "source_bytes": 41009,
+      "source_tokens": 9283,
+      "stream_tokens": 230,
+      "reduction_ratio": 0.9752235268770871,
       "context_loss": false,
-      "retained_symbols": 125,
-      "pre_threshold_symbols": 613,
+      "retained_symbols": 164,
+      "pre_threshold_symbols": 812,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/k_agent_eval.rs",
+      "language": "rust",
+      "source_bytes": 20745,
+      "source_tokens": 5097,
+      "stream_tokens": 140,
+      "reduction_ratio": 0.9725328624681185,
+      "context_loss": false,
+      "retained_symbols": 92,
+      "pre_threshold_symbols": 459,
       "clamped": false
     },
     {
       "path": "crates/symbotree-daemon/src/lib.rs",
       "language": "rust",
-      "source_bytes": 5804,
-      "source_tokens": 1059,
-      "stream_tokens": 11,
-      "reduction_ratio": 0.9896128423040604,
+      "source_bytes": 6562,
+      "source_tokens": 1206,
+      "stream_tokens": 21,
+      "reduction_ratio": 0.9825870646766169,
       "context_loss": false,
-      "retained_symbols": 6,
-      "pre_threshold_symbols": 30,
+      "retained_symbols": 11,
+      "pre_threshold_symbols": 55,
       "clamped": false
     },
     {
@@ -744,25 +1058,61 @@
     {
       "path": "crates/symbotree-daemon/src/mcp.rs",
       "language": "rust",
-      "source_bytes": 42551,
-      "source_tokens": 7983,
-      "stream_tokens": 17,
-      "reduction_ratio": 0.9978704747588626,
+      "source_bytes": 56011,
+      "source_tokens": 10449,
+      "stream_tokens": 19,
+      "reduction_ratio": 0.9981816441764763,
       "context_loss": false,
-      "retained_symbols": 12,
-      "pre_threshold_symbols": 57,
+      "retained_symbols": 13,
+      "pre_threshold_symbols": 63,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "language": "rust",
+      "source_bytes": 210924,
+      "source_tokens": 46459,
+      "stream_tokens": 1176,
+      "reduction_ratio": 0.9746873587464215,
+      "context_loss": false,
+      "retained_symbols": 779,
+      "pre_threshold_symbols": 3895,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/mission_q.rs",
+      "language": "rust",
+      "source_bytes": 15360,
+      "source_tokens": 3954,
+      "stream_tokens": 183,
+      "reduction_ratio": 0.9537177541729894,
+      "context_loss": false,
+      "retained_symbols": 113,
+      "pre_threshold_symbols": 563,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/multi_host_soak.rs",
+      "language": "rust",
+      "source_bytes": 25637,
+      "source_tokens": 5490,
+      "stream_tokens": 172,
+      "reduction_ratio": 0.9686703096539162,
+      "context_loss": false,
+      "retained_symbols": 112,
+      "pre_threshold_symbols": 541,
       "clamped": false
     },
     {
       "path": "crates/symbotree-daemon/src/online_plasticity.rs",
       "language": "rust",
-      "source_bytes": 77074,
-      "source_tokens": 16663,
-      "stream_tokens": 586,
-      "reduction_ratio": 0.9648322630978815,
+      "source_bytes": 127292,
+      "source_tokens": 26827,
+      "stream_tokens": 881,
+      "reduction_ratio": 0.96715995079584,
       "context_loss": false,
-      "retained_symbols": 389,
-      "pre_threshold_symbols": 1945,
+      "retained_symbols": 582,
+      "pre_threshold_symbols": 2909,
       "clamped": false
     },
     {
@@ -778,15 +1128,39 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-daemon/src/pack_reply_journal.rs",
+      "language": "rust",
+      "source_bytes": 20483,
+      "source_tokens": 5309,
+      "stream_tokens": 199,
+      "reduction_ratio": 0.9625164814466001,
+      "context_loss": false,
+      "retained_symbols": 122,
+      "pre_threshold_symbols": 606,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/peg.rs",
+      "language": "rust",
+      "source_bytes": 27420,
+      "source_tokens": 6934,
+      "stream_tokens": 267,
+      "reduction_ratio": 0.9614940871070089,
+      "context_loss": false,
+      "retained_symbols": 179,
+      "pre_threshold_symbols": 869,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-daemon/src/platform.rs",
       "language": "rust",
-      "source_bytes": 199162,
-      "source_tokens": 44051,
-      "stream_tokens": 1368,
-      "reduction_ratio": 0.9689450863771537,
+      "source_bytes": 343380,
+      "source_tokens": 75129,
+      "stream_tokens": 2202,
+      "reduction_ratio": 0.9706904124905164,
       "context_loss": false,
-      "retained_symbols": 884,
-      "pre_threshold_symbols": 4419,
+      "retained_symbols": 1444,
+      "pre_threshold_symbols": 7220,
       "clamped": false
     },
     {
@@ -814,6 +1188,18 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-daemon/src/residual_roam.rs",
+      "language": "rust",
+      "source_bytes": 14098,
+      "source_tokens": 3751,
+      "stream_tokens": 116,
+      "reduction_ratio": 0.9690749133564383,
+      "context_loss": false,
+      "retained_symbols": 75,
+      "pre_threshold_symbols": 364,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-daemon/src/server.rs",
       "language": "rust",
       "source_bytes": 21909,
@@ -838,39 +1224,303 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-daemon/src/span_clamp.rs",
+      "language": "rust",
+      "source_bytes": 8647,
+      "source_tokens": 2119,
+      "stream_tokens": 70,
+      "reduction_ratio": 0.9669655497876357,
+      "context_loss": false,
+      "retained_symbols": 49,
+      "pre_threshold_symbols": 241,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/structured_refuse.rs",
+      "language": "rust",
+      "source_bytes": 31173,
+      "source_tokens": 7021,
+      "stream_tokens": 158,
+      "reduction_ratio": 0.9774960831790344,
+      "context_loss": false,
+      "retained_symbols": 96,
+      "pre_threshold_symbols": 457,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/symbodoc.rs",
+      "language": "rust",
+      "source_bytes": 57594,
+      "source_tokens": 14452,
+      "stream_tokens": 483,
+      "reduction_ratio": 0.9665790202048159,
+      "context_loss": false,
+      "retained_symbols": 308,
+      "pre_threshold_symbols": 1537,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/symbodoc_edge_poa.rs",
+      "language": "rust",
+      "source_bytes": 29533,
+      "source_tokens": 6711,
+      "stream_tokens": 217,
+      "reduction_ratio": 0.9676650275666816,
+      "context_loss": false,
+      "retained_symbols": 129,
+      "pre_threshold_symbols": 616,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/symbodoc_session.rs",
+      "language": "rust",
+      "source_bytes": 43783,
+      "source_tokens": 9028,
+      "stream_tokens": 439,
+      "reduction_ratio": 0.9513735046521932,
+      "context_loss": false,
+      "retained_symbols": 266,
+      "pre_threshold_symbols": 1323,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/task_algebra_suite.rs",
+      "language": "rust",
+      "source_bytes": 31152,
+      "source_tokens": 7703,
+      "stream_tokens": 182,
+      "reduction_ratio": 0.9763728417499675,
+      "context_loss": false,
+      "retained_symbols": 116,
+      "pre_threshold_symbols": 578,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/task_orchestrator.rs",
+      "language": "rust",
+      "source_bytes": 32029,
+      "source_tokens": 6765,
+      "stream_tokens": 234,
+      "reduction_ratio": 0.9654101995565411,
+      "context_loss": false,
+      "retained_symbols": 149,
+      "pre_threshold_symbols": 744,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/team_fluency.rs",
+      "language": "rust",
+      "source_bytes": 25884,
+      "source_tokens": 5921,
+      "stream_tokens": 239,
+      "reduction_ratio": 0.9596351967573045,
+      "context_loss": false,
+      "retained_symbols": 162,
+      "pre_threshold_symbols": 762,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/ultimate_fluency_poa.rs",
+      "language": "rust",
+      "source_bytes": 16073,
+      "source_tokens": 3866,
+      "stream_tokens": 167,
+      "reduction_ratio": 0.9568028970512157,
+      "context_loss": false,
+      "retained_symbols": 104,
+      "pre_threshold_symbols": 496,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-daemon/src/workspace_fs.rs",
       "language": "rust",
-      "source_bytes": 45933,
-      "source_tokens": 11040,
-      "stream_tokens": 509,
-      "reduction_ratio": 0.9538949275362318,
+      "source_bytes": 50626,
+      "source_tokens": 12192,
+      "stream_tokens": 539,
+      "reduction_ratio": 0.9557906824146981,
       "context_loss": false,
-      "retained_symbols": 337,
-      "pre_threshold_symbols": 1678,
+      "retained_symbols": 358,
+      "pre_threshold_symbols": 1786,
       "clamped": false
     },
     {
       "path": "crates/symbotree-daemon/src/world.rs",
       "language": "rust",
-      "source_bytes": 185893,
-      "source_tokens": 42613,
-      "stream_tokens": 1593,
-      "reduction_ratio": 0.9626170417478235,
+      "source_bytes": 375876,
+      "source_tokens": 85868,
+      "stream_tokens": 3040,
+      "reduction_ratio": 0.9645968230306983,
       "context_loss": false,
-      "retained_symbols": 1025,
-      "pre_threshold_symbols": 5113,
+      "retained_symbols": 1863,
+      "pre_threshold_symbols": 9311,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/world_commit.rs",
+      "language": "rust",
+      "source_bytes": 55822,
+      "source_tokens": 13118,
+      "stream_tokens": 568,
+      "reduction_ratio": 0.9567007165726482,
+      "context_loss": false,
+      "retained_symbols": 349,
+      "pre_threshold_symbols": 1743,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3702_mission_compiler.rs",
+      "language": "rust",
+      "source_bytes": 2782,
+      "source_tokens": 704,
+      "stream_tokens": 25,
+      "reduction_ratio": 0.9644886363636364,
+      "context_loss": false,
+      "retained_symbols": 15,
+      "pre_threshold_symbols": 61,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3703_playbook_harness.rs",
+      "language": "rust",
+      "source_bytes": 6175,
+      "source_tokens": 1546,
+      "stream_tokens": 43,
+      "reduction_ratio": 0.9721862871927555,
+      "context_loss": false,
+      "retained_symbols": 24,
+      "pre_threshold_symbols": 99,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3705_greenfield.rs",
+      "language": "rust",
+      "source_bytes": 12621,
+      "source_tokens": 3160,
+      "stream_tokens": 111,
+      "reduction_ratio": 0.964873417721519,
+      "context_loss": false,
+      "retained_symbols": 61,
+      "pre_threshold_symbols": 297,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3707_media_adapter.rs",
+      "language": "rust",
+      "source_bytes": 7515,
+      "source_tokens": 1857,
+      "stream_tokens": 48,
+      "reduction_ratio": 0.9741518578352181,
+      "context_loss": false,
+      "retained_symbols": 29,
+      "pre_threshold_symbols": 145,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3709_verify_on_apply.rs",
+      "language": "rust",
+      "source_bytes": 6574,
+      "source_tokens": 1673,
+      "stream_tokens": 53,
+      "reduction_ratio": 0.968320382546324,
+      "context_loss": false,
+      "retained_symbols": 31,
+      "pre_threshold_symbols": 152,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3711_offline_q_sigma.rs",
+      "language": "rust",
+      "source_bytes": 3603,
+      "source_tokens": 853,
+      "stream_tokens": 30,
+      "reduction_ratio": 0.9648300117233294,
+      "context_loss": false,
+      "retained_symbols": 18,
+      "pre_threshold_symbols": 76,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3712_multi_host_fluency.rs",
+      "language": "rust",
+      "source_bytes": 6082,
+      "source_tokens": 1248,
+      "stream_tokens": 32,
+      "reduction_ratio": 0.9743589743589743,
+      "context_loss": false,
+      "retained_symbols": 20,
+      "pre_threshold_symbols": 100,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3713_task_algebra_suite.rs",
+      "language": "rust",
+      "source_bytes": 2566,
+      "source_tokens": 737,
+      "stream_tokens": 17,
+      "reduction_ratio": 0.9769335142469471,
+      "context_loss": false,
+      "retained_symbols": 11,
+      "pre_threshold_symbols": 53,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3714_ultimate_fluency_poa.rs",
+      "language": "rust",
+      "source_bytes": 2461,
+      "source_tokens": 585,
+      "stream_tokens": 16,
+      "reduction_ratio": 0.9726495726495726,
+      "context_loss": false,
+      "retained_symbols": 10,
+      "pre_threshold_symbols": 50,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3717_fluency_continue.rs",
+      "language": "rust",
+      "source_bytes": 2529,
+      "source_tokens": 653,
+      "stream_tokens": 16,
+      "reduction_ratio": 0.9754977029096478,
+      "context_loss": false,
+      "retained_symbols": 9,
+      "pre_threshold_symbols": 43,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3718_fluency_named_miss.rs",
+      "language": "rust",
+      "source_bytes": 3103,
+      "source_tokens": 777,
+      "stream_tokens": 18,
+      "reduction_ratio": 0.9768339768339769,
+      "context_loss": false,
+      "retained_symbols": 10,
+      "pre_threshold_symbols": 47,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/agent_3722_lovability_suite.rs",
+      "language": "rust",
+      "source_bytes": 2190,
+      "source_tokens": 540,
+      "stream_tokens": 12,
+      "reduction_ratio": 0.9777777777777777,
+      "context_loss": false,
+      "retained_symbols": 7,
+      "pre_threshold_symbols": 31,
       "clamped": false
     },
     {
       "path": "crates/symbotree-daemon/tests/daemon_rpc.rs",
       "language": "rust",
-      "source_bytes": 34306,
-      "source_tokens": 8949,
-      "stream_tokens": 251,
-      "reduction_ratio": 0.9719521734271985,
+      "source_bytes": 39313,
+      "source_tokens": 10180,
+      "stream_tokens": 275,
+      "reduction_ratio": 0.9729862475442044,
       "context_loss": false,
-      "retained_symbols": 152,
-      "pre_threshold_symbols": 755,
+      "retained_symbols": 165,
+      "pre_threshold_symbols": 822,
       "clamped": false
     },
     {
@@ -898,6 +1548,186 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-daemon/tests/symbodoc_3810_poa.rs",
+      "language": "rust",
+      "source_bytes": 4386,
+      "source_tokens": 1015,
+      "stream_tokens": 23,
+      "reduction_ratio": 0.9773399014778326,
+      "context_loss": false,
+      "retained_symbols": 16,
+      "pre_threshold_symbols": 76,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs",
+      "language": "rust",
+      "source_bytes": 18251,
+      "source_tokens": 4692,
+      "stream_tokens": 139,
+      "reduction_ratio": 0.9703751065643649,
+      "context_loss": false,
+      "retained_symbols": 88,
+      "pre_threshold_symbols": 436,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/symbodoc_session_accounting.rs",
+      "language": "rust",
+      "source_bytes": 4772,
+      "source_tokens": 1273,
+      "stream_tokens": 47,
+      "reduction_ratio": 0.9630793401413983,
+      "context_loss": false,
+      "retained_symbols": 28,
+      "pre_threshold_symbols": 122,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_3605_agent_leases.rs",
+      "language": "rust",
+      "source_bytes": 10916,
+      "source_tokens": 2538,
+      "stream_tokens": 68,
+      "reduction_ratio": 0.9732072498029944,
+      "context_loss": false,
+      "retained_symbols": 38,
+      "pre_threshold_symbols": 186,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_3606_orchestrator.rs",
+      "language": "rust",
+      "source_bytes": 10967,
+      "source_tokens": 2439,
+      "stream_tokens": 58,
+      "reduction_ratio": 0.976219762197622,
+      "context_loss": false,
+      "retained_symbols": 35,
+      "pre_threshold_symbols": 175,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_3607_multi_host_soak.rs",
+      "language": "rust",
+      "source_bytes": 4985,
+      "source_tokens": 1188,
+      "stream_tokens": 34,
+      "reduction_ratio": 0.9713804713804713,
+      "context_loss": false,
+      "retained_symbols": 22,
+      "pre_threshold_symbols": 94,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_3608_fleet_kpi_gate.rs",
+      "language": "rust",
+      "source_bytes": 4933,
+      "source_tokens": 1035,
+      "stream_tokens": 26,
+      "reduction_ratio": 0.9748792270531401,
+      "context_loss": false,
+      "retained_symbols": 16,
+      "pre_threshold_symbols": 66,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_4002_engram_ledger.rs",
+      "language": "rust",
+      "source_bytes": 20554,
+      "source_tokens": 5305,
+      "stream_tokens": 182,
+      "reduction_ratio": 0.9656927426955703,
+      "context_loss": false,
+      "retained_symbols": 101,
+      "pre_threshold_symbols": 503,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_4003_engram_replay.rs",
+      "language": "rust",
+      "source_bytes": 19523,
+      "source_tokens": 5165,
+      "stream_tokens": 190,
+      "reduction_ratio": 0.9632139399806389,
+      "context_loss": false,
+      "retained_symbols": 109,
+      "pre_threshold_symbols": 543,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_4004_peg.rs",
+      "language": "rust",
+      "source_bytes": 22841,
+      "source_tokens": 5914,
+      "stream_tokens": 197,
+      "reduction_ratio": 0.966689212039229,
+      "context_loss": false,
+      "retained_symbols": 114,
+      "pre_threshold_symbols": 570,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_4005_team_fluency.rs",
+      "language": "rust",
+      "source_bytes": 25398,
+      "source_tokens": 6312,
+      "stream_tokens": 118,
+      "reduction_ratio": 0.9813054499366286,
+      "context_loss": false,
+      "retained_symbols": 76,
+      "pre_threshold_symbols": 380,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_4006_engram_meaning.rs",
+      "language": "rust",
+      "source_bytes": 21157,
+      "source_tokens": 5373,
+      "stream_tokens": 173,
+      "reduction_ratio": 0.9678019728270985,
+      "context_loss": false,
+      "retained_symbols": 98,
+      "pre_threshold_symbols": 487,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_4007_k_agent_eval.rs",
+      "language": "rust",
+      "source_bytes": 20086,
+      "source_tokens": 5121,
+      "stream_tokens": 154,
+      "reduction_ratio": 0.9699277484866237,
+      "context_loss": false,
+      "retained_symbols": 88,
+      "pre_threshold_symbols": 438,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/tests/world_4008_bref_fleet_gate.rs",
+      "language": "rust",
+      "source_bytes": 20757,
+      "source_tokens": 5259,
+      "stream_tokens": 160,
+      "reduction_ratio": 0.9695759650123598,
+      "context_loss": false,
+      "retained_symbols": 93,
+      "pre_threshold_symbols": 462,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 821,
+      "source_tokens": 214,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9953271028037384,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-decoder/src/admit.rs",
       "language": "rust",
       "source_bytes": 3095,
@@ -910,27 +1740,39 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-decoder/src/ast_splice.rs",
+      "language": "rust",
+      "source_bytes": 23737,
+      "source_tokens": 5490,
+      "stream_tokens": 222,
+      "reduction_ratio": 0.9595628415300547,
+      "context_loss": false,
+      "retained_symbols": 150,
+      "pre_threshold_symbols": 749,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-decoder/src/codegen.rs",
       "language": "rust",
-      "source_bytes": 30943,
-      "source_tokens": 8123,
-      "stream_tokens": 177,
-      "reduction_ratio": 0.9782100209282285,
+      "source_bytes": 44771,
+      "source_tokens": 11760,
+      "stream_tokens": 296,
+      "reduction_ratio": 0.9748299319727891,
       "context_loss": false,
-      "retained_symbols": 123,
-      "pre_threshold_symbols": 611,
+      "retained_symbols": 201,
+      "pre_threshold_symbols": 996,
       "clamped": false
     },
     {
       "path": "crates/symbotree-decoder/src/compile.rs",
       "language": "rust",
-      "source_bytes": 7128,
-      "source_tokens": 1901,
-      "stream_tokens": 86,
-      "reduction_ratio": 0.9547606522882693,
+      "source_bytes": 8418,
+      "source_tokens": 2269,
+      "stream_tokens": 94,
+      "reduction_ratio": 0.9585720581754077,
       "context_loss": false,
-      "retained_symbols": 55,
-      "pre_threshold_symbols": 274,
+      "retained_symbols": 61,
+      "pre_threshold_symbols": 302,
       "clamped": false
     },
     {
@@ -946,39 +1788,63 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-decoder/src/greenfield.rs",
+      "language": "rust",
+      "source_bytes": 13255,
+      "source_tokens": 3071,
+      "stream_tokens": 107,
+      "reduction_ratio": 0.9651579290133507,
+      "context_loss": false,
+      "retained_symbols": 71,
+      "pre_threshold_symbols": 338,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-decoder/src/intent.rs",
       "language": "rust",
-      "source_bytes": 6139,
-      "source_tokens": 1412,
-      "stream_tokens": 62,
-      "reduction_ratio": 0.9560906515580736,
+      "source_bytes": 6466,
+      "source_tokens": 1492,
+      "stream_tokens": 65,
+      "reduction_ratio": 0.9564343163538874,
       "context_loss": false,
-      "retained_symbols": 42,
-      "pre_threshold_symbols": 208,
+      "retained_symbols": 44,
+      "pre_threshold_symbols": 217,
       "clamped": false
     },
     {
       "path": "crates/symbotree-decoder/src/lib.rs",
       "language": "rust",
-      "source_bytes": 14689,
-      "source_tokens": 2731,
-      "stream_tokens": 92,
-      "reduction_ratio": 0.9663127059685097,
+      "source_bytes": 17139,
+      "source_tokens": 3025,
+      "stream_tokens": 100,
+      "reduction_ratio": 0.9669421487603306,
       "context_loss": false,
-      "retained_symbols": 60,
-      "pre_threshold_symbols": 297,
+      "retained_symbols": 64,
+      "pre_threshold_symbols": 307,
       "clamped": false
     },
     {
       "path": "crates/symbotree-decoder/src/localize.rs",
       "language": "rust",
-      "source_bytes": 6439,
-      "source_tokens": 1538,
-      "stream_tokens": 77,
-      "reduction_ratio": 0.9499349804941483,
+      "source_bytes": 7406,
+      "source_tokens": 1716,
+      "stream_tokens": 81,
+      "reduction_ratio": 0.9527972027972028,
       "context_loss": false,
-      "retained_symbols": 56,
-      "pre_threshold_symbols": 279,
+      "retained_symbols": 58,
+      "pre_threshold_symbols": 288,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/media_adapter.rs",
+      "language": "rust",
+      "source_bytes": 62749,
+      "source_tokens": 14898,
+      "stream_tokens": 532,
+      "reduction_ratio": 0.9642905087931266,
+      "context_loss": false,
+      "retained_symbols": 375,
+      "pre_threshold_symbols": 1872,
       "clamped": false
     },
     {
@@ -996,13 +1862,121 @@
     {
       "path": "crates/symbotree-decoder/src/surgery.rs",
       "language": "rust",
-      "source_bytes": 21034,
-      "source_tokens": 4463,
-      "stream_tokens": 188,
-      "reduction_ratio": 0.957875868250056,
+      "source_bytes": 21542,
+      "source_tokens": 4567,
+      "stream_tokens": 190,
+      "reduction_ratio": 0.9583971972848697,
       "context_loss": false,
-      "retained_symbols": 121,
-      "pre_threshold_symbols": 599,
+      "retained_symbols": 123,
+      "pre_threshold_symbols": 611,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/symbodoc/budget.rs",
+      "language": "rust",
+      "source_bytes": 5456,
+      "source_tokens": 1580,
+      "stream_tokens": 48,
+      "reduction_ratio": 0.9696202531645569,
+      "context_loss": false,
+      "retained_symbols": 29,
+      "pre_threshold_symbols": 145,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/symbodoc/cache.rs",
+      "language": "rust",
+      "source_bytes": 13036,
+      "source_tokens": 2923,
+      "stream_tokens": 141,
+      "reduction_ratio": 0.9517618884707493,
+      "context_loss": false,
+      "retained_symbols": 89,
+      "pre_threshold_symbols": 434,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/symbodoc/claim.rs",
+      "language": "rust",
+      "source_bytes": 9049,
+      "source_tokens": 2196,
+      "stream_tokens": 82,
+      "reduction_ratio": 0.9626593806921676,
+      "context_loss": false,
+      "retained_symbols": 52,
+      "pre_threshold_symbols": 255,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/symbodoc/conflict.rs",
+      "language": "rust",
+      "source_bytes": 40212,
+      "source_tokens": 10685,
+      "stream_tokens": 444,
+      "reduction_ratio": 0.9584464202152551,
+      "context_loss": false,
+      "retained_symbols": 303,
+      "pre_threshold_symbols": 1501,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/symbodoc/freshness.rs",
+      "language": "rust",
+      "source_bytes": 24564,
+      "source_tokens": 6568,
+      "stream_tokens": 194,
+      "reduction_ratio": 0.9704628501827041,
+      "context_loss": false,
+      "retained_symbols": 123,
+      "pre_threshold_symbols": 611,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/symbodoc/hess.rs",
+      "language": "rust",
+      "source_bytes": 10398,
+      "source_tokens": 2490,
+      "stream_tokens": 100,
+      "reduction_ratio": 0.9598393574297188,
+      "context_loss": false,
+      "retained_symbols": 63,
+      "pre_threshold_symbols": 309,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/symbodoc/ingress.rs",
+      "language": "rust",
+      "source_bytes": 12479,
+      "source_tokens": 2873,
+      "stream_tokens": 116,
+      "reduction_ratio": 0.9596240863209189,
+      "context_loss": false,
+      "retained_symbols": 89,
+      "pre_threshold_symbols": 445,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/symbodoc/mod.rs",
+      "language": "rust",
+      "source_bytes": 2509,
+      "source_tokens": 413,
+      "stream_tokens": 7,
+      "reduction_ratio": 0.9830508474576272,
+      "context_loss": false,
+      "retained_symbols": 4,
+      "pre_threshold_symbols": 17,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/symbodoc/pack.rs",
+      "language": "rust",
+      "source_bytes": 46688,
+      "source_tokens": 11744,
+      "stream_tokens": 497,
+      "reduction_ratio": 0.9576805177111717,
+      "context_loss": false,
+      "retained_symbols": 314,
+      "pre_threshold_symbols": 1565,
       "clamped": false
     },
     {
@@ -1027,6 +2001,42 @@
       "context_loss": false,
       "retained_symbols": 112,
       "pre_threshold_symbols": 549,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/src/verify_bundle.rs",
+      "language": "rust",
+      "source_bytes": 29556,
+      "source_tokens": 6126,
+      "stream_tokens": 195,
+      "reduction_ratio": 0.9681684622918707,
+      "context_loss": false,
+      "retained_symbols": 130,
+      "pre_threshold_symbols": 647,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/tests/agent_3704_kind_catalog.rs",
+      "language": "rust",
+      "source_bytes": 13294,
+      "source_tokens": 3283,
+      "stream_tokens": 56,
+      "reduction_ratio": 0.9829424307036247,
+      "context_loss": false,
+      "retained_symbols": 39,
+      "pre_threshold_symbols": 193,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-decoder/tests/agent_3706_ast_splice.rs",
+      "language": "rust",
+      "source_bytes": 10244,
+      "source_tokens": 2668,
+      "stream_tokens": 72,
+      "reduction_ratio": 0.9730134932533733,
+      "context_loss": false,
+      "retained_symbols": 49,
+      "pre_threshold_symbols": 241,
       "clamped": false
     },
     {
@@ -1126,6 +2136,18 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-decoder/tests/span_ratio_measure.rs",
+      "language": "rust",
+      "source_bytes": 8648,
+      "source_tokens": 2377,
+      "stream_tokens": 82,
+      "reduction_ratio": 0.9655027345393353,
+      "context_loss": false,
+      "retained_symbols": 51,
+      "pre_threshold_symbols": 251,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-decoder/tests/strict_fidelity.rs",
       "language": "rust",
       "source_bytes": 9501,
@@ -1186,6 +2208,18 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-engine/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 740,
+      "source_tokens": 186,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9946236559139785,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-engine/src/attention.rs",
       "language": "rust",
       "source_bytes": 6611,
@@ -1200,25 +2234,25 @@
     {
       "path": "crates/symbotree-engine/src/backend.rs",
       "language": "rust",
-      "source_bytes": 14645,
-      "source_tokens": 3005,
-      "stream_tokens": 119,
-      "reduction_ratio": 0.9603993344425956,
+      "source_bytes": 15060,
+      "source_tokens": 3091,
+      "stream_tokens": 121,
+      "reduction_ratio": 0.9608540925266904,
       "context_loss": false,
-      "retained_symbols": 81,
-      "pre_threshold_symbols": 399,
+      "retained_symbols": 83,
+      "pre_threshold_symbols": 411,
       "clamped": false
     },
     {
       "path": "crates/symbotree-engine/src/constrained/decode.rs",
       "language": "rust",
-      "source_bytes": 16175,
-      "source_tokens": 3130,
-      "stream_tokens": 145,
-      "reduction_ratio": 0.9536741214057508,
+      "source_bytes": 16427,
+      "source_tokens": 3181,
+      "stream_tokens": 146,
+      "reduction_ratio": 0.9541024834957561,
       "context_loss": false,
-      "retained_symbols": 96,
-      "pre_threshold_symbols": 476,
+      "retained_symbols": 97,
+      "pre_threshold_symbols": 483,
       "clamped": false
     },
     {
@@ -1248,13 +2282,13 @@
     {
       "path": "crates/symbotree-engine/src/constrained/schema.rs",
       "language": "rust",
-      "source_bytes": 7781,
-      "source_tokens": 1730,
-      "stream_tokens": 71,
-      "reduction_ratio": 0.9589595375722544,
+      "source_bytes": 8005,
+      "source_tokens": 1776,
+      "stream_tokens": 73,
+      "reduction_ratio": 0.9588963963963963,
       "context_loss": false,
-      "retained_symbols": 49,
-      "pre_threshold_symbols": 238,
+      "retained_symbols": 50,
+      "pre_threshold_symbols": 243,
       "clamped": false
     },
     {
@@ -1344,13 +2378,13 @@
     {
       "path": "crates/symbotree-engine/src/smt/bmc.rs",
       "language": "rust",
-      "source_bytes": 16892,
-      "source_tokens": 3667,
+      "source_bytes": 16940,
+      "source_tokens": 3679,
       "stream_tokens": 120,
-      "reduction_ratio": 0.9672757022088901,
+      "reduction_ratio": 0.9673824408806742,
       "context_loss": false,
       "retained_symbols": 86,
-      "pre_threshold_symbols": 398,
+      "pre_threshold_symbols": 400,
       "clamped": false
     },
     {
@@ -1368,13 +2402,13 @@
     {
       "path": "crates/symbotree-engine/src/smt/encode.rs",
       "language": "rust",
-      "source_bytes": 11938,
-      "source_tokens": 2456,
-      "stream_tokens": 135,
-      "reduction_ratio": 0.9450325732899023,
+      "source_bytes": 12160,
+      "source_tokens": 2503,
+      "stream_tokens": 136,
+      "reduction_ratio": 0.9456652017578905,
       "context_loss": false,
-      "retained_symbols": 80,
-      "pre_threshold_symbols": 337,
+      "retained_symbols": 81,
+      "pre_threshold_symbols": 343,
       "clamped": false
     },
     {
@@ -1498,6 +2532,18 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-instrument/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 832,
+      "source_tokens": 208,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9951923076923077,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-instrument/src/bench.rs",
       "language": "rust",
       "source_bytes": 10248,
@@ -1560,10 +2606,10 @@
     {
       "path": "crates/symbotree-instrument/src/lib.rs",
       "language": "rust",
-      "source_bytes": 3487,
-      "source_tokens": 629,
+      "source_bytes": 3725,
+      "source_tokens": 647,
       "stream_tokens": 15,
-      "reduction_ratio": 0.9761526232114467,
+      "reduction_ratio": 0.9768160741885626,
       "context_loss": false,
       "retained_symbols": 8,
       "pre_threshold_symbols": 25,
@@ -1584,13 +2630,13 @@
     {
       "path": "crates/symbotree-instrument/src/ringbuf.rs",
       "language": "rust",
-      "source_bytes": 17554,
-      "source_tokens": 3935,
-      "stream_tokens": 148,
-      "reduction_ratio": 0.9623888182973317,
+      "source_bytes": 30554,
+      "source_tokens": 7020,
+      "stream_tokens": 255,
+      "reduction_ratio": 0.9636752136752137,
       "context_loss": false,
-      "retained_symbols": 100,
-      "pre_threshold_symbols": 496,
+      "retained_symbols": 166,
+      "pre_threshold_symbols": 824,
       "clamped": false
     },
     {
@@ -1680,13 +2726,13 @@
     {
       "path": "crates/symbotree-instrument/tests/ring_buffer_telemetry.rs",
       "language": "rust",
-      "source_bytes": 5651,
-      "source_tokens": 1278,
-      "stream_tokens": 25,
-      "reduction_ratio": 0.9804381846635368,
+      "source_bytes": 7047,
+      "source_tokens": 1610,
+      "stream_tokens": 34,
+      "reduction_ratio": 0.9788819875776398,
       "context_loss": false,
-      "retained_symbols": 17,
-      "pre_threshold_symbols": 83,
+      "retained_symbols": 22,
+      "pre_threshold_symbols": 106,
       "clamped": false
     },
     {
@@ -1702,15 +2748,27 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-parser/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 1812,
+      "source_tokens": 475,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9978947368421053,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-parser/src/asg.rs",
       "language": "rust",
-      "source_bytes": 22221,
-      "source_tokens": 5079,
-      "stream_tokens": 197,
-      "reduction_ratio": 0.9612128371726718,
+      "source_bytes": 23152,
+      "source_tokens": 5318,
+      "stream_tokens": 202,
+      "reduction_ratio": 0.9620157954118089,
       "context_loss": false,
-      "retained_symbols": 143,
-      "pre_threshold_symbols": 714,
+      "retained_symbols": 146,
+      "pre_threshold_symbols": 726,
       "clamped": false
     },
     {
@@ -1728,22 +2786,22 @@
     {
       "path": "crates/symbotree-parser/src/lib.rs",
       "language": "rust",
-      "source_bytes": 33321,
-      "source_tokens": 8061,
-      "stream_tokens": 272,
-      "reduction_ratio": 0.9662572881776454,
+      "source_bytes": 43235,
+      "source_tokens": 10520,
+      "stream_tokens": 301,
+      "reduction_ratio": 0.9713878326996198,
       "context_loss": false,
-      "retained_symbols": 170,
-      "pre_threshold_symbols": 843,
+      "retained_symbols": 190,
+      "pre_threshold_symbols": 942,
       "clamped": false
     },
     {
       "path": "crates/symbotree-parser/src/worker_pool.rs",
       "language": "rust",
-      "source_bytes": 19033,
-      "source_tokens": 4329,
+      "source_bytes": 19866,
+      "source_tokens": 4539,
       "stream_tokens": 152,
-      "reduction_ratio": 0.9648879648879649,
+      "reduction_ratio": 0.9665124476756994,
       "context_loss": false,
       "retained_symbols": 94,
       "pre_threshold_symbols": 463,
@@ -1752,13 +2810,25 @@
     {
       "path": "crates/symbotree-parser/tests/polyglot_corpus.rs",
       "language": "rust",
-      "source_bytes": 9533,
-      "source_tokens": 2278,
+      "source_bytes": 11302,
+      "source_tokens": 2646,
       "stream_tokens": 68,
-      "reduction_ratio": 0.9701492537313433,
+      "reduction_ratio": 0.9743008314436886,
       "context_loss": false,
       "retained_symbols": 48,
-      "pre_threshold_symbols": 236,
+      "pre_threshold_symbols": 238,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-quant/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 877,
+      "source_tokens": 232,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9956896551724138,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
       "clamped": false
     },
     {
@@ -1860,10 +2930,10 @@
     {
       "path": "crates/symbotree-quant/tests/execution_module.rs",
       "language": "rust",
-      "source_bytes": 5079,
-      "source_tokens": 1150,
+      "source_bytes": 5123,
+      "source_tokens": 1154,
       "stream_tokens": 37,
-      "reduction_ratio": 0.9678260869565217,
+      "reduction_ratio": 0.9679376083188909,
       "context_loss": false,
       "retained_symbols": 22,
       "pre_threshold_symbols": 108,
@@ -1884,10 +2954,10 @@
     {
       "path": "crates/symbotree-quant/tests/python_to_cpp.rs",
       "language": "rust",
-      "source_bytes": 5879,
-      "source_tokens": 1532,
+      "source_bytes": 5923,
+      "source_tokens": 1536,
       "stream_tokens": 36,
-      "reduction_ratio": 0.9765013054830287,
+      "reduction_ratio": 0.9765625,
       "context_loss": false,
       "retained_symbols": 21,
       "pre_threshold_symbols": 104,
@@ -1903,6 +2973,18 @@
       "context_loss": false,
       "retained_symbols": 24,
       "pre_threshold_symbols": 111,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-sast/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 667,
+      "source_tokens": 171,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9941520467836258,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
       "clamped": false
     },
     {
@@ -1956,25 +3038,25 @@
     {
       "path": "crates/symbotree-sast/src/scan.rs",
       "language": "rust",
-      "source_bytes": 11830,
-      "source_tokens": 2634,
-      "stream_tokens": 116,
-      "reduction_ratio": 0.955960516324981,
+      "source_bytes": 12145,
+      "source_tokens": 2706,
+      "stream_tokens": 118,
+      "reduction_ratio": 0.9563932002956393,
       "context_loss": false,
-      "retained_symbols": 77,
-      "pre_threshold_symbols": 384,
+      "retained_symbols": 78,
+      "pre_threshold_symbols": 390,
       "clamped": false
     },
     {
       "path": "crates/symbotree-sast/src/supply_chain.rs",
       "language": "rust",
-      "source_bytes": 26596,
-      "source_tokens": 5830,
+      "source_bytes": 26685,
+      "source_tokens": 5842,
       "stream_tokens": 287,
-      "reduction_ratio": 0.9507718696397942,
+      "reduction_ratio": 0.9508729887024991,
       "context_loss": false,
       "retained_symbols": 194,
-      "pre_threshold_symbols": 967,
+      "pre_threshold_symbols": 968,
       "clamped": false
     },
     {
@@ -2014,6 +3096,18 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-stream/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 606,
+      "source_tokens": 149,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9932885906040269,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-stream/src/anchor.rs",
       "language": "rust",
       "source_bytes": 13329,
@@ -2040,13 +3134,13 @@
     {
       "path": "crates/symbotree-stream/src/classify.rs",
       "language": "rust",
-      "source_bytes": 9258,
-      "source_tokens": 1923,
-      "stream_tokens": 15,
-      "reduction_ratio": 0.9921996879875195,
+      "source_bytes": 11682,
+      "source_tokens": 2492,
+      "stream_tokens": 17,
+      "reduction_ratio": 0.9931781701444623,
       "context_loss": false,
-      "retained_symbols": 11,
-      "pre_threshold_symbols": 55,
+      "retained_symbols": 12,
+      "pre_threshold_symbols": 57,
       "clamped": false
     },
     {
@@ -2076,10 +3170,10 @@
     {
       "path": "crates/symbotree-stream/src/lib.rs",
       "language": "rust",
-      "source_bytes": 10323,
-      "source_tokens": 2170,
+      "source_bytes": 10445,
+      "source_tokens": 2178,
       "stream_tokens": 44,
-      "reduction_ratio": 0.9797235023041475,
+      "reduction_ratio": 0.9797979797979798,
       "context_loss": false,
       "retained_symbols": 27,
       "pre_threshold_symbols": 134,
@@ -2088,13 +3182,13 @@
     {
       "path": "crates/symbotree-stream/src/rank.rs",
       "language": "rust",
-      "source_bytes": 71430,
-      "source_tokens": 16080,
-      "stream_tokens": 528,
-      "reduction_ratio": 0.9671641791044776,
+      "source_bytes": 103115,
+      "source_tokens": 23230,
+      "stream_tokens": 784,
+      "reduction_ratio": 0.966250538097288,
       "context_loss": false,
-      "retained_symbols": 351,
-      "pre_threshold_symbols": 1750,
+      "retained_symbols": 511,
+      "pre_threshold_symbols": 2547,
       "clamped": false
     },
     {
@@ -2107,6 +3201,186 @@
       "context_loss": false,
       "retained_symbols": 85,
       "pre_threshold_symbols": 420,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/Cargo.toml",
+      "language": "toml",
+      "source_bytes": 607,
+      "source_tokens": 146,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9931506849315068,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/data/techniques.json",
+      "language": "json",
+      "source_bytes": 183584,
+      "source_tokens": 48580,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9999794153972829,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/scripts/build_techniques_catalog.py",
+      "language": "python",
+      "source_bytes": 49691,
+      "source_tokens": 11779,
+      "stream_tokens": 40,
+      "reduction_ratio": 0.9966041259869259,
+      "context_loss": false,
+      "retained_symbols": 21,
+      "pre_threshold_symbols": 99,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/src/advise.rs",
+      "language": "rust",
+      "source_bytes": 24903,
+      "source_tokens": 6329,
+      "stream_tokens": 227,
+      "reduction_ratio": 0.9641333544003792,
+      "context_loss": false,
+      "retained_symbols": 147,
+      "pre_threshold_symbols": 729,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/src/bin/toolset.rs",
+      "language": "rust",
+      "source_bytes": 7617,
+      "source_tokens": 1844,
+      "stream_tokens": 85,
+      "reduction_ratio": 0.9539045553145337,
+      "context_loss": false,
+      "retained_symbols": 59,
+      "pre_threshold_symbols": 282,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/src/calls.rs",
+      "language": "rust",
+      "source_bytes": 2619,
+      "source_tokens": 697,
+      "stream_tokens": 27,
+      "reduction_ratio": 0.9612625538020086,
+      "context_loss": false,
+      "retained_symbols": 18,
+      "pre_threshold_symbols": 90,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/src/catalog.rs",
+      "language": "rust",
+      "source_bytes": 5051,
+      "source_tokens": 1122,
+      "stream_tokens": 17,
+      "reduction_ratio": 0.9848484848484849,
+      "context_loss": false,
+      "retained_symbols": 10,
+      "pre_threshold_symbols": 49,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/src/compile.rs",
+      "language": "rust",
+      "source_bytes": 4917,
+      "source_tokens": 1182,
+      "stream_tokens": 32,
+      "reduction_ratio": 0.9729272419627749,
+      "context_loss": false,
+      "retained_symbols": 20,
+      "pre_threshold_symbols": 92,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/src/craft.rs",
+      "language": "rust",
+      "source_bytes": 17353,
+      "source_tokens": 4376,
+      "stream_tokens": 87,
+      "reduction_ratio": 0.9801188299817185,
+      "context_loss": false,
+      "retained_symbols": 60,
+      "pre_threshold_symbols": 296,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/src/lib.rs",
+      "language": "rust",
+      "source_bytes": 1985,
+      "source_tokens": 475,
+      "stream_tokens": 9,
+      "reduction_ratio": 0.9810526315789474,
+      "context_loss": false,
+      "retained_symbols": 6,
+      "pre_threshold_symbols": 29,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/src/techniques.rs",
+      "language": "rust",
+      "source_bytes": 9111,
+      "source_tokens": 2193,
+      "stream_tokens": 99,
+      "reduction_ratio": 0.9548563611491108,
+      "context_loss": false,
+      "retained_symbols": 61,
+      "pre_threshold_symbols": 301,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/src/ui.rs",
+      "language": "rust",
+      "source_bytes": 30990,
+      "source_tokens": 9055,
+      "stream_tokens": 238,
+      "reduction_ratio": 0.9737161789066814,
+      "context_loss": false,
+      "retained_symbols": 152,
+      "pre_threshold_symbols": 759,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-toolset/tests/cli.rs",
+      "language": "rust",
+      "source_bytes": 3609,
+      "source_tokens": 966,
+      "stream_tokens": 42,
+      "reduction_ratio": 0.9565217391304348,
+      "context_loss": false,
+      "retained_symbols": 22,
+      "pre_threshold_symbols": 109,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/README.md",
+      "language": "markdown",
+      "source_bytes": 2610,
+      "source_tokens": 552,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.9981884057971014,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/pyproject.toml",
+      "language": "toml",
+      "source_bytes": 1036,
+      "source_tokens": 320,
+      "stream_tokens": 1,
+      "reduction_ratio": 0.996875,
+      "context_loss": false,
+      "retained_symbols": 1,
+      "pre_threshold_symbols": 1,
       "clamped": false
     },
     {
@@ -2254,15 +3528,39 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/bref_estimator.py",
+      "language": "python",
+      "source_bytes": 14215,
+      "source_tokens": 2884,
+      "stream_tokens": 85,
+      "reduction_ratio": 0.9705270457697642,
+      "context_loss": false,
+      "retained_symbols": 60,
+      "pre_threshold_symbols": 298,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/bref_fleet_gate.py",
+      "language": "python",
+      "source_bytes": 16910,
+      "source_tokens": 3774,
+      "stream_tokens": 107,
+      "reduction_ratio": 0.9716481187069422,
+      "context_loss": false,
+      "retained_symbols": 70,
+      "pre_threshold_symbols": 348,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/catalog.py",
       "language": "python",
-      "source_bytes": 3382,
-      "source_tokens": 821,
-      "stream_tokens": 41,
-      "reduction_ratio": 0.9500609013398295,
+      "source_bytes": 4116,
+      "source_tokens": 984,
+      "stream_tokens": 49,
+      "reduction_ratio": 0.9502032520325203,
       "context_loss": false,
-      "retained_symbols": 30,
-      "pre_threshold_symbols": 150,
+      "retained_symbols": 35,
+      "pre_threshold_symbols": 166,
       "clamped": false
     },
     {
@@ -2400,13 +3698,13 @@
     {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/durable_plastic_artifact.py",
       "language": "python",
-      "source_bytes": 18227,
-      "source_tokens": 3934,
-      "stream_tokens": 114,
-      "reduction_ratio": 0.971021860701576,
+      "source_bytes": 18587,
+      "source_tokens": 4018,
+      "stream_tokens": 117,
+      "reduction_ratio": 0.9708810353409657,
       "context_loss": false,
-      "retained_symbols": 78,
-      "pre_threshold_symbols": 386,
+      "retained_symbols": 81,
+      "pre_threshold_symbols": 404,
       "clamped": false
     },
     {
@@ -2470,6 +3768,54 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/elementwise_float_crdt_plastic_merge.py",
+      "language": "python",
+      "source_bytes": 26993,
+      "source_tokens": 5815,
+      "stream_tokens": 145,
+      "reduction_ratio": 0.9750644883920894,
+      "context_loss": false,
+      "retained_symbols": 107,
+      "pre_threshold_symbols": 513,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/engram_ledger.py",
+      "language": "python",
+      "source_bytes": 5968,
+      "source_tokens": 1394,
+      "stream_tokens": 61,
+      "reduction_ratio": 0.9562410329985653,
+      "context_loss": false,
+      "retained_symbols": 44,
+      "pre_threshold_symbols": 217,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/engram_meaning.py",
+      "language": "python",
+      "source_bytes": 6663,
+      "source_tokens": 1443,
+      "stream_tokens": 65,
+      "reduction_ratio": 0.954954954954955,
+      "context_loss": false,
+      "retained_symbols": 43,
+      "pre_threshold_symbols": 212,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/engram_replay.py",
+      "language": "python",
+      "source_bytes": 3287,
+      "source_tokens": 677,
+      "stream_tokens": 27,
+      "reduction_ratio": 0.9601181683899557,
+      "context_loss": false,
+      "retained_symbols": 19,
+      "pre_threshold_symbols": 95,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/executor.py",
       "language": "python",
       "source_bytes": 3261,
@@ -2503,6 +3849,30 @@
       "context_loss": false,
       "retained_symbols": 36,
       "pre_threshold_symbols": 180,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/fleet_kpi_gate.py",
+      "language": "python",
+      "source_bytes": 8972,
+      "source_tokens": 1813,
+      "stream_tokens": 51,
+      "reduction_ratio": 0.9718698290126861,
+      "context_loss": false,
+      "retained_symbols": 39,
+      "pre_threshold_symbols": 183,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/fluency_multi_host_soak.py",
+      "language": "python",
+      "source_bytes": 7749,
+      "source_tokens": 1524,
+      "stream_tokens": 58,
+      "reduction_ratio": 0.9619422572178478,
+      "context_loss": false,
+      "retained_symbols": 42,
+      "pre_threshold_symbols": 210,
       "clamped": false
     },
     {
@@ -2602,6 +3972,30 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/k_agent_eval.py",
+      "language": "python",
+      "source_bytes": 7804,
+      "source_tokens": 1814,
+      "stream_tokens": 49,
+      "reduction_ratio": 0.9729878721058435,
+      "context_loss": false,
+      "retained_symbols": 38,
+      "pre_threshold_symbols": 186,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/kernel_catechism_validate.py",
+      "language": "python",
+      "source_bytes": 5665,
+      "source_tokens": 1425,
+      "stream_tokens": 35,
+      "reduction_ratio": 0.9754385964912281,
+      "context_loss": false,
+      "retained_symbols": 29,
+      "pre_threshold_symbols": 141,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/leak_audit.py",
       "language": "python",
       "source_bytes": 9251,
@@ -2623,6 +4017,18 @@
       "context_loss": false,
       "retained_symbols": 39,
       "pre_threshold_symbols": 192,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/live_session_fs_rpc_plastic_stitch.py",
+      "language": "python",
+      "source_bytes": 29542,
+      "source_tokens": 5633,
+      "stream_tokens": 107,
+      "reduction_ratio": 0.9810047931830286,
+      "context_loss": false,
+      "retained_symbols": 76,
+      "pre_threshold_symbols": 376,
       "clamped": false
     },
     {
@@ -2674,6 +4080,42 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py",
+      "language": "python",
+      "source_bytes": 113664,
+      "source_tokens": 25473,
+      "stream_tokens": 614,
+      "reduction_ratio": 0.9758960467946454,
+      "context_loss": false,
+      "retained_symbols": 477,
+      "pre_threshold_symbols": 2376,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/mission_q_tiebreak.py",
+      "language": "python",
+      "source_bytes": 7931,
+      "source_tokens": 2004,
+      "stream_tokens": 64,
+      "reduction_ratio": 0.9680638722554891,
+      "context_loss": false,
+      "retained_symbols": 46,
+      "pre_threshold_symbols": 226,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/mission_q_trainer.py",
+      "language": "python",
+      "source_bytes": 15398,
+      "source_tokens": 3893,
+      "stream_tokens": 161,
+      "reduction_ratio": 0.9586437194965323,
+      "context_loss": false,
+      "retained_symbols": 117,
+      "pre_threshold_symbols": 583,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/multi_host_plastic_sync.py",
       "language": "python",
       "source_bytes": 21660,
@@ -2683,6 +4125,18 @@
       "context_loss": false,
       "retained_symbols": 70,
       "pre_threshold_symbols": 350,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/multi_host_soak.py",
+      "language": "python",
+      "source_bytes": 6138,
+      "source_tokens": 1313,
+      "stream_tokens": 34,
+      "reduction_ratio": 0.9741051028179741,
+      "context_loss": false,
+      "retained_symbols": 29,
+      "pre_threshold_symbols": 142,
       "clamped": false
     },
     {
@@ -2719,6 +4173,18 @@
       "context_loss": false,
       "retained_symbols": 28,
       "pre_threshold_symbols": 129,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/offline_maturity_retrain.py",
+      "language": "python",
+      "source_bytes": 28927,
+      "source_tokens": 6268,
+      "stream_tokens": 155,
+      "reduction_ratio": 0.975271218889598,
+      "context_loss": false,
+      "retained_symbols": 110,
+      "pre_threshold_symbols": 547,
       "clamped": false
     },
     {
@@ -2772,10 +4238,10 @@
     {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py",
       "language": "python",
-      "source_bytes": 100600,
-      "source_tokens": 19713,
+      "source_bytes": 100875,
+      "source_tokens": 19765,
       "stream_tokens": 306,
-      "reduction_ratio": 0.9844772485162075,
+      "reduction_ratio": 0.9845180875284594,
       "context_loss": false,
       "retained_symbols": 219,
       "pre_threshold_symbols": 1088,
@@ -2784,22 +4250,34 @@
     {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/parser_pool.py",
       "language": "python",
-      "source_bytes": 7597,
-      "source_tokens": 1682,
+      "source_bytes": 8549,
+      "source_tokens": 1976,
       "stream_tokens": 38,
-      "reduction_ratio": 0.9774078478002378,
+      "reduction_ratio": 0.9807692307692307,
       "context_loss": false,
       "retained_symbols": 32,
       "pre_threshold_symbols": 156,
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/peg.py",
+      "language": "python",
+      "source_bytes": 3521,
+      "source_tokens": 911,
+      "stream_tokens": 38,
+      "reduction_ratio": 0.9582875960482986,
+      "context_loss": false,
+      "retained_symbols": 29,
+      "pre_threshold_symbols": 135,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/planner.py",
       "language": "python",
-      "source_bytes": 49851,
-      "source_tokens": 10134,
+      "source_bytes": 50748,
+      "source_tokens": 10360,
       "stream_tokens": 5,
-      "reduction_ratio": 0.9995066114071443,
+      "reduction_ratio": 0.9995173745173745,
       "context_loss": false,
       "retained_symbols": 4,
       "pre_threshold_symbols": 19,
@@ -2832,13 +4310,13 @@
     {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/platopt_validate.py",
       "language": "python",
-      "source_bytes": 24983,
-      "source_tokens": 5768,
-      "stream_tokens": 129,
-      "reduction_ratio": 0.977635228848821,
+      "source_bytes": 24829,
+      "source_tokens": 5698,
+      "stream_tokens": 127,
+      "reduction_ratio": 0.9777114777114777,
       "context_loss": false,
-      "retained_symbols": 108,
-      "pre_threshold_symbols": 536,
+      "retained_symbols": 106,
+      "pre_threshold_symbols": 530,
       "clamped": false
     },
     {
@@ -2962,6 +4440,18 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/remote_plane_split_plastic_rpc.py",
+      "language": "python",
+      "source_bytes": 25500,
+      "source_tokens": 5071,
+      "stream_tokens": 86,
+      "reduction_ratio": 0.9830408203510156,
+      "context_loss": false,
+      "retained_symbols": 68,
+      "pre_threshold_symbols": 337,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/ring_buffer_telemetry.py",
       "language": "python",
       "source_bytes": 4420,
@@ -3072,13 +4562,13 @@
     {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/sigma_corpus_maturity.py",
       "language": "python",
-      "source_bytes": 26072,
-      "source_tokens": 5473,
+      "source_bytes": 26362,
+      "source_tokens": 5517,
       "stream_tokens": 148,
-      "reduction_ratio": 0.9729581582313174,
+      "reduction_ratio": 0.973173826354903,
       "context_loss": false,
       "retained_symbols": 104,
-      "pre_threshold_symbols": 513,
+      "pre_threshold_symbols": 515,
       "clamped": false
     },
     {
@@ -3096,13 +4586,13 @@
     {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/sigma_outcome_ingest.py",
       "language": "python",
-      "source_bytes": 36856,
-      "source_tokens": 8737,
-      "stream_tokens": 298,
-      "reduction_ratio": 0.9658921826713975,
+      "source_bytes": 37630,
+      "source_tokens": 8836,
+      "stream_tokens": 297,
+      "reduction_ratio": 0.966387505658669,
       "context_loss": false,
-      "retained_symbols": 230,
-      "pre_threshold_symbols": 1146,
+      "retained_symbols": 231,
+      "pre_threshold_symbols": 1155,
       "clamped": false
     },
     {
@@ -3178,6 +4668,18 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/symbodoc_edge_poa.py",
+      "language": "python",
+      "source_bytes": 4445,
+      "source_tokens": 1055,
+      "stream_tokens": 28,
+      "reduction_ratio": 0.9734597156398104,
+      "context_loss": false,
+      "retained_symbols": 23,
+      "pre_threshold_symbols": 114,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/symbol_stream.py",
       "language": "python",
       "source_bytes": 6125,
@@ -3190,6 +4692,30 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/task_algebra_suite.py",
+      "language": "python",
+      "source_bytes": 23570,
+      "source_tokens": 5063,
+      "stream_tokens": 81,
+      "reduction_ratio": 0.9840015800908553,
+      "context_loss": false,
+      "retained_symbols": 57,
+      "pre_threshold_symbols": 268,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/task_orchestrator.py",
+      "language": "python",
+      "source_bytes": 4829,
+      "source_tokens": 1122,
+      "stream_tokens": 41,
+      "reduction_ratio": 0.9634581105169341,
+      "context_loss": false,
+      "retained_symbols": 29,
+      "pre_threshold_symbols": 145,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/toolchain.py",
       "language": "python",
       "source_bytes": 711,
@@ -3199,6 +4725,18 @@
       "context_loss": false,
       "retained_symbols": 6,
       "pre_threshold_symbols": 16,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/symbotree_orchestrator/ultimate_fluency_poa.py",
+      "language": "python",
+      "source_bytes": 33801,
+      "source_tokens": 7305,
+      "stream_tokens": 191,
+      "reduction_ratio": 0.9738535249828885,
+      "context_loss": false,
+      "retained_symbols": 137,
+      "pre_threshold_symbols": 685,
       "clamped": false
     },
     {
@@ -3228,10 +4766,10 @@
     {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/warm_sticky_validate.py",
       "language": "python",
-      "source_bytes": 15220,
-      "source_tokens": 3726,
+      "source_bytes": 15254,
+      "source_tokens": 3737,
       "stream_tokens": 68,
-      "reduction_ratio": 0.9817498658078369,
+      "reduction_ratio": 0.9818035857639819,
       "context_loss": false,
       "retained_symbols": 56,
       "pre_threshold_symbols": 279,
@@ -3252,13 +4790,13 @@
     {
       "path": "python/symbotree_orchestrator/symbotree_orchestrator/world_validate.py",
       "language": "python",
-      "source_bytes": 19450,
-      "source_tokens": 4725,
-      "stream_tokens": 124,
-      "reduction_ratio": 0.9737566137566137,
+      "source_bytes": 19451,
+      "source_tokens": 4693,
+      "stream_tokens": 123,
+      "reduction_ratio": 0.9737907521841039,
       "context_loss": false,
-      "retained_symbols": 102,
-      "pre_threshold_symbols": 506,
+      "retained_symbols": 101,
+      "pre_threshold_symbols": 503,
       "clamped": false
     },
     {
@@ -3284,6 +4822,42 @@
       "retained_symbols": 26,
       "pre_threshold_symbols": 65,
       "effective_threshold_percentile": 60.0,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_agent_3711_offline_q_sigma.py",
+      "language": "python",
+      "source_bytes": 5233,
+      "source_tokens": 1036,
+      "stream_tokens": 18,
+      "reduction_ratio": 0.9826254826254827,
+      "context_loss": false,
+      "retained_symbols": 12,
+      "pre_threshold_symbols": 56,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_agent_3713_task_algebra_suite.py",
+      "language": "python",
+      "source_bytes": 1845,
+      "source_tokens": 389,
+      "stream_tokens": 12,
+      "reduction_ratio": 0.9691516709511568,
+      "context_loss": false,
+      "retained_symbols": 9,
+      "pre_threshold_symbols": 33,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_agent_3714_ultimate_fluency_poa.py",
+      "language": "python",
+      "source_bytes": 3839,
+      "source_tokens": 804,
+      "stream_tokens": 19,
+      "reduction_ratio": 0.9763681592039801,
+      "context_loss": false,
+      "retained_symbols": 14,
+      "pre_threshold_symbols": 55,
       "clamped": false
     },
     {
@@ -3420,24 +4994,48 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/tests/test_bref_estimator.py",
+      "language": "python",
+      "source_bytes": 3465,
+      "source_tokens": 708,
+      "stream_tokens": 15,
+      "reduction_ratio": 0.978813559322034,
+      "context_loss": false,
+      "retained_symbols": 10,
+      "pre_threshold_symbols": 47,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_bref_fleet_gate.py",
+      "language": "python",
+      "source_bytes": 8331,
+      "source_tokens": 1796,
+      "stream_tokens": 31,
+      "reduction_ratio": 0.982739420935412,
+      "context_loss": false,
+      "retained_symbols": 21,
+      "pre_threshold_symbols": 99,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/tests/test_catalog.py",
       "language": "python",
-      "source_bytes": 13597,
-      "source_tokens": 3803,
-      "stream_tokens": 395,
-      "reduction_ratio": 0.8961346305548251,
+      "source_bytes": 18198,
+      "source_tokens": 4995,
+      "stream_tokens": 505,
+      "reduction_ratio": 0.8988988988988988,
       "context_loss": false,
-      "retained_symbols": 199,
-      "pre_threshold_symbols": 224,
+      "retained_symbols": 254,
+      "pre_threshold_symbols": 298,
       "clamped": false
     },
     {
       "path": "python/symbotree_orchestrator/tests/test_catalog_closure.py",
       "language": "python",
-      "source_bytes": 4863,
-      "source_tokens": 1047,
+      "source_bytes": 4951,
+      "source_tokens": 1045,
       "stream_tokens": 23,
-      "reduction_ratio": 0.9780324737344794,
+      "reduction_ratio": 0.9779904306220095,
       "context_loss": false,
       "retained_symbols": 16,
       "pre_threshold_symbols": 78,
@@ -3494,13 +5092,13 @@
     {
       "path": "python/symbotree_orchestrator/tests/test_cursor_bridge_session_scope.py",
       "language": "python",
-      "source_bytes": 4190,
-      "source_tokens": 979,
-      "stream_tokens": 16,
-      "reduction_ratio": 0.9836567926455567,
+      "source_bytes": 7577,
+      "source_tokens": 1800,
+      "stream_tokens": 30,
+      "reduction_ratio": 0.9833333333333333,
       "context_loss": false,
-      "retained_symbols": 14,
-      "pre_threshold_symbols": 69,
+      "retained_symbols": 24,
+      "pre_threshold_symbols": 120,
       "clamped": false
     },
     {
@@ -3605,10 +5203,10 @@
     {
       "path": "python/symbotree_orchestrator/tests/test_e5_clinic_depth.py",
       "language": "python",
-      "source_bytes": 6214,
-      "source_tokens": 1323,
+      "source_bytes": 6329,
+      "source_tokens": 1327,
       "stream_tokens": 58,
-      "reduction_ratio": 0.9561602418745276,
+      "reduction_ratio": 0.9562923888470234,
       "context_loss": false,
       "retained_symbols": 35,
       "pre_threshold_symbols": 86,
@@ -3642,6 +5240,55 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/tests/test_elementwise_float_crdt_plastic_merge.py",
+      "language": "python",
+      "source_bytes": 5972,
+      "source_tokens": 1324,
+      "stream_tokens": 30,
+      "reduction_ratio": 0.9773413897280967,
+      "context_loss": false,
+      "retained_symbols": 20,
+      "pre_threshold_symbols": 86,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_engram_ledger.py",
+      "language": "python",
+      "source_bytes": 2714,
+      "source_tokens": 676,
+      "stream_tokens": 12,
+      "reduction_ratio": 0.9822485207100592,
+      "context_loss": false,
+      "retained_symbols": 8,
+      "pre_threshold_symbols": 40,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_engram_meaning.py",
+      "language": "python",
+      "source_bytes": 6373,
+      "source_tokens": 1433,
+      "stream_tokens": 42,
+      "reduction_ratio": 0.9706908583391486,
+      "context_loss": false,
+      "retained_symbols": 27,
+      "pre_threshold_symbols": 64,
+      "effective_threshold_percentile": 60.0,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_engram_replay.py",
+      "language": "python",
+      "source_bytes": 2864,
+      "source_tokens": 603,
+      "stream_tokens": 11,
+      "reduction_ratio": 0.9817578772802653,
+      "context_loss": false,
+      "retained_symbols": 8,
+      "pre_threshold_symbols": 39,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/tests/test_fidelity_surgery.py",
       "language": "python",
       "source_bytes": 2728,
@@ -3664,6 +5311,30 @@
       "retained_symbols": 23,
       "pre_threshold_symbols": 54,
       "effective_threshold_percentile": 60.0,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_fleet_kpi_gate.py",
+      "language": "python",
+      "source_bytes": 1882,
+      "source_tokens": 327,
+      "stream_tokens": 8,
+      "reduction_ratio": 0.9755351681957186,
+      "context_loss": false,
+      "retained_symbols": 6,
+      "pre_threshold_symbols": 26,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_fluency_multi_host_soak.py",
+      "language": "python",
+      "source_bytes": 3260,
+      "source_tokens": 709,
+      "stream_tokens": 16,
+      "reduction_ratio": 0.9774330042313117,
+      "context_loss": false,
+      "retained_symbols": 11,
+      "pre_threshold_symbols": 49,
       "clamped": false
     },
     {
@@ -3705,13 +5376,13 @@
     {
       "path": "python/symbotree_orchestrator/tests/test_graph.py",
       "language": "python",
-      "source_bytes": 3717,
-      "source_tokens": 1044,
-      "stream_tokens": 30,
-      "reduction_ratio": 0.9712643678160919,
+      "source_bytes": 4252,
+      "source_tokens": 1152,
+      "stream_tokens": 32,
+      "reduction_ratio": 0.9722222222222222,
       "context_loss": false,
-      "retained_symbols": 17,
-      "pre_threshold_symbols": 79,
+      "retained_symbols": 19,
+      "pre_threshold_symbols": 89,
       "clamped": false
     },
     {
@@ -3763,6 +5434,30 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/tests/test_k_agent_eval.py",
+      "language": "python",
+      "source_bytes": 6435,
+      "source_tokens": 1450,
+      "stream_tokens": 17,
+      "reduction_ratio": 0.9882758620689656,
+      "context_loss": false,
+      "retained_symbols": 12,
+      "pre_threshold_symbols": 58,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_kernel_catechism_validate.py",
+      "language": "python",
+      "source_bytes": 1614,
+      "source_tokens": 342,
+      "stream_tokens": 17,
+      "reduction_ratio": 0.9502923976608187,
+      "context_loss": false,
+      "retained_symbols": 13,
+      "pre_threshold_symbols": 39,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/tests/test_leak_audit.py",
       "language": "python",
       "source_bytes": 4498,
@@ -3784,6 +5479,19 @@
       "context_loss": false,
       "retained_symbols": 10,
       "pre_threshold_symbols": 50,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_live_session_fs_rpc_plastic_stitch.py",
+      "language": "python",
+      "source_bytes": 6128,
+      "source_tokens": 1163,
+      "stream_tokens": 55,
+      "reduction_ratio": 0.9527085124677558,
+      "context_loss": false,
+      "retained_symbols": 33,
+      "pre_threshold_symbols": 74,
+      "effective_threshold_percentile": 60.0,
       "clamped": false
     },
     {
@@ -3835,6 +5543,18 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/tests/test_mission_compiler.py",
+      "language": "python",
+      "source_bytes": 40974,
+      "source_tokens": 9453,
+      "stream_tokens": 79,
+      "reduction_ratio": 0.9916428646990374,
+      "context_loss": false,
+      "retained_symbols": 55,
+      "pre_threshold_symbols": 262,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/tests/test_multi_host_plastic_sync.py",
       "language": "python",
       "source_bytes": 4476,
@@ -3845,6 +5565,18 @@
       "retained_symbols": 28,
       "pre_threshold_symbols": 65,
       "effective_threshold_percentile": 60.0,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_multi_host_soak.py",
+      "language": "python",
+      "source_bytes": 2383,
+      "source_tokens": 561,
+      "stream_tokens": 14,
+      "reduction_ratio": 0.9750445632798574,
+      "context_loss": false,
+      "retained_symbols": 10,
+      "pre_threshold_symbols": 45,
       "clamped": false
     },
     {
@@ -3881,6 +5613,18 @@
       "context_loss": false,
       "retained_symbols": 7,
       "pre_threshold_symbols": 33,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_offline_maturity_retrain.py",
+      "language": "python",
+      "source_bytes": 8108,
+      "source_tokens": 1591,
+      "stream_tokens": 41,
+      "reduction_ratio": 0.9742300439974858,
+      "context_loss": false,
+      "retained_symbols": 27,
+      "pre_threshold_symbols": 126,
       "clamped": false
     },
     {
@@ -3957,6 +5701,18 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/tests/test_peg.py",
+      "language": "python",
+      "source_bytes": 2953,
+      "source_tokens": 673,
+      "stream_tokens": 13,
+      "reduction_ratio": 0.9806835066864784,
+      "context_loss": false,
+      "retained_symbols": 9,
+      "pre_threshold_symbols": 45,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/tests/test_plastic_overlay_tint.py",
       "language": "python",
       "source_bytes": 3100,
@@ -3972,10 +5728,10 @@
     {
       "path": "python/symbotree_orchestrator/tests/test_platopt_policy.py",
       "language": "python",
-      "source_bytes": 11911,
-      "source_tokens": 2528,
+      "source_bytes": 12004,
+      "source_tokens": 2527,
       "stream_tokens": 38,
-      "reduction_ratio": 0.9849683544303798,
+      "reduction_ratio": 0.9849624060150376,
       "context_loss": false,
       "retained_symbols": 26,
       "pre_threshold_symbols": 122,
@@ -3984,13 +5740,13 @@
     {
       "path": "python/symbotree_orchestrator/tests/test_platopt_validate.py",
       "language": "python",
-      "source_bytes": 4153,
-      "source_tokens": 955,
+      "source_bytes": 4279,
+      "source_tokens": 936,
       "stream_tokens": 24,
-      "reduction_ratio": 0.974869109947644,
+      "reduction_ratio": 0.9743589743589743,
       "context_loss": false,
       "retained_symbols": 17,
-      "pre_threshold_symbols": 73,
+      "pre_threshold_symbols": 71,
       "clamped": false
     },
     {
@@ -4008,13 +5764,13 @@
     {
       "path": "python/symbotree_orchestrator/tests/test_proof_of_arrival.py",
       "language": "python",
-      "source_bytes": 6874,
-      "source_tokens": 1615,
+      "source_bytes": 7019,
+      "source_tokens": 1633,
       "stream_tokens": 38,
-      "reduction_ratio": 0.9764705882352941,
+      "reduction_ratio": 0.9767299448867116,
       "context_loss": false,
       "retained_symbols": 26,
-      "pre_threshold_symbols": 126,
+      "pre_threshold_symbols": 128,
       "clamped": false
     },
     {
@@ -4111,6 +5867,19 @@
       "context_loss": false,
       "retained_symbols": 13,
       "pre_threshold_symbols": 63,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_remote_plane_split_plastic_rpc.py",
+      "language": "python",
+      "source_bytes": 5009,
+      "source_tokens": 961,
+      "stream_tokens": 50,
+      "reduction_ratio": 0.9479708636836629,
+      "context_loss": false,
+      "retained_symbols": 30,
+      "pre_threshold_symbols": 66,
+      "effective_threshold_percentile": 60.0,
       "clamped": false
     },
     {
@@ -4321,6 +6090,18 @@
       "clamped": false
     },
     {
+      "path": "python/symbotree_orchestrator/tests/test_symbodoc_3810_poa.py",
+      "language": "python",
+      "source_bytes": 1408,
+      "source_tokens": 259,
+      "stream_tokens": 5,
+      "reduction_ratio": 0.9806949806949807,
+      "context_loss": false,
+      "retained_symbols": 4,
+      "pre_threshold_symbols": 16,
+      "clamped": false
+    },
+    {
       "path": "python/symbotree_orchestrator/tests/test_symbol_stream.py",
       "language": "python",
       "source_bytes": 2955,
@@ -4330,6 +6111,18 @@
       "context_loss": false,
       "retained_symbols": 15,
       "pre_threshold_symbols": 72,
+      "clamped": false
+    },
+    {
+      "path": "python/symbotree_orchestrator/tests/test_task_orchestrator.py",
+      "language": "python",
+      "source_bytes": 1770,
+      "source_tokens": 370,
+      "stream_tokens": 6,
+      "reduction_ratio": 0.9837837837837837,
+      "context_loss": false,
+      "retained_symbols": 5,
+      "pre_threshold_symbols": 25,
       "clamped": false
     },
     {
@@ -4371,22 +6164,22 @@
     {
       "path": "python/symbotree_orchestrator/tests/test_warm_sticky_validate.py",
       "language": "python",
-      "source_bytes": 3209,
-      "source_tokens": 765,
+      "source_bytes": 3246,
+      "source_tokens": 748,
       "stream_tokens": 17,
-      "reduction_ratio": 0.9777777777777777,
+      "reduction_ratio": 0.9772727272727273,
       "context_loss": false,
       "retained_symbols": 12,
-      "pre_threshold_symbols": 53,
+      "pre_threshold_symbols": 51,
       "clamped": false
     },
     {
       "path": "python/symbotree_orchestrator/tests/test_world_validate.py",
       "language": "python",
-      "source_bytes": 5534,
-      "source_tokens": 1266,
+      "source_bytes": 5715,
+      "source_tokens": 1263,
       "stream_tokens": 26,
-      "reduction_ratio": 0.9794628751974723,
+      "reduction_ratio": 0.9794140934283452,
       "context_loss": false,
       "retained_symbols": 18,
       "pre_threshold_symbols": 86,
