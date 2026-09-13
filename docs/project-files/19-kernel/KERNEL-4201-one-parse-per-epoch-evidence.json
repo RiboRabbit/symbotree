@@ -31,5 +31,23 @@
     "ceiling": "process-local ledger; world-nav/surgery parse sites not wrapped",
     "upgrade": "KERNEL-4202 BoundPath from epoch_paths(); KERNEL-4205 digest_id durable identity"
   },
-  "next": "KERNEL-4202"
+  "next": "KERNEL-4202",
+  "verified": {
+    "lib_tests": [
+      "parse_epoch::tests::first_parse_is_one_second_same_digest_is_regression",
+      "parse_epoch::tests::touch_miss_new_digest_starts_at_one",
+      "parse_epoch::tests::threshold_change_is_a_new_epoch",
+      "platform::pack_context_tests::kernel_4201_one_parse_per_epoch_pack_and_query",
+      "platform::pack_context_tests::kernel_4201_touch_miss_reparses_once"
+    ],
+    "regressions_held": [
+      "query_ast_node_warm_skips_parse_on_hash_node_id_and_index",
+      "secret_bearing_file_warm_hits_on_second_comprehend",
+      "session_reduction_meets_the_ctxpack_1800_dod",
+      "test_kernel_catechism_validate"
+    ],
+    "clippy_daemon_all_targets_d_warnings": true,
+    "sigma_weights_load": 0,
+    "workspace_session_unset_for_tempdir_tests": true
+  }
 }
