@@ -17,7 +17,7 @@ If an idea is not one of KERNEL-4201..4205, it lives here or as a **red grep**. 
 |---------|------|---------|--------|
 | PARK-S1-2 | first_tool_telemetry | CTXPACK-4301 | **implemented** (this phase; shadow `would_refuse`) |
 | PARK-S1-1 | omitted_kinds_histogram | CTXPACK-4302 | **implemented** (this phase; top-5 kinds + other_count) |
-| PARK-S1-3 | session_pack_reuse | CTXPACK-4303 | chartered, pending |
+| PARK-S1-3 | session_pack_reuse | CTXPACK-4303 | **implemented** (this phase; digest‖cutoff‖schema hit) |
 | PARK-S1-5 | would_have_raw_tokens | CTXPACK-4304 | chartered, pending |
 | PARK-S1-4 | use_pack_context_refuse | CTXPACK-4305 | chartered, pending (flag-off; alias existing ErrorId) |
 

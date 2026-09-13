@@ -87,10 +87,11 @@ use thiserror::Error;
 #[cfg(not(feature = "public-edge"))]
 use crate::parse_epoch::{all_epoch_paths, contract_surgery};
 use crate::parse_epoch::{
-    contract_pack, contract_query, epoch_id, epoch_id_query, merge_omitted_kind_counts,
-    note_epoch_path, note_first_tool, note_would_refuse, parse_count, record_parse,
-    shadow_would_refuse_raw, stamp_digest_id, stamp_first_tool_telemetry,
-    stamp_omitted_kinds_histogram, stamp_parse_epoch, BoundPath, ParseEpochKey,
+    contract_pack, contract_query, epoch_id, epoch_id_query, lookup_session_pack,
+    merge_omitted_kind_counts, note_epoch_path, note_first_tool, note_would_refuse, parse_count,
+    record_parse, shadow_would_refuse_raw, stamp_digest_id, stamp_first_tool_telemetry,
+    stamp_omitted_kinds_histogram, stamp_parse_epoch, stamp_session_pack_reuse, store_session_pack,
+    BoundPath, CachedSessionPack, ParseEpochKey,
 };
 use crate::structured_refuse::{
     apply_path_forbidden_refuse, is_source_path_miss, probe_binary_not_found_refuse,
@@ -735,6 +736,10 @@ pub(crate) struct PackedFile {
     /// CTXPACK-4302: omitted Tree-sitter kinds from this file's keep-set.
     /// Bounded on the pack reply, not here.
     pub(crate) omitted_kind_counts: HashMap<String, u32>,
+    /// CTXPACK-4303: true when this pack reused a digest‖cutoff‖schema memo.
+    pub(crate) pack_reuse_hit: bool,
+    /// CTXPACK-4303: STREAM rank/serialize count for this reuse key.
+    pub(crate) pack_serialize_count: u32,
 }
 
 /// Pack one file at `threshold`, reporting whether thresholding lost structure.
@@ -753,6 +758,26 @@ pub(crate) fn pack_file_at_threshold(
     // walks the stream internally; the previous extra unranked pass existed
     // only to probe control-flow/`func` before cutoff. Those probes now live
     // on `RankedSymbolStream::pre_had_*` (recorded before percentile retain).
+    // CTXPACK-4303: reuse STREAM rank/serialize on 4205 content digest ‖
+    // cutoff ‖ schema. Same Sha256 as NodeHash / observation_digest_id; no
+    // BLAKE3. Do not fold the 4302 histogram into the digest sketch.
+    // Ceiling: in-process memo (cap 256). Upgrade = CTXPACK-4304 one integer.
+    let digest = NodeHash::from_bytes(source_for_names.as_bytes()).0;
+    if let Some(hit) = lookup_session_pack(&digest, threshold, PACK_SCHEMA_PREFIX_REF) {
+        return Ok(PackedFile {
+            language: hit.language,
+            stream_tokens: hit.stream_tokens,
+            body: hit.body,
+            context_loss: hit.context_loss,
+            threshold_floor_applied: hit.threshold_floor_applied,
+            retained_symbols: hit.retained_symbols,
+            pre_threshold_symbols: hit.pre_threshold_symbols,
+            anchor_count: hit.anchor_count,
+            omitted_kind_counts: hit.omitted_kind_counts,
+            pack_reuse_hit: true,
+            pack_serialize_count: hit.serialize_count,
+        });
+    }
     let _ = take_last_omitted_kind_counts();
     let ranked = serialize_ranked_cached(
         cache,
@@ -771,16 +796,41 @@ pub(crate) fn pack_file_at_threshold(
     let context_loss =
         detect_context_loss(&ranked, ranked.pre_had_control_flow, ranked.pre_had_func);
     let body = secret_guard(&render_compact_stream_body(&ranked));
+    let language = ranked.language.as_str().to_string();
+    let stream_tokens = tokenizer.count(&body);
+    let threshold_floor_applied = ranked.threshold_floor_applied;
+    let retained_symbols = ranked.symbols.len();
+    let pre_threshold_symbols = ranked.pre_threshold_count;
+    let anchor_count = ranked.anchor_count;
+    let serialize_count = store_session_pack(
+        &digest,
+        threshold,
+        PACK_SCHEMA_PREFIX_REF,
+        CachedSessionPack {
+            language: language.clone(),
+            body: body.clone(),
+            stream_tokens,
+            context_loss,
+            threshold_floor_applied,
+            retained_symbols,
+            pre_threshold_symbols,
+            anchor_count,
+            omitted_kind_counts: omitted_kind_counts.clone(),
+            serialize_count: 0,
+        },
+    );
     Ok(PackedFile {
-        language: ranked.language.as_str().to_string(),
-        stream_tokens: tokenizer.count(&body),
+        language,
+        stream_tokens,
         body,
         context_loss,
-        threshold_floor_applied: ranked.threshold_floor_applied,
-        retained_symbols: ranked.symbols.len(),
-        pre_threshold_symbols: ranked.pre_threshold_count,
-        anchor_count: ranked.anchor_count,
+        threshold_floor_applied,
+        retained_symbols,
+        pre_threshold_symbols,
+        anchor_count,
         omitted_kind_counts,
+        pack_reuse_hit: false,
+        pack_serialize_count: serialize_count,
     })
 }
 
@@ -815,6 +865,8 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     let mut floored_paths = 0usize;
     let mut omitted_kind_counts: HashMap<String, u32> = HashMap::new();
     let mut first_source_digest = String::new();
+    let mut reuse_hit_all = true;
+    let mut reuse_serialize_max = 0u32;
 
     // CTXPACK-2102: one AstCache per request; warm-skip parse/upsert when the
     // masked source_hash already matches. Compare masked digests only — raw
@@ -911,6 +963,8 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
 
         raw_tokens_total = raw_tokens_total.saturating_add(raw_tokens);
         stream_tokens_total = stream_tokens_total.saturating_add(packed.stream_tokens);
+        reuse_hit_all &= packed.pack_reuse_hit;
+        reuse_serialize_max = reuse_serialize_max.max(packed.pack_serialize_count);
         merge_omitted_kind_counts(&mut omitted_kind_counts, packed.omitted_kind_counts);
 
         files.push(PackFileReport {
@@ -1009,6 +1063,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         threshold,
         PACK_SCHEMA_PREFIX_REF,
     );
+    stamp_session_pack_reuse(&mut payload, reuse_hit_all, reuse_serialize_max);
     Ok(payload)
 }
 
@@ -9664,5 +9719,113 @@ mod pack_context_tests {
             large_reply.get("would_refuse").is_some(),
             "4301 counters must still exist: {large_reply}"
         );
+    }
+
+    /// CTXPACK-4303: same digest+threshold+schema hits; touch / cutoff miss.
+    /// parse_count stays 1 on the hit path. 4301/4302 hang-offs still hold.
+    #[test]
+    fn ctxpack_4303_session_pack_reuse_hit_and_touch_miss() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let marker = format!("reuse_{}", dir.path().display()).replace(['/', '\\', '.'], "_");
+        let file = dir.path().join("reuse.py");
+        let mut body = format!("def {marker}():\n    return 0\n");
+        for i in 0..24 {
+            body.push_str(&format!("def helper_{marker}_{i}():\n    x = {i}\n    return x\n"));
+        }
+        std::fs::write(&file, &body).unwrap();
+        let cache = dir.path().join("habit-4303.db");
+        let session = "ctxpack-4303-pack";
+        let path = file.to_string_lossy().into_owned();
+
+        let first = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("first pack");
+        assert_eq!(first["ok"], true, "{first}");
+        assert_eq!(first["session_pack_reuse"], "miss", "{first}");
+        assert_eq!(first["pack_serialize_count"], 1, "{first}");
+        assert_eq!(first["parse_count"], 1, "{first}");
+        assert_eq!(first["one_parse_per_epoch"], true, "{first}");
+        assert_eq!(first["first_tool"], "pack_context", "{first}");
+        assert_eq!(first["would_refuse"], false, "{first}");
+        let first_digest = first["digest_id"].as_str().unwrap_or("").to_string();
+        assert_eq!(first_digest.len(), 64, "{first}");
+
+        let second = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("second pack");
+        assert_eq!(second["ok"], true, "{second}");
+        assert_eq!(
+            second["session_pack_reuse"], "hit",
+            "same-bytes miss must go red: {second}"
+        );
+        assert_eq!(
+            second["pack_serialize_count"], 1,
+            "hit must not re-serialize: {second}"
+        );
+        assert_eq!(
+            second["parse_count"], 1,
+            "4201 parse_count==1 on hit: {second}"
+        );
+        assert_eq!(second["digest_id"], first_digest, "{second}");
+        assert_eq!(second["files"][0]["body"], first["files"][0]["body"]);
+        assert_eq!(second["first_tool"], "pack_context");
+        assert!(second.get("would_refuse").is_some(), "{second}");
+        if first.get("omitted_kinds_histogram").is_some() {
+            assert!(
+                second.get("omitted_kinds_histogram").is_some(),
+                "4302 histogram must survive a hit: {second}"
+            );
+            let kinds = second["omitted_kinds_histogram"]["kinds"]
+                .as_array()
+                .expect("kinds");
+            assert!(kinds.len() <= crate::parse_epoch::OMITTED_KINDS_TOP_N);
+            for row in kinds {
+                let kind = row["kind"].as_str().unwrap_or("");
+                assert!(!crate::parse_epoch::omitted_kind_slot_is_security_claim(kind));
+            }
+        }
+        let dumped = second.to_string();
+        assert!(!dumped.contains("CVE"), "{second}");
+        assert!(!dumped.to_ascii_lowercase().contains("blake3"), "{second}");
+
+        let mut touched = body.clone();
+        touched.push(' ');
+        std::fs::write(&file, &touched).unwrap();
+        let touch = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("touch pack");
+        assert_eq!(
+            touch["session_pack_reuse"], "miss",
+            "touch-hit must go red: {touch}"
+        );
+        assert_eq!(touch["pack_serialize_count"], 1, "{touch}");
+        assert_eq!(touch["parse_count"], 1, "{touch}");
+        assert_ne!(touch["digest_id"], first_digest, "{touch}");
+
+        let mut thr_req = base_request(vec![path], "comprehend", &cache, session);
+        // 20 is not a CTXPACK-1904 fallback (60/40); a fallback store must not
+        // look like a cutoff hit.
+        thr_req.threshold = Some(20.0);
+        let cutoff = pack_context(thr_req).expect("cutoff pack");
+        assert_eq!(
+            cutoff["session_pack_reuse"], "miss",
+            "cutoff change must miss: {cutoff}"
+        );
+        assert_eq!(cutoff["ok"], true, "4301 shadow still does not refuse");
+        assert_eq!(cutoff["first_tool"], "pack_context");
     }
 }

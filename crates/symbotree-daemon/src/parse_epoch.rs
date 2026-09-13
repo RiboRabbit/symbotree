@@ -1,6 +1,6 @@
 //! KERNEL-4201 `one_parse_per_epoch` + KERNEL-4202 `bound_path_private`
 //! + KERNEL-4205 `digest_id_required` + CTXPACK-4301 `first_tool_telemetry`
-//! + CTXPACK-4302 `omitted_kinds_histogram`.
+//! + CTXPACK-4302 `omitted_kinds_histogram` + CTXPACK-4303 `session_pack_reuse`.
 //!
 //! One Tree-sitter parse per `(file, contract, epoch, digest)`. Warm hash
 //! hits (CTXPACK-2102 / OPT-query-warm-parse-skip) memo the tree and must
@@ -19,7 +19,9 @@
 //! Ceiling: digest is in-process (not durable across daemons); omitted-horizon
 //! sketch stays 4205 honesty fields (not a Merkle of dropped NodeHash values).
 //! 4302 stamps a bounded pack-reply histogram beside that sketch.
-//! Upgrade = CTXPACK-4303 session pack-reuse (Phase 52 hang-off only).
+//! 4303 memos STREAM rank/serialize on 4205 content digest ‖ cutoff ‖ schema
+//! (same Sha256; no BLAKE3; sketch string unchanged).
+//! Upgrade = CTXPACK-4304 would_have_raw_tokens (one monotone integer).
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -61,6 +63,12 @@ pub const CTXPACK_4302_CLAIM_BOUND: &str =
     "omitted_kinds_top5_plus_other_count_no_security_name_claims";
 /// Set 1 §470: fixed-width histogram. Never an unbounded kind map on the reply.
 pub const OMITTED_KINDS_TOP_N: usize = 5;
+
+/// CTXPACK-4303 / PARK-S1-3 catalog id.
+pub const CTXPACK_4303_TICKET: &str = "CTXPACK-4303";
+/// Honesty: same digest+cutoff+schema hits; touch / cutoff / schema miss.
+pub const CTXPACK_4303_CLAIM_BOUND: &str =
+    "session_pack_reuse_hit_on_digest_cutoff_schema_miss_on_touch";
 
 const LEDGER_CAP: usize = 256;
 const PATH_CAP: usize = 256;
@@ -630,12 +638,124 @@ pub fn stamp_first_tool_telemetry(payload: &mut Value, session: &str) {
     write_first_tool_fields(payload, session);
 }
 
+/// CTXPACK-4303 reuse identity: existing 4205 content digest ‖ cutoff ‖ schema.
+/// Digest is the Sha256 content hash already computed for 4205; cutoff and
+/// schema are extra key fields. Does **not** fold the 4302 histogram or the
+/// 4205 omitted-horizon sketch. Not a second algorithm.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct PackReuseKey {
+    digest: String,
+    cutoff_bits: u64,
+    schema: String,
+}
+
+impl PackReuseKey {
+    fn new(digest: &str, cutoff: f64, schema: &str) -> Self {
+        Self {
+            digest: digest.to_string(),
+            cutoff_bits: cutoff.to_bits(),
+            schema: schema.to_string(),
+        }
+    }
+}
+
+/// Cached STREAM pack for one reuse key. Ceiling: in-process only (cap 256).
+/// Upgrade = CTXPACK-4304 one monotone integer of uncompressed coverage.
+#[derive(Debug, Clone)]
+pub struct CachedSessionPack {
+    pub language: String,
+    pub body: String,
+    pub stream_tokens: usize,
+    pub context_loss: bool,
+    pub threshold_floor_applied: bool,
+    pub retained_symbols: usize,
+    pub pre_threshold_symbols: usize,
+    pub anchor_count: usize,
+    pub omitted_kind_counts: HashMap<String, u32>,
+    pub serialize_count: u32,
+}
+
+fn pack_reuse_ledger() -> &'static Mutex<HashMap<PackReuseKey, CachedSessionPack>> {
+    static LEDGER: OnceLock<Mutex<HashMap<PackReuseKey, CachedSessionPack>>> = OnceLock::new();
+    LEDGER.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn with_pack_reuse<R>(
+    digest: &str,
+    cutoff: f64,
+    schema: &str,
+    f: impl FnOnce(&mut HashMap<PackReuseKey, CachedSessionPack>, PackReuseKey) -> R,
+) -> R {
+    let key = PackReuseKey::new(digest, cutoff, schema);
+    let mut g = pack_reuse_ledger()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if g.len() >= LEDGER_CAP && !g.contains_key(&key) {
+        g.clear();
+    }
+    f(&mut g, key)
+}
+
+/// Hit when the same 4205 content digest ‖ cutoff ‖ schema was already packed.
+pub fn lookup_session_pack(
+    digest: &str,
+    cutoff: f64,
+    schema: &str,
+) -> Option<CachedSessionPack> {
+    with_pack_reuse(digest, cutoff, schema, |g, key| g.get(&key).cloned())
+}
+
+/// Remember a miss so the next identical triple is a hit.
+/// Returns the serialize count for this key (1 on first store).
+pub fn store_session_pack(
+    digest: &str,
+    cutoff: f64,
+    schema: &str,
+    mut pack: CachedSessionPack,
+) -> u32 {
+    with_pack_reuse(digest, cutoff, schema, |g, key| {
+        let next = g
+            .get(&key)
+            .map(|prev| prev.serialize_count.saturating_add(1))
+            .unwrap_or(1);
+        pack.serialize_count = next;
+        g.insert(key, pack);
+        next
+    })
+}
+
+/// Serialize count for the triple (0 if never packed).
+pub fn pack_serialize_count(digest: &str, cutoff: f64, schema: &str) -> u32 {
+    lookup_session_pack(digest, cutoff, schema)
+        .map(|p| p.serialize_count)
+        .unwrap_or(0)
+}
+
+/// Stamp CTXPACK-4303 honesty. Does not refuse; does not add an ErrorId.
+pub fn stamp_session_pack_reuse(payload: &mut Value, hit: bool, serialize_count: u32) {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert(
+            "session_pack_reuse".into(),
+            json!(if hit { "hit" } else { "miss" }),
+        );
+        obj.insert("pack_serialize_count".into(), json!(serialize_count));
+        obj.insert(
+            "session_pack_reuse_ticket".into(),
+            json!(CTXPACK_4303_TICKET),
+        );
+        obj.insert(
+            "session_pack_reuse_claim_bound".into(),
+            json!(CTXPACK_4303_CLAIM_BOUND),
+        );
+    }
+}
+
 /// Test isolation: drop the BoundPath epoch path set.
 ///
-/// Ponytail: do **not** clear parse / get_session / first_tool maps. Parallel
-/// 4201/4205/4301 tests share this process; a full wipe drops in-flight
-/// `parse_count` and "paid once" slots. Those maps isolate on unique keys.
-/// Upgrade = per-test ledger if a weekly KPI goes yellow.
+/// Ponytail: do **not** clear parse / get_session / first_tool / pack-reuse
+/// maps. Parallel 4201/4205/4301/4303 tests share this process; a full wipe
+/// drops in-flight `parse_count` and reuse hits. Those maps isolate on
+/// unique keys. Upgrade = per-test ledger if a weekly KPI goes yellow.
 pub fn reset_parse_epoch_ledger() {
     // No-op. Callers remain for 4201/4202 soaks; maps isolate on unique keys.
 }
@@ -971,5 +1091,72 @@ mod tests {
             !dumped.to_ascii_lowercase().contains("vulnerab"),
             "{payload}"
         );
+    }
+
+    fn dummy_cached_pack(body: &str) -> CachedSessionPack {
+        CachedSessionPack {
+            language: "python".into(),
+            body: body.into(),
+            stream_tokens: 4,
+            context_loss: false,
+            threshold_floor_applied: false,
+            retained_symbols: 2,
+            pre_threshold_symbols: 2,
+            anchor_count: 0,
+            omitted_kind_counts: HashMap::new(),
+            serialize_count: 0,
+        }
+    }
+
+    #[test]
+    fn ctxpack_4303_same_bytes_is_hit() {
+        let digest = unique_session("habit-4303-hit");
+        let schema = "symbotree-stream-schema-v1";
+        assert!(
+            lookup_session_pack(&digest, 80.0, schema).is_none(),
+            "cold key must miss"
+        );
+        let n = store_session_pack(&digest, 80.0, schema, dummy_cached_pack("op greet"));
+        assert_eq!(n, 1);
+        let hit = lookup_session_pack(&digest, 80.0, schema).expect("same triple must hit");
+        assert_eq!(hit.body, "op greet");
+        assert_eq!(hit.serialize_count, 1);
+        assert_eq!(pack_serialize_count(&digest, 80.0, schema), 1);
+        assert_eq!(
+            PackReuseKey::new(&digest, 80.0, schema).digest,
+            digest,
+            "reuse key keeps the 4205 content digest; no second algorithm"
+        );
+    }
+
+    #[test]
+    fn ctxpack_4303_touch_cutoff_schema_miss() {
+        let digest = unique_session("habit-4303-miss");
+        let schema = "symbotree-stream-schema-v1";
+        store_session_pack(&digest, 80.0, schema, dummy_cached_pack("op keep"));
+        assert!(
+            lookup_session_pack(&format!("{digest}-touch"), 80.0, schema).is_none(),
+            "one-byte digest touch must miss"
+        );
+        assert!(
+            lookup_session_pack(&digest, 40.0, schema).is_none(),
+            "cutoff change must miss"
+        );
+        assert!(
+            lookup_session_pack(&digest, 80.0, "other-schema").is_none(),
+            "schema change must miss"
+        );
+        assert!(
+            lookup_session_pack(&digest, 80.0, schema).is_some(),
+            "original triple must still hit"
+        );
+        let mut payload = json!({"ok": true});
+        stamp_session_pack_reuse(&mut payload, true, 1);
+        assert_eq!(payload["session_pack_reuse"], "hit");
+        assert_eq!(payload["pack_serialize_count"], 1);
+        assert_eq!(payload["session_pack_reuse_ticket"], CTXPACK_4303_TICKET);
+        let mut miss = json!({"ok": true});
+        stamp_session_pack_reuse(&mut miss, false, 1);
+        assert_eq!(miss["session_pack_reuse"], "miss");
     }
 }
