@@ -7288,9 +7288,9 @@ phases:
           ]
         notes: >
           IMPLEMENTED (charter). Phase 53 opened with exactly five habit children.
-          CTXPACK-4301, 4302, and 4303 implemented; 4304–4305 chartered
-          pending. Phase 52 next_open empty. Parking-lot §B–§E stay parked.
-          successor prefix CTXPACK-43. mcp_tools_new=0. ErrorId cap stays 20.
+          CTXPACK-4301–4305 implemented. Phase 52 next_open empty. Parking-lot
+          §B–§E stay parked. successor prefix CTXPACK-43. mcp_tools_new=0.
+          ErrorId cap stays 20. No sixth habit child.
         depends_on: [KERNEL-4203]
 
       - id: CTXPACK-4301
@@ -7364,7 +7364,7 @@ phases:
         notes: >
           IMPLEMENTED. One session-scoped monotone integer of uncompressed
           coverage including dropped and refused raw. Never a prose lecture.
-          Next: CTXPACK-4305 use_pack_context_refuse (flag-off).
+          Next: CTXPACK-4305 use_pack_context_refuse (implemented).
           mcp_tools_new=0.
         depends_on: [CTXPACK-4301]
 
@@ -7372,12 +7372,18 @@ phases:
         title: use_pack_context_refuse (flag-off; ErrorId alias)
         epic: CTXPACK-4300
         priority: 258
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-4305-use-pack-context-refuse-notes.md,
+            docs/project-files/08-ctxpack/CTXPACK-4305-use-pack-context-refuse-evidence.json,
+            crates/symbotree-daemon/src/parse_epoch.rs,
+            crates/symbotree-daemon/src/structured_refuse.rs,
+            crates/symbotree-daemon/src/platform.rs,
           ]
         notes: >
-          CHARTERED. Flag-off until 4301 shadow fire-rate is known. Alias
-          capability_denied (no 21st ErrorId). recovery_hint = exact pack_context.
+          IMPLEMENTED. Flag-off until 4301 shadow fire-rate is known. Alias
+          capability_denied (no 21st ErrorId). Armed recovery_hint.next_call
+          is an exact pack_context (path, threshold, schema). Phase 53
+          next_open empty. No sixth habit child. mcp_tools_new=0.
         depends_on: [CTXPACK-4301, KERNEL-4204]

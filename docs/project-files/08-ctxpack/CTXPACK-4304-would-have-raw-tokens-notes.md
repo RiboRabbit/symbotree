@@ -33,8 +33,8 @@ Monotone; includes dropped (`raw` not `stream`); refused-raw still counts and `o
 ## Ponytail
 
 Ceiling: same in-process `Mutex<HashMap>` cap 256; isolate on unique keys; no process-wide wipe.  
-Upgrade = CTXPACK-4305 `use_pack_context_refuse` (flag-off; ErrorId alias).
+Upgrade = CTXPACK-4305 `use_pack_context_refuse` (implemented; flag-off; ErrorId alias).
 
 ## Next
 
-CTXPACK-4305 `use_pack_context_refuse` (chartered only). Do not implement 4305 here.
+CTXPACK-4305 `use_pack_context_refuse` is implemented. Phase 53 `next_open` empty. Do not open a sixth habit child.

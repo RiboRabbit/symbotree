@@ -186,6 +186,24 @@ def verify_habit_five(
         if not evidence.is_file():
             errors.append("missing_4304_evidence")
 
+    if ticket_id == "CTXPACK-4305":
+        t4305 = phase_tickets.get("CTXPACK-4305")
+        if t4305 is None or t4305.needs_work:
+            errors.append("CTXPACK-4305_not_implemented")
+        evidence = (
+            root
+            / "docs/project-files/08-ctxpack/CTXPACK-4305-use-pack-context-refuse-evidence.json"
+        )
+        if not evidence.is_file():
+            errors.append("missing_4305_evidence")
+        notes = root / REQUIRED_DOCS[5]
+        if notes.is_file():
+            ntxt = notes.read_text(encoding="utf-8")
+            if "capability_denied" not in ntxt:
+                errors.append("4305_missing_errorid_alias")
+            if "raw_too_large" in ntxt.lower() and "refused" not in ntxt.lower():
+                errors.append("4305_invented_raw_too_large")
+
     ok = not errors
     return {
         "ok": ok,
