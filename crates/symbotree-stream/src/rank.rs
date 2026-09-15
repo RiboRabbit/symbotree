@@ -751,6 +751,11 @@ pub fn ingest_pagerank_state(graph: &StructuralGraph, scores: &HashMap<u64, f64>
 thread_local! {
     static LAST_STREAM_INGEST_RESERVE: RefCell<Option<Vec<f64>>> =
         const { RefCell::new(None) };
+    // CTXPACK-4302: omitted Tree-sitter kinds after keep-set. Honesty only;
+    // not a keep-set input. Taken by pack_file_at_threshold. Do not change
+    // PageRank / percentile math to populate this.
+    static LAST_OMITTED_KIND_COUNTS: RefCell<Option<HashMap<String, u32>>> =
+        const { RefCell::new(None) };
 }
 
 fn record_stream_ingest_reserve(graph: &StructuralGraph, scores: &HashMap<u64, f64>) {
@@ -769,6 +774,26 @@ fn record_stream_ingest_reserve(graph: &StructuralGraph, scores: &HashMap<u64, f
 /// clone the AST.
 pub fn take_last_stream_ingest_reserve() -> Option<Vec<f64>> {
     LAST_STREAM_INGEST_RESERVE.with(|c| c.borrow_mut().take())
+}
+
+fn record_omitted_kind_counts(pre: &[RankedSymbol], kept: &[RankedSymbol]) {
+    let kept_ids: HashSet<u64> = kept.iter().map(|s| s.symbol.node_id).collect();
+    let mut counts: HashMap<String, u32> = HashMap::new();
+    for symbol in pre {
+        if kept_ids.contains(&symbol.symbol.node_id) {
+            continue;
+        }
+        *counts.entry(symbol.symbol.kind.clone()).or_insert(0) += 1;
+    }
+    LAST_OMITTED_KIND_COUNTS.with(|c| *c.borrow_mut() = Some(counts));
+}
+
+/// CTXPACK-4302: omitted Tree-sitter kind counts from the last
+/// `rank_symbol_stream_with_asg` on this thread. Honesty sidecar; not a
+/// keep-set input. Pack takes immediately so a later edit serialize cannot
+/// leak into the next comprehend.
+pub fn take_last_omitted_kind_counts() -> Option<HashMap<String, u32>> {
+    LAST_OMITTED_KIND_COUNTS.with(|c| c.borrow_mut().take())
 }
 
 /// Attach PageRank scores to an existing STREAM-301 stream and optionally threshold.
@@ -867,9 +892,13 @@ pub fn rank_symbol_stream_with_asg(
             ranked.retain(|s| s.is_anchor || s.score + f64::EPSILON >= cutoff);
             // STREAM EX05: CF of retained funcs → keep for reasoning.
             force_keep_ex05_control_flow(&mut ranked, &pre_retain);
+            record_omitted_kind_counts(&pre_retain, &ranked);
             (Some(cutoff), Some(pct))
         }
-        _ => (None, None),
+        _ => {
+            LAST_OMITTED_KIND_COUNTS.with(|c| *c.borrow_mut() = Some(HashMap::new()));
+            (None, None)
+        }
     };
 
     let anchor_count = ranked.iter().filter(|s| s.is_anchor).count();

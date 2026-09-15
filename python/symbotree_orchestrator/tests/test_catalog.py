@@ -321,14 +321,20 @@ def test_catalog_loads_phases():
     assert is_allowed_successor_next_open(None)
     assert is_allowed_successor_next_open("CTXPACK-4301")
     assert is_allowed_successor_next_open("CTXPACK-4302")
+    assert is_allowed_successor_next_open("CTXPACK-4303")
+    assert is_allowed_successor_next_open("CTXPACK-4304")
+    assert is_allowed_successor_next_open("CTXPACK-4305")
     assert not is_allowed_successor_next_open("CTXPACK-2700")
     assert not is_allowed_successor_next_open("STREAM-302")
     assert catalog.next_open(52) is None
     assert catalog.get("CTXPACK-4300") is not None
     assert catalog.get("CTXPACK-4300").is_done is True
     assert catalog.get("CTXPACK-4301").is_done is True
+    assert catalog.get("CTXPACK-4302").is_done is True
+    assert catalog.get("CTXPACK-4303").is_done is True
+    assert catalog.get("CTXPACK-4304").is_done is True
     assert catalog.next_open(53) is not None
-    assert catalog.next_open(53).id == "CTXPACK-4302"
+    assert catalog.next_open(53).id == "CTXPACK-4305"
     from symbotree_orchestrator.bref_fleet_gate import load0_gate
 
     gate = load0_gate()

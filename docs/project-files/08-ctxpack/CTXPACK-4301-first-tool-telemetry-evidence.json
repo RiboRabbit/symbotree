@@ -30,9 +30,9 @@
   },
   "ponytail": {
     "ceiling": "process-local session ledger; query stamps default session; ticket 5 still flag-off",
-    "upgrade": "CTXPACK-4302 omitted_kinds_histogram; CTXPACK-4305 flag-off refuse after fire-rate"
+    "upgrade": "CTXPACK-4302 omitted_kinds_histogram (landed); CTXPACK-4303 session_pack_reuse"
   },
-  "next": "CTXPACK-4302",
+  "next": "CTXPACK-4303",
   "verified": {
     "lib_tests": [
       "parse_epoch::tests::ctxpack_4301_first_tool_not_overwritten",

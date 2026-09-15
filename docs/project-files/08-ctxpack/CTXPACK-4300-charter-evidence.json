@@ -4,17 +4,17 @@
   "error_id_cap": 20,
   "errors": [],
   "implemented_children": [
-    "CTXPACK-4301"
+    "CTXPACK-4301",
+    "CTXPACK-4302",
+    "CTXPACK-4303",
+    "CTXPACK-4304"
   ],
   "mcp_tools_new": 0,
   "next_open_52": null,
-  "next_open_53": "CTXPACK-4302",
-  "next_open_global": "CTXPACK-4302",
+  "next_open_53": "CTXPACK-4305",
+  "next_open_global": "CTXPACK-4305",
   "ok": true,
   "pending_children": [
-    "CTXPACK-4302",
-    "CTXPACK-4303",
-    "CTXPACK-4304",
     "CTXPACK-4305"
   ],
   "phase": 53,

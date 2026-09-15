@@ -1,0 +1,45 @@
+{
+  "ticket": "CTXPACK-4302",
+  "epic": "CTXPACK-4300",
+  "status": "implemented",
+  "catechism_name": "omitted_kinds_histogram",
+  "park_id": "PARK-S1-1",
+  "mcp_tools_new": 0,
+  "claim_bound": "omitted_kinds_top5_plus_other_count_no_security_name_claims",
+  "acceptance": {
+    "top5_plus_other_count": true,
+    "cutoff_schema_present": true,
+    "bounded": true,
+    "no_security_name_claims": true,
+    "empty_silent": true,
+    "would_refuse_still_does_not_refuse": true,
+    "flag_off_4305": true,
+    "error_id_cap": 20,
+    "phase_52_next_open": null,
+    "maturity_pin_rewritten": false,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/parse_epoch.rs",
+    "hooks": [
+      "rank_symbol_stream_with_asg",
+      "pack_file_at_threshold",
+      "pack_context_comprehend"
+    ],
+    "bound": "top-5 kinds + other_count",
+    "digest_sketch_unchanged": true
+  },
+  "ponytail": {
+    "ceiling": "TLS omitted-kind sidecar taken immediately after serialize; reply bounded; 4205 sketch string unchanged",
+    "upgrade": "CTXPACK-4303 session_pack_reuse (landed); CTXPACK-4304 would_have_raw_tokens"
+  },
+  "next": "CTXPACK-4304",
+  "verified": {
+    "lib_tests": [
+      "parse_epoch::tests::ctxpack_4302_bound_is_top5_plus_other",
+      "parse_epoch::tests::ctxpack_4302_empty_silent_and_security_name_goes_red",
+      "platform::pack_context_tests::ctxpack_4302_omitted_kinds_histogram_is_bounded"
+    ],
+    "sigma_weights_load": 0
+  }
+}

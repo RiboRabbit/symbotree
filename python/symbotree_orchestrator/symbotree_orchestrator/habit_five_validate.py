@@ -153,6 +153,39 @@ def verify_habit_five(
         if not evidence.is_file():
             errors.append("missing_4301_evidence")
 
+    if ticket_id == "CTXPACK-4302":
+        t4302 = phase_tickets.get("CTXPACK-4302")
+        if t4302 is None or t4302.needs_work:
+            errors.append("CTXPACK-4302_not_implemented")
+        evidence = (
+            root
+            / "docs/project-files/08-ctxpack/CTXPACK-4302-omitted-kinds-histogram-evidence.json"
+        )
+        if not evidence.is_file():
+            errors.append("missing_4302_evidence")
+
+    if ticket_id == "CTXPACK-4303":
+        t4303 = phase_tickets.get("CTXPACK-4303")
+        if t4303 is None or t4303.needs_work:
+            errors.append("CTXPACK-4303_not_implemented")
+        evidence = (
+            root
+            / "docs/project-files/08-ctxpack/CTXPACK-4303-session-pack-reuse-evidence.json"
+        )
+        if not evidence.is_file():
+            errors.append("missing_4303_evidence")
+
+    if ticket_id == "CTXPACK-4304":
+        t4304 = phase_tickets.get("CTXPACK-4304")
+        if t4304 is None or t4304.needs_work:
+            errors.append("CTXPACK-4304_not_implemented")
+        evidence = (
+            root
+            / "docs/project-files/08-ctxpack/CTXPACK-4304-would-have-raw-tokens-evidence.json"
+        )
+        if not evidence.is_file():
+            errors.append("missing_4304_evidence")
+
     ok = not errors
     return {
         "ok": ok,

@@ -1,5 +1,7 @@
 //! KERNEL-4201 `one_parse_per_epoch` + KERNEL-4202 `bound_path_private`
-//! + KERNEL-4205 `digest_id_required` + CTXPACK-4301 `first_tool_telemetry`.
+//! + KERNEL-4205 `digest_id_required` + CTXPACK-4301 `first_tool_telemetry`
+//! + CTXPACK-4302 `omitted_kinds_histogram` + CTXPACK-4303 `session_pack_reuse`
+//! + CTXPACK-4304 `would_have_raw_tokens`.
 //!
 //! One Tree-sitter parse per `(file, contract, epoch, digest)`. Warm hash
 //! hits (CTXPACK-2102 / OPT-query-warm-parse-skip) memo the tree and must
@@ -16,8 +18,14 @@
 //!
 //! Ponytail: process-local `Mutex<HashMap>` like the existing warm-tree LRU.
 //! Ceiling: digest is in-process (not durable across daemons); omitted-horizon
-//! sketch uses reply honesty fields, not a Merkle of dropped NodeHash values.
-//! Upgrade = CTXPACK-4302 histogram / 4305 flag-off refuse (Phase 52 hang-off only).
+//! sketch stays 4205 honesty fields (not a Merkle of dropped NodeHash values).
+//! 4302 stamps a bounded pack-reply histogram beside that sketch.
+//! 4303 memos STREAM rank/serialize on 4205 content digest ‖ cutoff ‖ schema
+//! (same Sha256; no BLAKE3; sketch string unchanged).
+//! 4304 accumulates one session-scoped monotone integer
+//! (`would_have_raw_tokens`) of uncompressed coverage including dropped
+//! and refused raw. Ratios derived; never a prose lecture.
+//! Upgrade = CTXPACK-4305 use_pack_context_refuse (flag-off; ErrorId alias).
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -51,6 +59,26 @@ pub const CTXPACK_4301_CLAIM_BOUND: &str =
     "first_tool_per_goal_tokens_per_goal_would_refuse_shadow_never_refuses";
 /// Catechism §498 size floor. Ticket 5 will refuse above this; ticket 1 only logs.
 pub const RAW_REFUSE_BYTE_FLOOR: u64 = 8 * 1024;
+
+/// CTXPACK-4302 / PARK-S1-1 catalog id.
+pub const CTXPACK_4302_TICKET: &str = "CTXPACK-4302";
+/// Honesty: top-5 Tree-sitter kinds + other_count; no security-name claims.
+pub const CTXPACK_4302_CLAIM_BOUND: &str =
+    "omitted_kinds_top5_plus_other_count_no_security_name_claims";
+/// Set 1 §470: fixed-width histogram. Never an unbounded kind map on the reply.
+pub const OMITTED_KINDS_TOP_N: usize = 5;
+
+/// CTXPACK-4303 / PARK-S1-3 catalog id.
+pub const CTXPACK_4303_TICKET: &str = "CTXPACK-4303";
+/// Honesty: same digest+cutoff+schema hits; touch / cutoff / schema miss.
+pub const CTXPACK_4303_CLAIM_BOUND: &str =
+    "session_pack_reuse_hit_on_digest_cutoff_schema_miss_on_touch";
+
+/// CTXPACK-4304 / PARK-S1-5 catalog id.
+pub const CTXPACK_4304_TICKET: &str = "CTXPACK-4304";
+/// Honesty: one monotone integer of uncompressed coverage including dropped.
+pub const CTXPACK_4304_CLAIM_BOUND: &str =
+    "would_have_raw_tokens_one_monotone_integer_includes_dropped";
 
 const LEDGER_CAP: usize = 256;
 const PATH_CAP: usize = 256;
@@ -293,8 +321,9 @@ pub fn stamp_parse_epoch(payload: &mut Value, key: &ParseEpochKey) {
 /// Sketch of the omitted horizon (Set 5 §496 / 4205 notes).
 ///
 /// Ponytail ceiling: first-file honesty fields stand in for a Merkle of
-/// dropped NodeHash values. Upgrade = persist omitted hashes when PARK-S1-1
-/// (`omitted_kinds_histogram`) leaves the parking lot.
+/// dropped NodeHash values. CTXPACK-4302 stamps kinds+counts on the pack
+/// reply; this sketch stays digest-stable (do not fold the histogram in —
+/// that would switch the 4205 input). Upgrade = 4303 reuse key.
 pub fn omitted_horizon_sketch(payload: &Value) -> String {
     let context_loss = payload
         .get("context_loss")
@@ -317,6 +346,80 @@ pub fn omitted_horizon_sketch(payload: &Value) -> String {
         .and_then(Value::as_u64)
         .unwrap_or(0);
     format!("cl={context_loss}|rr={reduction:.6}|pre={pre}|ret={retained}")
+}
+
+/// True when a histogram kind slot is a security / CVE / smell claim.
+/// Tree-sitter kinds never match; CI goes red if a slot is inverted.
+pub fn omitted_kind_slot_is_security_claim(kind: &str) -> bool {
+    let k = kind.to_ascii_lowercase();
+    k.contains("cve")
+        || k.contains("cwe")
+        || k.contains("vulnerab")
+        || k.contains("insecure")
+        || k.contains("smell")
+        || k.contains("exploit")
+}
+
+/// Bound omitted-kind counts to top-5 + `other_count` (Set 1 §470).
+/// Sort by count desc, then kind asc so replay cannot flap.
+pub fn bound_omitted_kinds(
+    counts: impl IntoIterator<Item = (String, u32)>,
+) -> (Vec<(String, u32)>, u32) {
+    let mut rows: Vec<(String, u32)> = counts
+        .into_iter()
+        .filter(|(kind, n)| *n > 0 && !omitted_kind_slot_is_security_claim(kind))
+        .collect();
+    rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let other_count = if rows.len() > OMITTED_KINDS_TOP_N {
+        rows.drain(OMITTED_KINDS_TOP_N..).map(|(_, n)| n).sum()
+    } else {
+        0
+    };
+    (rows, other_count)
+}
+
+/// Merge per-file omitted-kind maps (in-memory; reply stays bounded).
+pub fn merge_omitted_kind_counts(
+    dest: &mut HashMap<String, u32>,
+    src: impl IntoIterator<Item = (String, u32)>,
+) {
+    for (kind, n) in src {
+        if n == 0 || omitted_kind_slot_is_security_claim(&kind) {
+            continue;
+        }
+        let slot = dest.entry(kind).or_insert(0);
+        *slot = slot.saturating_add(n);
+    }
+}
+
+/// Stamp CTXPACK-4302 honesty. Empty-silent when nothing was omitted.
+pub fn stamp_omitted_kinds_histogram(
+    payload: &mut Value,
+    counts: impl IntoIterator<Item = (String, u32)>,
+    cutoff: f64,
+    schema: &str,
+) {
+    let (kinds, other_count) = bound_omitted_kinds(counts);
+    if kinds.is_empty() && other_count == 0 {
+        return;
+    }
+    let kinds_json: Vec<Value> = kinds
+        .iter()
+        .map(|(kind, n)| json!({"kind": kind, "n": n}))
+        .collect();
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert(
+            "omitted_kinds_histogram".into(),
+            json!({
+                "kinds": kinds_json,
+                "other_count": other_count,
+                "cutoff": cutoff,
+                "schema": schema,
+                "ticket": CTXPACK_4302_TICKET,
+                "claim_bound": CTXPACK_4302_CLAIM_BOUND,
+            }),
+        );
+    }
 }
 
 /// Observation `digest_id`: schema + threshold (in epoch) + context kind
@@ -407,6 +510,7 @@ pub fn stamp_digest_id(payload: &mut Value, key: &ParseEpochKey) {
 struct FirstToolState {
     first_tool: Option<String>,
     tokens_per_goal: u64,
+    would_have_raw_tokens: u64,
     would_refuse: bool,
     would_refuse_count: u64,
 }
@@ -446,6 +550,16 @@ pub fn add_tokens_per_goal(session: &str, n: u64) {
     }
     with_first_tool(session, |state| {
         state.tokens_per_goal = state.tokens_per_goal.saturating_add(n);
+    });
+}
+
+/// Accumulate uncompressed coverage (including dropped / refused raw). Monotone.
+pub fn add_would_have_raw_tokens(session: &str, n: u64) {
+    if n == 0 {
+        return;
+    }
+    with_first_tool(session, |state| {
+        state.would_have_raw_tokens = state.would_have_raw_tokens.saturating_add(n);
     });
 }
 
@@ -489,6 +603,10 @@ pub fn peek_tokens_per_goal(session: &str) -> u64 {
     with_first_tool(session, |state| state.tokens_per_goal)
 }
 
+pub fn peek_would_have_raw_tokens(session: &str) -> u64 {
+    with_first_tool(session, |state| state.would_have_raw_tokens)
+}
+
 pub fn peek_would_refuse(session: &str) -> bool {
     with_first_tool(session, |state| state.would_refuse)
 }
@@ -498,20 +616,23 @@ pub fn peek_would_refuse_count(session: &str) -> u64 {
 }
 
 fn write_first_tool_fields(payload: &mut Value, session: &str) {
-    let (first_tool, tokens, would_refuse, would_refuse_count) = with_first_tool(session, |state| {
-        (
-            state.first_tool.clone(),
-            state.tokens_per_goal,
-            state.would_refuse,
-            state.would_refuse_count,
-        )
-    });
+    let (first_tool, tokens, would_have_raw, would_refuse, would_refuse_count) =
+        with_first_tool(session, |state| {
+            (
+                state.first_tool.clone(),
+                state.tokens_per_goal,
+                state.would_have_raw_tokens,
+                state.would_refuse,
+                state.would_refuse_count,
+            )
+        });
     if let Some(obj) = payload.as_object_mut() {
         obj.insert(
             "first_tool".into(),
             json!(first_tool.as_deref().unwrap_or("")),
         );
         obj.insert("tokens_per_goal".into(), json!(tokens));
+        obj.insert("would_have_raw_tokens".into(), json!(would_have_raw));
         obj.insert("would_refuse".into(), json!(would_refuse));
         obj.insert("would_refuse_count".into(), json!(would_refuse_count));
         obj.insert("first_tool_ticket".into(), json!(CTXPACK_4301_TICKET));
@@ -519,12 +640,21 @@ fn write_first_tool_fields(payload: &mut Value, session: &str) {
             "first_tool_claim_bound".into(),
             json!(CTXPACK_4301_CLAIM_BOUND),
         );
+        obj.insert(
+            "would_have_raw_tokens_ticket".into(),
+            json!(CTXPACK_4304_TICKET),
+        );
+        obj.insert(
+            "would_have_raw_tokens_claim_bound".into(),
+            json!(CTXPACK_4304_CLAIM_BOUND),
+        );
         if let Some(gs) = obj.get_mut("get_session").and_then(Value::as_object_mut) {
             gs.insert(
                 "first_tool".into(),
                 json!(first_tool.as_deref().unwrap_or("")),
             );
             gs.insert("tokens_per_goal".into(), json!(tokens));
+            gs.insert("would_have_raw_tokens".into(), json!(would_have_raw));
             gs.insert("would_refuse".into(), json!(would_refuse));
             gs.insert("would_refuse_count".into(), json!(would_refuse_count));
         }
@@ -532,6 +662,7 @@ fn write_first_tool_fields(payload: &mut Value, session: &str) {
 }
 
 /// Stamp CTXPACK-4301 honesty. Adds this reply's tokens once; never refuses.
+/// CTXPACK-4304: also accumulate uncompressed `raw_tokens` (dropped included).
 pub fn stamp_first_tool_telemetry(payload: &mut Value, session: &str) {
     if payload.get("first_tool_ticket").is_none() {
         let tokens = payload
@@ -540,16 +671,129 @@ pub fn stamp_first_tool_telemetry(payload: &mut Value, session: &str) {
             .or_else(|| payload.get("raw_tokens").and_then(Value::as_u64))
             .unwrap_or(0);
         add_tokens_per_goal(session, tokens);
+        let raw = payload
+            .get("raw_tokens")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        add_would_have_raw_tokens(session, raw);
     }
     write_first_tool_fields(payload, session);
 }
 
+/// CTXPACK-4303 reuse identity: existing 4205 content digest ‖ cutoff ‖ schema.
+/// Digest is the Sha256 content hash already computed for 4205; cutoff and
+/// schema are extra key fields. Does **not** fold the 4302 histogram or the
+/// 4205 omitted-horizon sketch. Not a second algorithm.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct PackReuseKey {
+    digest: String,
+    cutoff_bits: u64,
+    schema: String,
+}
+
+impl PackReuseKey {
+    fn new(digest: &str, cutoff: f64, schema: &str) -> Self {
+        Self {
+            digest: digest.to_string(),
+            cutoff_bits: cutoff.to_bits(),
+            schema: schema.to_string(),
+        }
+    }
+}
+
+/// Cached STREAM pack for one reuse key. Ceiling: in-process only (cap 256).
+/// Upgrade = CTXPACK-4304 one monotone integer of uncompressed coverage.
+#[derive(Debug, Clone)]
+pub struct CachedSessionPack {
+    pub language: String,
+    pub body: String,
+    pub stream_tokens: usize,
+    pub context_loss: bool,
+    pub threshold_floor_applied: bool,
+    pub retained_symbols: usize,
+    pub pre_threshold_symbols: usize,
+    pub anchor_count: usize,
+    pub omitted_kind_counts: HashMap<String, u32>,
+    pub serialize_count: u32,
+}
+
+fn pack_reuse_ledger() -> &'static Mutex<HashMap<PackReuseKey, CachedSessionPack>> {
+    static LEDGER: OnceLock<Mutex<HashMap<PackReuseKey, CachedSessionPack>>> = OnceLock::new();
+    LEDGER.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn with_pack_reuse<R>(
+    digest: &str,
+    cutoff: f64,
+    schema: &str,
+    f: impl FnOnce(&mut HashMap<PackReuseKey, CachedSessionPack>, PackReuseKey) -> R,
+) -> R {
+    let key = PackReuseKey::new(digest, cutoff, schema);
+    let mut g = pack_reuse_ledger()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if g.len() >= LEDGER_CAP && !g.contains_key(&key) {
+        g.clear();
+    }
+    f(&mut g, key)
+}
+
+/// Hit when the same 4205 content digest ‖ cutoff ‖ schema was already packed.
+pub fn lookup_session_pack(digest: &str, cutoff: f64, schema: &str) -> Option<CachedSessionPack> {
+    with_pack_reuse(digest, cutoff, schema, |g, key| g.get(&key).cloned())
+}
+
+/// Remember a miss so the next identical triple is a hit.
+/// Returns the serialize count for this key (1 on first store).
+pub fn store_session_pack(
+    digest: &str,
+    cutoff: f64,
+    schema: &str,
+    mut pack: CachedSessionPack,
+) -> u32 {
+    with_pack_reuse(digest, cutoff, schema, |g, key| {
+        let next = g
+            .get(&key)
+            .map(|prev| prev.serialize_count.saturating_add(1))
+            .unwrap_or(1);
+        pack.serialize_count = next;
+        g.insert(key, pack);
+        next
+    })
+}
+
+/// Serialize count for the triple (0 if never packed).
+pub fn pack_serialize_count(digest: &str, cutoff: f64, schema: &str) -> u32 {
+    lookup_session_pack(digest, cutoff, schema)
+        .map(|p| p.serialize_count)
+        .unwrap_or(0)
+}
+
+/// Stamp CTXPACK-4303 honesty. Does not refuse; does not add an ErrorId.
+pub fn stamp_session_pack_reuse(payload: &mut Value, hit: bool, serialize_count: u32) {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert(
+            "session_pack_reuse".into(),
+            json!(if hit { "hit" } else { "miss" }),
+        );
+        obj.insert("pack_serialize_count".into(), json!(serialize_count));
+        obj.insert(
+            "session_pack_reuse_ticket".into(),
+            json!(CTXPACK_4303_TICKET),
+        );
+        obj.insert(
+            "session_pack_reuse_claim_bound".into(),
+            json!(CTXPACK_4303_CLAIM_BOUND),
+        );
+    }
+}
+
 /// Test isolation: drop the BoundPath epoch path set.
 ///
-/// Ponytail: do **not** clear parse / get_session / first_tool maps. Parallel
-/// 4201/4205/4301 tests share this process; a full wipe drops in-flight
-/// `parse_count` and "paid once" slots. Those maps isolate on unique keys.
-/// Upgrade = per-test ledger if a weekly KPI goes yellow.
+/// Ponytail: do **not** clear parse / get_session / first_tool / pack-reuse
+/// maps. Parallel 4201/4205/4301/4303 tests share this process; a full wipe
+/// drops in-flight `parse_count` and reuse hits. Those maps isolate on
+/// unique keys. Upgrade = per-test ledger if a weekly KPI goes yellow.
 pub fn reset_parse_epoch_ledger() {
     // No-op. Callers remain for 4201/4202 soaks; maps isolate on unique keys.
 }
@@ -730,7 +974,10 @@ mod tests {
         let key = ParseEpochKey::new(
             "samples/hello/hello.py",
             contract_query(),
-            epoch_id_query(&unique_session("kernel-4205-gs"), "symbotree-stream-schema-v1"),
+            epoch_id_query(
+                &unique_session("kernel-4205-gs"),
+                "symbotree-stream-schema-v1",
+            ),
             "digest-session",
         );
         let mut first = json!({"ok": true});
@@ -811,8 +1058,199 @@ mod tests {
             "kinds+counts only; no security-name claims: {payload}"
         );
         assert!(
-            !payload.to_string().to_ascii_lowercase().contains("vulnerab"),
+            !payload
+                .to_string()
+                .to_ascii_lowercase()
+                .contains("vulnerab"),
             "no vulnerability claims: {payload}"
+        );
+    }
+
+    #[test]
+    fn ctxpack_4302_bound_is_top5_plus_other() {
+        let counts = [
+            ("call_expression".into(), 14u32),
+            ("comment".into(), 9),
+            ("identifier".into(), 7),
+            ("string".into(), 5),
+            ("if_statement".into(), 4),
+            ("block".into(), 3),
+            ("else_clause".into(), 1),
+        ];
+        let (kinds, other) = bound_omitted_kinds(counts);
+        assert_eq!(kinds.len(), OMITTED_KINDS_TOP_N);
+        assert_eq!(kinds[0], ("call_expression".into(), 14));
+        assert_eq!(kinds[4], ("if_statement".into(), 4));
+        assert_eq!(other, 4, "block+else must fold into other_count");
+        assert!(kinds
+            .iter()
+            .all(|(k, _)| !omitted_kind_slot_is_security_claim(k)));
+    }
+
+    #[test]
+    fn ctxpack_4302_empty_silent_and_security_name_goes_red() {
+        assert!(omitted_kind_slot_is_security_claim("CVE-2024-1234"));
+        assert!(omitted_kind_slot_is_security_claim("vulnerability"));
+        assert!(omitted_kind_slot_is_security_claim("insecure_name_dropped"));
+        assert!(!omitted_kind_slot_is_security_claim("call_expression"));
+        let (kinds, other) =
+            bound_omitted_kinds([("CVE-2024-1234".into(), 9u32), ("vulnerability".into(), 2)]);
+        assert!(
+            kinds.is_empty(),
+            "security-name slots must not emit: {kinds:?}"
+        );
+        assert_eq!(other, 0);
+        let mut payload = json!({"ok": true});
+        stamp_omitted_kinds_histogram(
+            &mut payload,
+            Vec::<(String, u32)>::new(),
+            80.0,
+            "symbotree-stream-schema-v1",
+        );
+        assert!(
+            payload.get("omitted_kinds_histogram").is_none(),
+            "empty-silent: {payload}"
+        );
+        stamp_omitted_kinds_histogram(
+            &mut payload,
+            [("call_expression".into(), 3u32)],
+            80.0,
+            "symbotree-stream-schema-v1",
+        );
+        let hist = &payload["omitted_kinds_histogram"];
+        assert_eq!(hist["other_count"], 0);
+        assert_eq!(hist["cutoff"], 80.0);
+        assert_eq!(hist["schema"], "symbotree-stream-schema-v1");
+        assert_eq!(hist["kinds"].as_array().map(|a| a.len()), Some(1));
+        assert_eq!(hist["ticket"], CTXPACK_4302_TICKET);
+        let dumped = payload.to_string();
+        assert!(!dumped.contains("CVE"), "{payload}");
+        assert!(
+            !dumped.to_ascii_lowercase().contains("vulnerab"),
+            "{payload}"
+        );
+    }
+
+    fn dummy_cached_pack(body: &str) -> CachedSessionPack {
+        CachedSessionPack {
+            language: "python".into(),
+            body: body.into(),
+            stream_tokens: 4,
+            context_loss: false,
+            threshold_floor_applied: false,
+            retained_symbols: 2,
+            pre_threshold_symbols: 2,
+            anchor_count: 0,
+            omitted_kind_counts: HashMap::new(),
+            serialize_count: 0,
+        }
+    }
+
+    #[test]
+    fn ctxpack_4303_same_bytes_is_hit() {
+        let digest = unique_session("habit-4303-hit");
+        let schema = "symbotree-stream-schema-v1";
+        assert!(
+            lookup_session_pack(&digest, 80.0, schema).is_none(),
+            "cold key must miss"
+        );
+        let n = store_session_pack(&digest, 80.0, schema, dummy_cached_pack("op greet"));
+        assert_eq!(n, 1);
+        let hit = lookup_session_pack(&digest, 80.0, schema).expect("same triple must hit");
+        assert_eq!(hit.body, "op greet");
+        assert_eq!(hit.serialize_count, 1);
+        assert_eq!(pack_serialize_count(&digest, 80.0, schema), 1);
+        assert_eq!(
+            PackReuseKey::new(&digest, 80.0, schema).digest,
+            digest,
+            "reuse key keeps the 4205 content digest; no second algorithm"
+        );
+    }
+
+    #[test]
+    fn ctxpack_4303_touch_cutoff_schema_miss() {
+        let digest = unique_session("habit-4303-miss");
+        let schema = "symbotree-stream-schema-v1";
+        store_session_pack(&digest, 80.0, schema, dummy_cached_pack("op keep"));
+        assert!(
+            lookup_session_pack(&format!("{digest}-touch"), 80.0, schema).is_none(),
+            "one-byte digest touch must miss"
+        );
+        assert!(
+            lookup_session_pack(&digest, 40.0, schema).is_none(),
+            "cutoff change must miss"
+        );
+        assert!(
+            lookup_session_pack(&digest, 80.0, "other-schema").is_none(),
+            "schema change must miss"
+        );
+        assert!(
+            lookup_session_pack(&digest, 80.0, schema).is_some(),
+            "original triple must still hit"
+        );
+        let mut payload = json!({"ok": true});
+        stamp_session_pack_reuse(&mut payload, true, 1);
+        assert_eq!(payload["session_pack_reuse"], "hit");
+        assert_eq!(payload["pack_serialize_count"], 1);
+        assert_eq!(payload["session_pack_reuse_ticket"], CTXPACK_4303_TICKET);
+        let mut miss = json!({"ok": true});
+        stamp_session_pack_reuse(&mut miss, false, 1);
+        assert_eq!(miss["session_pack_reuse"], "miss");
+    }
+
+    #[test]
+    fn ctxpack_4304_would_have_raw_tokens_is_monotone() {
+        let session = unique_session("habit-4304-mono");
+        add_would_have_raw_tokens(&session, 10);
+        add_would_have_raw_tokens(&session, 7);
+        assert_eq!(peek_would_have_raw_tokens(&session), 17);
+        add_would_have_raw_tokens(&session, 0);
+        assert_eq!(
+            peek_would_have_raw_tokens(&session),
+            17,
+            "inverted decrease must go red"
+        );
+    }
+
+    #[test]
+    fn ctxpack_4304_includes_dropped_not_stream() {
+        let session = unique_session("habit-4304-dropped");
+        let mut payload = json!({"ok": true, "stream_tokens": 20, "raw_tokens": 100});
+        stamp_first_tool_telemetry(&mut payload, &session);
+        assert_eq!(
+            payload["would_have_raw_tokens"], 100,
+            "dropped coverage must ride raw_tokens, not stream: {payload}"
+        );
+        assert_eq!(payload["tokens_per_goal"], 20, "{payload}");
+        assert_eq!(peek_would_have_raw_tokens(&session), 100);
+        let mut second = json!({"ok": true, "stream_tokens": 20, "raw_tokens": 100});
+        stamp_first_tool_telemetry(&mut second, &session);
+        assert_eq!(
+            second["would_have_raw_tokens"], 200,
+            "inverted decrease must go red: {second}"
+        );
+        assert_eq!(second["would_have_raw_tokens_ticket"], CTXPACK_4304_TICKET);
+        assert_eq!(
+            second["would_have_raw_tokens_claim_bound"],
+            CTXPACK_4304_CLAIM_BOUND
+        );
+    }
+
+    #[test]
+    fn ctxpack_4304_refused_raw_still_counts_and_does_not_refuse() {
+        let session = unique_session("habit-4304-refused");
+        note_would_refuse(&session, true);
+        let mut payload = json!({"ok": true, "raw_tokens": 50});
+        stamp_first_tool_telemetry(&mut payload, &session);
+        assert_eq!(payload["ok"], true, "shadow must not refuse: {payload}");
+        assert_eq!(payload["would_refuse"], true, "{payload}");
+        assert_eq!(
+            payload["would_have_raw_tokens"], 50,
+            "refused raw must still count: {payload}"
+        );
+        assert!(
+            !payload.to_string().contains("CVE"),
+            "no security-name claims: {payload}"
         );
     }
 }
