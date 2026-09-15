@@ -9832,4 +9832,112 @@ mod pack_context_tests {
         assert_eq!(cutoff["ok"], true, "4301 shadow still does not refuse");
         assert_eq!(cutoff["first_tool"], "pack_context");
     }
+
+    /// CTXPACK-4304: one monotone integer of uncompressed coverage including
+    /// dropped. Inverted decrease goes red. 4301 shadow still does not refuse.
+    #[test]
+    fn ctxpack_4304_would_have_raw_tokens_monotone_includes_dropped() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let marker = format!("rawtok_{}", dir.path().display()).replace(['/', '\\', '.'], "_");
+        let file = dir.path().join("rawtok.py");
+        let mut body = format!("def {marker}():\n    return 0\n");
+        for i in 0..24 {
+            body.push_str(&format!(
+                "def helper_{marker}_{i}():\n    x = {i}\n    return x\n"
+            ));
+        }
+        std::fs::write(&file, &body).unwrap();
+        let cache = dir.path().join("habit-4304.db");
+        let session = "ctxpack-4304-pack";
+        let path = file.to_string_lossy().into_owned();
+
+        let first = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("first pack");
+        assert_eq!(first["ok"], true, "{first}");
+        let first_raw = first["raw_tokens"].as_u64().unwrap_or(0);
+        let first_stream = first["stream_tokens"].as_u64().unwrap_or(0);
+        let first_counterfactual = first["would_have_raw_tokens"].as_u64().unwrap_or(0);
+        assert!(first_raw > 0, "{first}");
+        assert_eq!(
+            first_counterfactual, first_raw,
+            "integer must be uncompressed coverage, not stream: {first}"
+        );
+        assert!(
+            first_counterfactual >= first_stream,
+            "dropped must be included (raw >= stream): {first}"
+        );
+        assert_eq!(first["would_have_raw_tokens_ticket"], "CTXPACK-4304");
+        assert_eq!(first["parse_count"], 1, "{first}");
+        assert_eq!(first["first_tool"], "pack_context", "{first}");
+        assert_eq!(first["would_refuse"], false, "{first}");
+
+        let second = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("second pack");
+        assert_eq!(second["ok"], true, "{second}");
+        let second_raw = second["raw_tokens"].as_u64().unwrap_or(0);
+        let second_counterfactual = second["would_have_raw_tokens"].as_u64().unwrap_or(0);
+        assert!(
+            second_counterfactual >= first_counterfactual,
+            "inverted decrease must go red: {first_counterfactual} → {second_counterfactual}"
+        );
+        assert_eq!(
+            second_counterfactual,
+            first_raw.saturating_add(second_raw),
+            "session integer must accumulate each reply's raw_tokens: {second}"
+        );
+        assert_eq!(second["session_pack_reuse"], "hit", "{second}");
+        assert_eq!(second["pack_serialize_count"], 1, "{second}");
+        assert_eq!(second["parse_count"], 1, "{second}");
+        assert!(second.get("would_refuse").is_some(), "{second}");
+        let dumped = second.to_string();
+        assert!(!dumped.contains("CVE"), "{second}");
+        assert!(
+            !dumped.to_ascii_lowercase().contains("vulnerab"),
+            "{second}"
+        );
+
+        let large = dir.path().join("large.py");
+        let mut large_body = String::from("def pad():\n");
+        while large_body.len() <= crate::parse_epoch::RAW_REFUSE_BYTE_FLOOR as usize {
+            large_body.push_str("    x = 1\n");
+        }
+        std::fs::write(&large, &large_body).unwrap();
+        let refused = pack_context(base_request(
+            vec![large.to_string_lossy().into_owned()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("refused-raw pack");
+        assert_eq!(
+            refused["ok"], true,
+            "4301 shadow still does not refuse: {refused}"
+        );
+        assert_eq!(refused["would_refuse"], true, "{refused}");
+        let after_refuse = refused["would_have_raw_tokens"].as_u64().unwrap_or(0);
+        assert!(
+            after_refuse >= second_counterfactual,
+            "refused raw must still count: {second_counterfactual} → {after_refuse}"
+        );
+        assert_ne!(
+            refused
+                .get("error_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or(""),
+            "capability_denied",
+            "4305 stays flag-off: {refused}"
+        );
+    }
 }

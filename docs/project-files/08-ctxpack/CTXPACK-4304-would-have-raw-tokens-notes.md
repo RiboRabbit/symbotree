@@ -1,6 +1,6 @@
 # CTXPACK-4304 | would_have_raw_tokens
 
-**Status:** chartered (pending)  
+**Status:** implemented  
 **Epic:** CTXPACK-4300  
 **Catechism name:** `would_have_raw_tokens` (Set 1 §465–§466)  
 **Park id:** PARK-S1-5  
@@ -10,14 +10,31 @@
 
 Exactly **one** session-scoped monotone integer = cumulative uncompressed tokens of what the session covered (including dropped + refused raw). Ratios derived. Never a prose lecture.
 
-## Mechanism (Council)
+## Council plan (MODE 1, settled)
 
-Accumulate `raw_tokens` (and dropped coverage) on the session ledger already used by 4301. One field, loud number, dry name.
+Assumptions: reuse 4201 parse-epoch + 4301 session ledger; 4301 shadow still does not refuse; 4302 histogram stays bounded / empty-silent / no security names; 4303 reuse key unchanged; public-edge stays inspect-only.
 
-## Soak (charter)
+| Lens | Verdict |
+|------|---------|
+| Systems Architect | Same 4301 session memo. No new cache crate. No KERNEL-42 reopen. |
+| Senior Dev | Extend `FirstToolState` + `stamp_first_tool_telemetry`. Skip STREAM PageRank rewrite. |
+| Algorithmic Master | O(1) saturating add. Integer = existing `raw_tokens` (dropped included). No second integer. No BLAKE3. |
+| QA* | Same-bytes miss still red (4303); inverted decrease goes red; a 21st ErrorId goes red; public-edge widen goes red. |
+| Security | No new MCP tool. No ErrorId. No public-edge widen. Shadow still does not refuse. |
 
-Monotone; includes dropped; inverted decrease goes red. No second integer; no dashboard essay.
+## Mechanism
+
+`add_would_have_raw_tokens` / `peek_would_have_raw_tokens` in `parse_epoch.rs`. `stamp_first_tool_telemetry` adds this reply's `raw_tokens` once (not `stream_tokens`). Honesty: `would_have_raw_tokens`. Complexity O(1).
+
+## Soak
+
+Monotone; includes dropped (`raw` not `stream`); refused-raw still counts and `ok` stays true; inverted decrease goes red.
+
+## Ponytail
+
+Ceiling: same in-process `Mutex<HashMap>` cap 256; isolate on unique keys; no process-wide wipe.  
+Upgrade = CTXPACK-4305 `use_pack_context_refuse` (flag-off; ErrorId alias).
 
 ## Next
 
-Do not implement in the 4301 PR.
+CTXPACK-4305 `use_pack_context_refuse` (chartered only). Do not implement 4305 here.

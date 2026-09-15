@@ -175,6 +175,17 @@ def verify_habit_five(
         if not evidence.is_file():
             errors.append("missing_4303_evidence")
 
+    if ticket_id == "CTXPACK-4304":
+        t4304 = phase_tickets.get("CTXPACK-4304")
+        if t4304 is None or t4304.needs_work:
+            errors.append("CTXPACK-4304_not_implemented")
+        evidence = (
+            root
+            / "docs/project-files/08-ctxpack/CTXPACK-4304-would-have-raw-tokens-evidence.json"
+        )
+        if not evidence.is_file():
+            errors.append("missing_4304_evidence")
+
     ok = not errors
     return {
         "ok": ok,

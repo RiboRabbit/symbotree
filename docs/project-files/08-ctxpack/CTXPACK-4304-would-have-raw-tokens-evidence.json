@@ -1,0 +1,48 @@
+{
+  "ticket": "CTXPACK-4304",
+  "epic": "CTXPACK-4300",
+  "status": "implemented",
+  "catechism_name": "would_have_raw_tokens",
+  "park_id": "PARK-S1-5",
+  "mcp_tools_new": 0,
+  "claim_bound": "would_have_raw_tokens_one_monotone_integer_includes_dropped",
+  "acceptance": {
+    "one_monotone_integer": true,
+    "includes_dropped": true,
+    "refused_raw_still_counts": true,
+    "inverted_decrease_goes_red": true,
+    "no_second_integer": true,
+    "no_prose_lecture": true,
+    "would_refuse_still_does_not_refuse": true,
+    "histogram_still_bounded": true,
+    "reuse_key_unchanged": true,
+    "flag_off_4305": true,
+    "error_id_cap": 20,
+    "phase_52_next_open": null,
+    "maturity_pin_rewritten": false,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/parse_epoch.rs",
+    "hooks": [
+      "stamp_first_tool_telemetry",
+      "pack_context_comprehend"
+    ],
+    "field": "would_have_raw_tokens",
+    "source": "payload raw_tokens (not stream_tokens)"
+  },
+  "ponytail": {
+    "ceiling": "in-process HashMap cap 256; unique-key isolation; no STREAM math rewrite",
+    "upgrade": "CTXPACK-4305 use_pack_context_refuse"
+  },
+  "next": "CTXPACK-4305",
+  "verified": {
+    "lib_tests": [
+      "parse_epoch::tests::ctxpack_4304_would_have_raw_tokens_is_monotone",
+      "parse_epoch::tests::ctxpack_4304_includes_dropped_not_stream",
+      "parse_epoch::tests::ctxpack_4304_refused_raw_still_counts_and_does_not_refuse",
+      "platform::pack_context_tests::ctxpack_4304_would_have_raw_tokens_monotone_includes_dropped"
+    ],
+    "sigma_weights_load": 0
+  }
+}

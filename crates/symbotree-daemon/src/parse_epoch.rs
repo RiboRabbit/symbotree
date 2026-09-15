@@ -1,6 +1,7 @@
 //! KERNEL-4201 `one_parse_per_epoch` + KERNEL-4202 `bound_path_private`
 //! + KERNEL-4205 `digest_id_required` + CTXPACK-4301 `first_tool_telemetry`
-//! + CTXPACK-4302 `omitted_kinds_histogram` + CTXPACK-4303 `session_pack_reuse`.
+//! + CTXPACK-4302 `omitted_kinds_histogram` + CTXPACK-4303 `session_pack_reuse`
+//! + CTXPACK-4304 `would_have_raw_tokens`.
 //!
 //! One Tree-sitter parse per `(file, contract, epoch, digest)`. Warm hash
 //! hits (CTXPACK-2102 / OPT-query-warm-parse-skip) memo the tree and must
@@ -21,7 +22,10 @@
 //! 4302 stamps a bounded pack-reply histogram beside that sketch.
 //! 4303 memos STREAM rank/serialize on 4205 content digest ‖ cutoff ‖ schema
 //! (same Sha256; no BLAKE3; sketch string unchanged).
-//! Upgrade = CTXPACK-4304 would_have_raw_tokens (one monotone integer).
+//! 4304 accumulates one session-scoped monotone integer
+//! (`would_have_raw_tokens`) of uncompressed coverage including dropped
+//! and refused raw. Ratios derived; never a prose lecture.
+//! Upgrade = CTXPACK-4305 use_pack_context_refuse (flag-off; ErrorId alias).
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -69,6 +73,12 @@ pub const CTXPACK_4303_TICKET: &str = "CTXPACK-4303";
 /// Honesty: same digest+cutoff+schema hits; touch / cutoff / schema miss.
 pub const CTXPACK_4303_CLAIM_BOUND: &str =
     "session_pack_reuse_hit_on_digest_cutoff_schema_miss_on_touch";
+
+/// CTXPACK-4304 / PARK-S1-5 catalog id.
+pub const CTXPACK_4304_TICKET: &str = "CTXPACK-4304";
+/// Honesty: one monotone integer of uncompressed coverage including dropped.
+pub const CTXPACK_4304_CLAIM_BOUND: &str =
+    "would_have_raw_tokens_one_monotone_integer_includes_dropped";
 
 const LEDGER_CAP: usize = 256;
 const PATH_CAP: usize = 256;
@@ -500,6 +510,7 @@ pub fn stamp_digest_id(payload: &mut Value, key: &ParseEpochKey) {
 struct FirstToolState {
     first_tool: Option<String>,
     tokens_per_goal: u64,
+    would_have_raw_tokens: u64,
     would_refuse: bool,
     would_refuse_count: u64,
 }
@@ -539,6 +550,16 @@ pub fn add_tokens_per_goal(session: &str, n: u64) {
     }
     with_first_tool(session, |state| {
         state.tokens_per_goal = state.tokens_per_goal.saturating_add(n);
+    });
+}
+
+/// Accumulate uncompressed coverage (including dropped / refused raw). Monotone.
+pub fn add_would_have_raw_tokens(session: &str, n: u64) {
+    if n == 0 {
+        return;
+    }
+    with_first_tool(session, |state| {
+        state.would_have_raw_tokens = state.would_have_raw_tokens.saturating_add(n);
     });
 }
 
@@ -582,6 +603,10 @@ pub fn peek_tokens_per_goal(session: &str) -> u64 {
     with_first_tool(session, |state| state.tokens_per_goal)
 }
 
+pub fn peek_would_have_raw_tokens(session: &str) -> u64 {
+    with_first_tool(session, |state| state.would_have_raw_tokens)
+}
+
 pub fn peek_would_refuse(session: &str) -> bool {
     with_first_tool(session, |state| state.would_refuse)
 }
@@ -591,11 +616,12 @@ pub fn peek_would_refuse_count(session: &str) -> u64 {
 }
 
 fn write_first_tool_fields(payload: &mut Value, session: &str) {
-    let (first_tool, tokens, would_refuse, would_refuse_count) =
+    let (first_tool, tokens, would_have_raw, would_refuse, would_refuse_count) =
         with_first_tool(session, |state| {
             (
                 state.first_tool.clone(),
                 state.tokens_per_goal,
+                state.would_have_raw_tokens,
                 state.would_refuse,
                 state.would_refuse_count,
             )
@@ -606,6 +632,7 @@ fn write_first_tool_fields(payload: &mut Value, session: &str) {
             json!(first_tool.as_deref().unwrap_or("")),
         );
         obj.insert("tokens_per_goal".into(), json!(tokens));
+        obj.insert("would_have_raw_tokens".into(), json!(would_have_raw));
         obj.insert("would_refuse".into(), json!(would_refuse));
         obj.insert("would_refuse_count".into(), json!(would_refuse_count));
         obj.insert("first_tool_ticket".into(), json!(CTXPACK_4301_TICKET));
@@ -613,12 +640,21 @@ fn write_first_tool_fields(payload: &mut Value, session: &str) {
             "first_tool_claim_bound".into(),
             json!(CTXPACK_4301_CLAIM_BOUND),
         );
+        obj.insert(
+            "would_have_raw_tokens_ticket".into(),
+            json!(CTXPACK_4304_TICKET),
+        );
+        obj.insert(
+            "would_have_raw_tokens_claim_bound".into(),
+            json!(CTXPACK_4304_CLAIM_BOUND),
+        );
         if let Some(gs) = obj.get_mut("get_session").and_then(Value::as_object_mut) {
             gs.insert(
                 "first_tool".into(),
                 json!(first_tool.as_deref().unwrap_or("")),
             );
             gs.insert("tokens_per_goal".into(), json!(tokens));
+            gs.insert("would_have_raw_tokens".into(), json!(would_have_raw));
             gs.insert("would_refuse".into(), json!(would_refuse));
             gs.insert("would_refuse_count".into(), json!(would_refuse_count));
         }
@@ -626,6 +662,7 @@ fn write_first_tool_fields(payload: &mut Value, session: &str) {
 }
 
 /// Stamp CTXPACK-4301 honesty. Adds this reply's tokens once; never refuses.
+/// CTXPACK-4304: also accumulate uncompressed `raw_tokens` (dropped included).
 pub fn stamp_first_tool_telemetry(payload: &mut Value, session: &str) {
     if payload.get("first_tool_ticket").is_none() {
         let tokens = payload
@@ -634,6 +671,11 @@ pub fn stamp_first_tool_telemetry(payload: &mut Value, session: &str) {
             .or_else(|| payload.get("raw_tokens").and_then(Value::as_u64))
             .unwrap_or(0);
         add_tokens_per_goal(session, tokens);
+        let raw = payload
+            .get("raw_tokens")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        add_would_have_raw_tokens(session, raw);
     }
     write_first_tool_fields(payload, session);
 }
@@ -1154,5 +1196,61 @@ mod tests {
         let mut miss = json!({"ok": true});
         stamp_session_pack_reuse(&mut miss, false, 1);
         assert_eq!(miss["session_pack_reuse"], "miss");
+    }
+
+    #[test]
+    fn ctxpack_4304_would_have_raw_tokens_is_monotone() {
+        let session = unique_session("habit-4304-mono");
+        add_would_have_raw_tokens(&session, 10);
+        add_would_have_raw_tokens(&session, 7);
+        assert_eq!(peek_would_have_raw_tokens(&session), 17);
+        add_would_have_raw_tokens(&session, 0);
+        assert_eq!(
+            peek_would_have_raw_tokens(&session),
+            17,
+            "inverted decrease must go red"
+        );
+    }
+
+    #[test]
+    fn ctxpack_4304_includes_dropped_not_stream() {
+        let session = unique_session("habit-4304-dropped");
+        let mut payload = json!({"ok": true, "stream_tokens": 20, "raw_tokens": 100});
+        stamp_first_tool_telemetry(&mut payload, &session);
+        assert_eq!(
+            payload["would_have_raw_tokens"], 100,
+            "dropped coverage must ride raw_tokens, not stream: {payload}"
+        );
+        assert_eq!(payload["tokens_per_goal"], 20, "{payload}");
+        assert_eq!(peek_would_have_raw_tokens(&session), 100);
+        let mut second = json!({"ok": true, "stream_tokens": 20, "raw_tokens": 100});
+        stamp_first_tool_telemetry(&mut second, &session);
+        assert_eq!(
+            second["would_have_raw_tokens"], 200,
+            "inverted decrease must go red: {second}"
+        );
+        assert_eq!(second["would_have_raw_tokens_ticket"], CTXPACK_4304_TICKET);
+        assert_eq!(
+            second["would_have_raw_tokens_claim_bound"],
+            CTXPACK_4304_CLAIM_BOUND
+        );
+    }
+
+    #[test]
+    fn ctxpack_4304_refused_raw_still_counts_and_does_not_refuse() {
+        let session = unique_session("habit-4304-refused");
+        note_would_refuse(&session, true);
+        let mut payload = json!({"ok": true, "raw_tokens": 50});
+        stamp_first_tool_telemetry(&mut payload, &session);
+        assert_eq!(payload["ok"], true, "shadow must not refuse: {payload}");
+        assert_eq!(payload["would_refuse"], true, "{payload}");
+        assert_eq!(
+            payload["would_have_raw_tokens"], 50,
+            "refused raw must still count: {payload}"
+        );
+        assert!(
+            !payload.to_string().contains("CVE"),
+            "no security-name claims: {payload}"
+        );
     }
 }

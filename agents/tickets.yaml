@@ -7353,14 +7353,19 @@ phases:
         title: would_have_raw_tokens (one monotone integer)
         epic: CTXPACK-4300
         priority: 257
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-4304-would-have-raw-tokens-notes.md,
+            docs/project-files/08-ctxpack/CTXPACK-4304-would-have-raw-tokens-evidence.json,
+            crates/symbotree-daemon/src/parse_epoch.rs,
+            crates/symbotree-daemon/src/platform.rs,
           ]
         notes: >
-          CHARTERED. One session-scoped monotone integer of uncompressed
-          coverage including dropped. Never a prose lecture.
+          IMPLEMENTED. One session-scoped monotone integer of uncompressed
+          coverage including dropped and refused raw. Never a prose lecture.
+          Next: CTXPACK-4305 use_pack_context_refuse (flag-off).
+          mcp_tools_new=0.
         depends_on: [CTXPACK-4301]
 
       - id: CTXPACK-4305

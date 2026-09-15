@@ -37,4 +37,4 @@ Upgrade = CTXPACK-4304 `would_have_raw_tokens` (one monotone integer).
 
 ## Next
 
-CTXPACK-4304 `would_have_raw_tokens` (chartered only). Do not implement 4304 / 4305 here.
+CTXPACK-4304 `would_have_raw_tokens` is the successor (one monotone integer). Do not implement 4305 here.
