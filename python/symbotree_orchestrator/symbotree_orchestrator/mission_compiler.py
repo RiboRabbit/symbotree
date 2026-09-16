@@ -502,9 +502,19 @@ def _non_ast_intent(g: str) -> bool:
     )
 
 
+def _negated_implement(g: str) -> bool:
+    """AGENT-3731: adjacent negation of implement is not Ponytail-strong."""
+    return (
+        "do not implement" in g
+        or "never implement" in g
+        or "don't implement" in g
+        or "dont implement" in g
+    )
+
+
 def _ponytail_strong(g: str) -> bool:
     return (
-        _contains_word(g, "implement")
+        (_contains_word(g, "implement") and not _negated_implement(g))
         or "yagni" in g
         or "shortest diff" in g
         or "shortest working diff" in g
@@ -855,11 +865,7 @@ def _design_intent(g: str) -> bool:
         or _contains_word(g, "architect")
         or _contains_word(g, "design")
         or "/plan" in g
-        or (
-            _contains_word(g, "plan")
-            and not _ponytail_strong(g)
-            and not _contains_word(g, "implement")
-        )
+        or (_contains_word(g, "plan") and not _ponytail_strong(g))
     )
 
 

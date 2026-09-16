@@ -1,6 +1,6 @@
 # AGENT-3731 | negated_implement_does_not_steal
 
-**Status:** pending  
+**Status:** arrived  
 **Epic:** AGENT-3730  
 **mcp_tools_new:** 0  
 **Depends on:** AGENT-3730
@@ -21,6 +21,10 @@ Observed: goal “how should we architect … do not implement” compiled `desi
 4. Explicit `implement` / `yagni` / `shortest diff` without negation → Ponytail.
 
 No sixth playbook. Golden goals include the 2026-09-16 council prompt.
+
+## Ship
+
+`ponytail_strong` counts the word `implement` only when it is not adjacent-negated. `yagni` / `/simplify` still win. Job A `edit path::name` is unchanged.
 
 ## Non-goals
 
