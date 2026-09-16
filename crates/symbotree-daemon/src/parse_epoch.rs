@@ -92,7 +92,7 @@ pub const USE_PACK_CONTEXT_REFUSE_ENV: &str = "SYMBOTREE_USE_PACK_CONTEXT_REFUSE
 
 thread_local! {
     /// 0 = consult env (default off); 1 = force off; 2 = force on. Per-test.
-    static TEST_REFUSE_ARMED: Cell<u8> = Cell::new(0);
+    static TEST_REFUSE_ARMED: Cell<u8> = const { Cell::new(0) };
 }
 
 const LEDGER_CAP: usize = 256;
