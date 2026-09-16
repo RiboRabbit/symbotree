@@ -7687,16 +7687,20 @@ phases:
         title: cloud_agent_pack_harbor (sock up, no second daemon)
         epic: AGENT-3730
         priority: 279
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3734-cloud-agent-pack-harbor.md,
             AGENTS.md,
+            scripts/cursor_cloud_start.sh,
+            scripts/cursor_local_mcp.py,
           ]
         notes: >
-          PENDING. Environment contract so Cloud Agents have pack_context on
-          .symbotree/mcp.sock without probing in-prompt tokens and without
-          widening public autonomy-edge. mcp_tools_new=0.
+          IMPLEMENTED. Environment start bakes .symbotree/mcp.sock with
+          pack_context before handoff (--ensure-soak, one daemon). Probe is
+          fail-closed fallback, not the session ritual. Token stays in daemon
+          files. Public autonomy-edge unchanged. mcp_tools_new=0. Next is
+          AGENT-3735.
         depends_on: [AGENT-3730]
 
       - id: AGENT-3735

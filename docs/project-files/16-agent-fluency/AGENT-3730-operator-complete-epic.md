@@ -1,6 +1,6 @@
 # AGENT-3730 | Operator-complete Fluency (Phase 56)
 
-**Status:** arrived (charter) — AGENT-3731, AGENT-3732, and AGENT-3733 arrived; two children pending; CACHE-4502 stays parked  
+**Status:** arrived (charter) — AGENT-3731 through AGENT-3734 arrived; AGENT-3735 pending; CACHE-4502 stays parked  
 **Epic id:** AGENT-3730  
 **Catalog phase:** 56  
 **Parent lineage:** AGENT-3700 (Phase 47 closed) → CACHE-4501 meter stop → **this epic is operator delivery, not skip-the-call**  
@@ -50,4 +50,4 @@ Skip-the-call (`CACHE-4502`) stays parked. This epic does not reopen Package A.
 
 ## 3. Next
 
-`next_open(56)` = AGENT-3734. AGENT-3731, AGENT-3732, and AGENT-3733 arrived. Implement one ticket per goal.
+`next_open(56)` = AGENT-3735. AGENT-3731 through AGENT-3734 arrived. Implement one ticket per goal.
