@@ -7669,15 +7669,18 @@ phases:
         title: r1b_cheap_first_signal (single small file may raw-read)
         epic: AGENT-3730
         priority: 278
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3733-r1b-cheap-first.md,
             crates/symbotree-daemon/src/mission_compiler.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
           ]
         notes: >
-          PENDING. Compiler signal: raw_tokens<2300 AND one-file one-turn →
-          not a pack-first mandate. Else pack. mcp_tools_new=0.
+          IMPLEMENTED. comprehend_known_file emits r1b_cheap_first (Ĵ=30)
+          when one source file is under ~2300 approx_cl100k; else pack at
+          Ĵ=80. Schema prefix bytes unchanged. mcp_tools_new=0. Next is
+          AGENT-3734.
         depends_on: [AGENT-3731]
 
       - id: AGENT-3734
