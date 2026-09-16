@@ -24,7 +24,8 @@ use crate::mission_q::{self, QHonesty};
 use crate::structured_refuse::tool_refuse;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use symbotree_stream::ApproxCl100kTokenizer;
 
 pub const MISSION_TICKET: &str = "AGENT-3703";
 pub const MISSION_EPIC: &str = "AGENT-3700";
@@ -41,6 +42,14 @@ pub const LAND_ON_KNOWN_DELTA_J_FLOOR: f64 = 1154.0;
 /// operable floor was ≥3656 (2200 headroom + 1-hub body). Compiler land
 /// emit must not stay at 3600.
 pub const LAND_HUB_FLOOR_TOKENS: u64 = 3656;
+/// CTXPACK-1802 R1b: first packed reply also carries ~1941 schema-prefix tokens.
+/// A one-file session is cheaper as raw-read below this `approx_cl100k` floor
+/// (measured break-even 2281 tokens / ~8 KB; documented ~2300).
+pub const R1B_RAW_TOKEN_FLOOR: usize = 2300;
+/// `comprehend_known_file` Ĵ when emitting pack (T≈30 S=1 E=0). Select stays here.
+pub const COMPREHEND_PACK_J: f64 = 80.0;
+/// `comprehend_known_file` Ĵ when R1b cheap-first (T≈30 S=0 E=0).
+pub const COMPREHEND_R1B_J: f64 = 30.0;
 pub const MATURITY_SHA256_PIN: &str =
     "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2";
 pub const MATURITY_CONTENT_HASH_PIN: &str =
@@ -177,7 +186,7 @@ impl MissionReply {
     /// Never a playbook id, never a `next_calls` row, never vendor prose.
     pub fn face_envelope(&self) -> Value {
         let shape = face_shape(self.prompt_ir.as_ref());
-        let next_move_plain = face_next_move(&self.next_calls);
+        let next_move_plain = face_next_move_with_hint(&self.next_calls, &self.recovery_hint);
         let why_this_j = match (self.playbook_id, self.j_estimate) {
             (Some(id), Some(j)) => {
                 format!("{id} Ĵ={j}. Follow next_calls; do not invent a parallel graph.")
@@ -272,6 +281,19 @@ fn face_shape(prompt_ir: Option<&Value>) -> &'static str {
     } else {
         "plain"
     }
+}
+
+fn face_next_move_with_hint(calls: &[ToolCall], hint: &Value) -> String {
+    if hint.get("action").and_then(Value::as_str) == Some("r1b_cheap_first") {
+        let path = hint
+            .get("path")
+            .and_then(Value::as_str)
+            .unwrap_or("the source FILE");
+        return format!(
+            "Raw-read {path} (CTXPACK-1802 R1b: cheaper than pack+schema prefix). Do not call pack_context."
+        );
+    }
+    face_next_move(calls)
 }
 
 fn face_next_move(calls: &[ToolCall]) -> String {
@@ -587,7 +609,7 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         Some(job) => optimal_cost(job).j(),
         // AGENT-3705: Full New rail without Job table row — finite Ĵ so
         // initiation select + reply J_estimate stay numeric (not INF).
-        None if p.id == "comprehend_known_file" => 80.0, // T≈30 S=1 E=0; never land
+        None if p.id == "comprehend_known_file" => COMPREHEND_PACK_J, // T≈30 S=1; reply Ĵ may drop to R1b
         // AGENT-3721 Phase 3: Design pack above Read (80), below Ponytail (240).
         None if p.id == "council_design" => 90.0,
         // AGENT-3719: T≈40 S=2 E=0 plus implementation-band margin so Job A
@@ -672,6 +694,54 @@ fn parse_source_path_from_goal(goal: &str) -> Option<String> {
         }
     }
     lexicon_path_from_goal(goal)
+}
+
+fn fluency_repo_root() -> Option<PathBuf> {
+    let mut starts = vec![PathBuf::from(env!("CARGO_MANIFEST_DIR"))];
+    if let Ok(cwd) = std::env::current_dir() {
+        starts.push(cwd);
+    }
+    for start in starts {
+        let mut cur = start;
+        loop {
+            if cur.join("agents").join("tickets.yaml").is_file() {
+                return Some(cur);
+            }
+            if !cur.pop() {
+                break;
+            }
+        }
+    }
+    None
+}
+
+fn explicit_source_file_count(goal: &str) -> usize {
+    let mut seen = Vec::new();
+    for raw in goal.split_whitespace() {
+        let tok = raw.trim_matches(|c: char| ".,:;!?()[]{}'\"`".contains(c));
+        if is_source_path_token(tok) && !seen.iter().any(|s| s == tok) {
+            seen.push(tok.to_string());
+        }
+    }
+    seen.len()
+}
+
+fn approx_cl100k_file_tokens(rel: &str) -> Option<usize> {
+    let root = fluency_repo_root()?;
+    let text = std::fs::read_to_string(root.join(rel)).ok()?;
+    Some(ApproxCl100kTokenizer.count(&text))
+}
+
+/// CTXPACK-1802 R1b: one source FILE under ~2300 approx_cl100k, no second
+/// file in the goal. Unsure (unreadable path) or large → pack.
+fn r1b_cheap_first_applies(path: &str, goal: &str) -> bool {
+    if explicit_source_file_count(goal) >= 2 {
+        return false;
+    }
+    match approx_cl100k_file_tokens(path) {
+        Some(n) => n < R1B_RAW_TOKEN_FLOOR,
+        None => false,
+    }
 }
 
 /// AGENT-3721 Phase 1: product-term → source FILE (Read bind; never invent `::name`).
@@ -1352,6 +1422,7 @@ fn emit_calls_for(
     name: &Option<String>,
     world_id: Option<&str>,
     goal_text: &str,
+    r1b_cheap_first: bool,
 ) -> Vec<ToolCall> {
     let wid = world_id
         .map(str::trim)
@@ -1408,13 +1479,17 @@ fn emit_calls_for(
             let path = path
                 .as_deref()
                 .unwrap_or("crates/symbotree-daemon/src/mission_compiler.rs");
-            vec![ToolCall {
-                tool: "pack_context".into(),
-                arguments: json!({
-                    "mode": "comprehend",
-                    "path": path,
-                }),
-            }]
+            if r1b_cheap_first {
+                Vec::new()
+            } else {
+                vec![ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "comprehend",
+                        "path": path,
+                    }),
+                }]
+            }
         }
         "council_design" => {
             // Design pack: comprehend the bound FILE. Query only when ::name
@@ -1780,6 +1855,13 @@ fn blank_goal_refuse() -> MissionReply {
         continuation_kind: None,
         prompt_ir: None,
     }
+}
+
+fn last_was_r1b_cheap_first(last: &Value) -> bool {
+    last.get("recovery_hint")
+        .and_then(|h| h.get("action"))
+        .and_then(Value::as_str)
+        == Some("r1b_cheap_first")
 }
 
 fn last_reply_present(v: &Value) -> bool {
@@ -2293,7 +2375,7 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
         playbook
     };
     let planned = effective
-        .map(|p| emit_calls_for(p, &path, &name, goal.world_id.as_deref(), &goal.goal))
+        .map(|p| emit_calls_for(p, &path, &name, goal.world_id.as_deref(), &goal.goal, false))
         .unwrap_or_default();
     let steps = effective
         .map(|p| build_steps(p.body_steps))
@@ -2354,6 +2436,21 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
         }
         finish(vec![proposed], kind, true, None, hint)
     };
+
+    // AGENT-3733: prior compile said raw-read. A follow-up last-reply means
+    // the session continues — pack (schema prefix now amortized).
+    if last_was_r1b_cheap_first(last) {
+        if let Some(first) = planned.first() {
+            return same_or_emit(
+                first.clone(),
+                "advance",
+                json!({
+                    "action": "follow_next_calls_in_order",
+                    "note": "CTXPACK-1802 R1b follow-up: session continues → pack_context mode=comprehend. Do not advertise raw-read again.",
+                }),
+            );
+        }
+    }
 
     if json_bool(last, "context_loss") {
         if let Some(prev) = last_call.as_ref() {
@@ -2507,10 +2604,7 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
                             }),
                         );
                     }
-                    if let Some(p) = path
-                        .as_deref()
-                        .filter(|s| is_source_path_token(s))
-                    {
+                    if let Some(p) = path.as_deref().filter(|s| is_source_path_token(s)) {
                         return same_or_emit(
                             comprehend_hub_file(p, last, goal),
                             "advance",
@@ -2844,12 +2938,18 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         }
     }
 
+    let pack_path = path
+        .as_deref()
+        .unwrap_or("crates/symbotree-daemon/src/mission_compiler.rs");
+    let r1b_cheap_first =
+        effective.id == "comprehend_known_file" && r1b_cheap_first_applies(pack_path, &goal.goal);
     let next_calls = emit_calls_for(
         effective,
         &path,
         &name,
         goal.world_id.as_deref(),
         &goal.goal,
+        r1b_cheap_first,
     );
     let land_emitted = calls_emit_land(&next_calls);
 
@@ -2892,10 +2992,20 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         };
     }
 
-    let j_hat = playbook_j_hat(effective);
+    let j_hat = if r1b_cheap_first {
+        COMPREHEND_R1B_J
+    } else {
+        playbook_j_hat(effective)
+    };
     let j_estimate = if j_hat.is_finite() { Some(j_hat) } else { None };
 
-    let recovery_hint = if effective.id == "council_design" {
+    let recovery_hint = if r1b_cheap_first {
+        json!({
+            "action": "r1b_cheap_first",
+            "note": "CTXPACK-1802 R1b: one source file under ~2300 approx_cl100k; raw-read is cheaper than pack+schema prefix. Do not call pack_context.",
+            "path": pack_path,
+        })
+    } else if effective.id == "council_design" {
         json!({
             "action": "follow_next_calls_in_order",
             "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
@@ -2909,13 +3019,19 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         })
     };
 
+    let stop_when = if r1b_cheap_first {
+        "raw-read the source FILE (CTXPACK-1802 R1b); never land; no nameless query"
+    } else {
+        effective.stop_when
+    };
+
     MissionReply {
         ok: true,
         ticket: MISSION_TICKET,
         playbook_id: Some(effective.id),
         next_calls,
         j_estimate,
-        stop_when: Some(effective.stop_when),
+        stop_when: Some(stop_when),
         recovery_hint,
         refuse_if: effective.refuse_if.to_vec(),
         refuse_code: None,
@@ -5531,6 +5647,107 @@ mod tests {
     }
 
     #[test]
+    fn fluency_3733_r1b_cheap_first_small_file_does_not_pack() {
+        let small = "crates/symbotree-engine/src/constrained/mod.rs";
+        let reply = compile_mission(&MissionGoal {
+            goal: format!("how does {small} work"),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(reply.j_estimate, Some(COMPREHEND_R1B_J));
+        assert_ne!(reply.j_estimate, Some(COMPREHEND_PACK_J));
+        assert!(
+            reply.next_calls.is_empty(),
+            "always-pack with no R1b signal must fail: {:?}",
+            reply.next_calls
+        );
+        assert_eq!(reply.recovery_hint["action"], "r1b_cheap_first");
+        assert_eq!(reply.recovery_hint["path"], small);
+        let face = reply.face_envelope();
+        let next_move = face["next_move_plain"].as_str().unwrap();
+        assert!(
+            next_move.contains("Raw-read") && next_move.contains(small),
+            "{next_move}"
+        );
+        assert!(
+            !next_move.contains("pack_context mode=comprehend"),
+            "must not advertise pack-first: {next_move}"
+        );
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.mcp_tools_new, 0);
+        assert!(reply
+            .stop_when
+            .as_deref()
+            .unwrap_or("")
+            .contains("CTXPACK-1802 R1b"));
+    }
+
+    #[test]
+    fn fluency_3733_second_file_follow_up_large_still_pack() {
+        let small = "crates/symbotree-engine/src/constrained/mod.rs";
+        let other = "crates/symbotree-quant/src/lib.rs";
+        let large = "crates/symbotree-daemon/src/mission_compiler.rs";
+
+        let big = compile_mission(&MissionGoal {
+            goal: format!("how does {large} work"),
+            ..Default::default()
+        });
+        assert_eq!(big.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(big.j_estimate, Some(COMPREHEND_PACK_J));
+        assert_eq!(big.next_calls[0].tool, "pack_context");
+        assert_eq!(big.next_calls[0].arguments["mode"], "comprehend");
+        assert_eq!(big.next_calls[0].arguments["path"], large);
+        assert_ne!(big.recovery_hint["action"], "r1b_cheap_first");
+
+        let two = compile_mission(&MissionGoal {
+            goal: format!("how does {small} and {other} work"),
+            ..Default::default()
+        });
+        assert_eq!(two.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(two.j_estimate, Some(COMPREHEND_PACK_J));
+        assert_eq!(two.next_calls[0].tool, "pack_context");
+        assert_eq!(two.next_calls[0].arguments["mode"], "comprehend");
+        assert_ne!(two.recovery_hint["action"], "r1b_cheap_first");
+
+        let first = compile_mission(&MissionGoal {
+            goal: format!("how does {small} work"),
+            ..Default::default()
+        });
+        assert_eq!(first.recovery_hint["action"], "r1b_cheap_first");
+        let follow = compile_mission(&MissionGoal {
+            goal: format!("how does {small} work"),
+            last_reply: Some(first.to_json()),
+            ..Default::default()
+        });
+        assert!(follow.ok, "{:?}", follow.refuse_code);
+        assert!(
+            follow.next_calls.iter().any(|c| c.tool == "pack_context"
+                && c.arguments.get("mode").and_then(Value::as_str) == Some("comprehend")),
+            "follow-up must still emit pack, got {:?}",
+            follow.next_calls
+        );
+        assert_ne!(follow.recovery_hint["action"], "r1b_cheap_first");
+
+        let job_a = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+        assert!(!job_a.land_emitted);
+    }
+
+    #[test]
+    fn fluency_3733_schema_prefix_bytes_unchanged() {
+        use symbotree_stream::STATIC_STREAM_SCHEMA_PREFIX;
+        assert_eq!(
+            ApproxCl100kTokenizer.count(STATIC_STREAM_SCHEMA_PREFIX),
+            1941,
+            "do not shrink or rewrite the static schema prefix"
+        );
+    }
+
+    #[test]
     fn fluency_3721_council_to_ponytail_continuation() {
         let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
         let council_call = ToolCall {
@@ -6035,11 +6252,15 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(read.playbook_id, Some("comprehend_known_file"));
-        assert_eq!(read.j_estimate, Some(80.0));
+        assert_eq!(read.j_estimate, Some(COMPREHEND_R1B_J));
         assert!(!read.land_emitted);
-        assert_eq!(read.next_calls[0].tool, "pack_context");
-        assert_eq!(read.next_calls[0].arguments["mode"], "comprehend");
-        assert_eq!(read.next_calls[0].arguments["path"], path);
+        assert!(
+            read.next_calls.is_empty(),
+            "small toolset FILE is R1b cheap-first, not pack-first: {:?}",
+            read.next_calls
+        );
+        assert_eq!(read.recovery_hint["action"], "r1b_cheap_first");
+        assert_eq!(read.recovery_hint["path"], path);
         assert_eq!(read.prompt_ir.as_ref().unwrap()["lexicon_term"], "toolset");
         assert_eq!(read.mcp_tools_new, 0);
 

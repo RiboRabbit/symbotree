@@ -35,6 +35,10 @@ MATURITY_CONTENT_HASH = (
 LAND_ON_KNOWN_DELTA_J_FLOOR = 1154.0
 # AGENT-3732: measured land budget that still leaves ≥1 hub after schema headroom.
 LAND_HUB_FLOOR_TOKENS = 3656
+# CTXPACK-1802 R1b: first packed reply carries ~1941 schema-prefix tokens.
+R1B_RAW_TOKEN_FLOOR = 2300
+COMPREHEND_PACK_J = 80.0
+COMPREHEND_R1B_J = 30.0
 CONTINUATION_J_HAT = 20.0
 CONTINUATION_TICKET = "AGENT-3717"
 
@@ -87,7 +91,7 @@ _PLAYBOOKS: list[dict[str, Any]] = [
             "pack_context mode=edit without node_id",
             "query_ast_node without name (path-only index dump)",
         ],
-        "j_hat": 80.0,
+        "j_hat": COMPREHEND_PACK_J,
     },
     {
         "id": "council_design",
@@ -602,7 +606,15 @@ def _face_recovery_plain(hint: Any) -> str:
 def _face_envelope(reply: dict[str, Any]) -> dict[str, Any]:
     """AGENT-3722: first-party Face. Derived; never a playbook or next_calls row."""
     shape = _face_shape(reply.get("prompt_ir"))
-    next_move_plain = _face_next_move(reply.get("next_calls"))
+    hint = reply.get("recovery_hint") if isinstance(reply.get("recovery_hint"), dict) else {}
+    if hint.get("action") == "r1b_cheap_first":
+        path = hint.get("path") or "the source FILE"
+        next_move_plain = (
+            f"Raw-read {path} (CTXPACK-1802 R1b: cheaper than pack+schema prefix). "
+            "Do not call pack_context."
+        )
+    else:
+        next_move_plain = _face_next_move(reply.get("next_calls"))
     playbook_id = reply.get("playbook_id")
     j_estimate = reply.get("j_estimate")
     if playbook_id is not None and j_estimate is not None:
@@ -611,7 +623,6 @@ def _face_envelope(reply: dict[str, Any]) -> dict[str, Any]:
         why = f"{playbook_id}. Follow next_calls; do not invent a parallel graph."
     else:
         why = "Follow next_calls or stop. Do not invent a parallel graph."
-    hint = reply.get("recovery_hint") if isinstance(reply.get("recovery_hint"), dict) else {}
     upgrade = hint.get("upgrade_path")
     if shape == "xml_shaped":
         markup = f"<next_call>{next_move_plain}</next_call>"
@@ -1115,6 +1126,7 @@ def _emit_calls(
     name: str | None,
     world_id: str | None,
     goal: str = "",
+    r1b_cheap_first: bool = False,
 ) -> list[dict[str, Any]]:
     wid = (world_id or "mission-3702").strip() or "mission-3702"
     pid = pb["id"]
@@ -1150,6 +1162,8 @@ def _emit_calls(
         return calls
     if pid == "comprehend_known_file":
         p = path or "crates/symbotree-daemon/src/mission_compiler.rs"
+        if r1b_cheap_first:
+            return []
         return [
             {
                 "tool": "pack_context",
@@ -1486,6 +1500,54 @@ def _is_source_path_token(tok: str) -> bool:
     return any(tok.endswith(ext) for ext in _SOURCE_EXTS)
 
 
+def _fluency_repo_root() -> Path | None:
+    here = Path(__file__).resolve()
+    for p in [here, *here.parents]:
+        if (p / "agents" / "tickets.yaml").is_file():
+            return p
+    cwd = Path.cwd()
+    for p in [cwd, *cwd.parents]:
+        if (p / "agents" / "tickets.yaml").is_file():
+            return p
+    return None
+
+
+def _explicit_source_file_count(goal: str) -> int:
+    seen: list[str] = []
+    for raw in goal.split():
+        tok = raw.strip(".,:;!?()[]{}'\"`")
+        if _is_source_path_token(tok) and tok not in seen:
+            seen.append(tok)
+    return len(seen)
+
+
+def _approx_cl100k_file_tokens(rel: str) -> int | None:
+    from symbotree_orchestrator.engram_ledger import approx_cl100k_count
+
+    root = _fluency_repo_root()
+    if root is None:
+        return None
+    path = root / rel
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    return approx_cl100k_count(text)
+
+
+def _r1b_cheap_first_applies(path: str, goal: str) -> bool:
+    """CTXPACK-1802 R1b: one FILE under ~2300 approx_cl100k. Unsure → pack."""
+    if _explicit_source_file_count(goal) >= 2:
+        return False
+    n = _approx_cl100k_file_tokens(path)
+    return n is not None and n < R1B_RAW_TOKEN_FLOOR
+
+
+def _last_was_r1b_cheap_first(last: dict[str, Any]) -> bool:
+    hint = last.get("recovery_hint")
+    return isinstance(hint, dict) and hint.get("action") == "r1b_cheap_first"
+
+
 def _source_file_token(s: str) -> str | None:
     t = s.strip()
     if not t or (t.startswith("<") and t.endswith(">")):
@@ -1733,7 +1795,7 @@ def _compile_continuation(
             effective = next(x for x in _PLAYBOOKS if x["id"] == "locate_edit_known_symbol")
     else:
         effective = selected
-    planned = _emit_calls(effective, path, name, world_id, goal) if effective else []
+    planned = _emit_calls(effective, path, name, world_id, goal, False) if effective else []
     prev = _infer_last_call(last_call, last_reply)
 
     def finish(
@@ -1802,6 +1864,16 @@ def _compile_continuation(
                 },
             )
         return finish([proposed], kind, True, None, hint)
+
+    if _last_was_r1b_cheap_first(last_reply) and planned:
+        return same_or_emit(
+            planned[0],
+            "advance",
+            {
+                "action": "follow_next_calls_in_order",
+                "note": "CTXPACK-1802 R1b follow-up: session continues → pack_context mode=comprehend. Do not advertise raw-read again.",
+            },
+        )
 
     if last_reply.get("context_loss") is True:
         if prev:
@@ -2206,7 +2278,12 @@ def compile_mission(
     if known and effective["id"] in ("locate_edit_known_symbol", "locate_known_symbol"):
         steps = [s for s in steps if s != "NAV"]
 
-    calls = _emit_calls(effective, p, n, world_id, goal)
+    pack_path = p or "crates/symbotree-daemon/src/mission_compiler.rs"
+    r1b_cheap_first = (
+        effective["id"] == "comprehend_known_file"
+        and _r1b_cheap_first_applies(pack_path, goal)
+    )
+    calls = _emit_calls(effective, p, n, world_id, goal, r1b_cheap_first)
     land = _land_emitted(calls)
     q_fields = {
         k: q_honesty[k]
@@ -2244,22 +2321,35 @@ def compile_mission(
         )
 
     j_est = effective["j_hat"] if effective["j_hat"] != float("inf") else None
+    if r1b_cheap_first:
+        j_est = COMPREHEND_R1B_J
     hint = {
         "action": "follow_next_calls_in_order",
         "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
     }
-    if effective["id"] == "council_design":
+    if r1b_cheap_first:
+        hint = {
+            "action": "r1b_cheap_first",
+            "note": "CTXPACK-1802 R1b: one source file under ~2300 approx_cl100k; raw-read is cheaper than pack+schema prefix. Do not call pack_context.",
+            "path": pack_path,
+        }
+    elif effective["id"] == "council_design":
         hint = {
             **hint,
             "upgrade_path": "ponytail_implement",
             "upgrade_when": "new goal with implement/yagni; do not auto-implement after this pack",
         }
+    stop = (
+        "raw-read the source FILE (CTXPACK-1802 R1b); never land; no nameless query"
+        if r1b_cheap_first
+        else effective["stop_when"]
+    )
     return _base_reply(
         ok=True,
         playbook_id=effective["id"],
         next_calls=calls,
         j_estimate=j_est,
-        stop_when=effective["stop_when"],
+        stop_when=stop,
         recovery_hint=hint,
         refuse_if=list(effective["refuse_if"]),
         mission_steps=steps,
