@@ -1,7 +1,8 @@
 //! KERNEL-4201 `one_parse_per_epoch` + KERNEL-4202 `bound_path_private`
 //! + KERNEL-4205 `digest_id_required` + CTXPACK-4301 `first_tool_telemetry`
 //! + CTXPACK-4302 `omitted_kinds_histogram` + CTXPACK-4303 `session_pack_reuse`
-//! + CTXPACK-4304 `would_have_raw_tokens`.
+//! + CTXPACK-4304 `would_have_raw_tokens`
+//! + CTXPACK-4305 `use_pack_context_refuse`.
 //!
 //! One Tree-sitter parse per `(file, contract, epoch, digest)`. Warm hash
 //! hits (CTXPACK-2102 / OPT-query-warm-parse-skip) memo the tree and must
@@ -25,7 +26,10 @@
 //! 4304 accumulates one session-scoped monotone integer
 //! (`would_have_raw_tokens`) of uncompressed coverage including dropped
 //! and refused raw. Ratios derived; never a prose lecture.
-//! Upgrade = CTXPACK-4305 use_pack_context_refuse (flag-off; ErrorId alias).
+//! 4305 is the last habit-five child: flag-off refuse of illegal raw,
+//! aliasing KERNEL-4204 `capability_denied` (no 21st ErrorId). Default
+//! matches 4301 shadow (`ok` stays true). Armed next_call is an exact
+//! `pack_context` (path, threshold, schema). No sixth child.
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -57,7 +61,8 @@ pub const CTXPACK_4301_TICKET: &str = "CTXPACK-4301";
 /// Honesty: first tool × tokens-per-goal; `would_refuse` is shadow-only.
 pub const CTXPACK_4301_CLAIM_BOUND: &str =
     "first_tool_per_goal_tokens_per_goal_would_refuse_shadow_never_refuses";
-/// Catechism §498 size floor. Ticket 5 will refuse above this; ticket 1 only logs.
+/// Catechism §498 size floor. Ticket 5 flag-off refuses above this when armed;
+/// ticket 1 only logs.
 pub const RAW_REFUSE_BYTE_FLOOR: u64 = 8 * 1024;
 
 /// CTXPACK-4302 / PARK-S1-1 catalog id.
@@ -79,6 +84,14 @@ pub const CTXPACK_4304_TICKET: &str = "CTXPACK-4304";
 /// Honesty: one monotone integer of uncompressed coverage including dropped.
 pub const CTXPACK_4304_CLAIM_BOUND: &str =
     "would_have_raw_tokens_one_monotone_integer_includes_dropped";
+
+/// CTXPACK-4305 / PARK-S1-4 catalog id.
+pub const CTXPACK_4305_TICKET: &str = "CTXPACK-4305";
+/// Honesty: flag-off until 4301 fire-rate is known; alias capability_denied.
+pub const CTXPACK_4305_CLAIM_BOUND: &str =
+    "use_pack_context_refuse_flag_off_alias_capability_denied_exact_next_pack";
+/// Default-off until 4301 shadow fire-rate is known. `1`/`true`/`yes` arms.
+pub const USE_PACK_CONTEXT_REFUSE_FLAG: &str = "SYMBOTREE_USE_PACK_CONTEXT_REFUSE";
 
 const LEDGER_CAP: usize = 256;
 const PATH_CAP: usize = 256;
@@ -574,7 +587,7 @@ pub fn note_would_refuse(session: &str, fired: bool) {
     });
 }
 
-/// Catechism §498 predicate. Ticket 5 will refuse; ticket 1 only measures.
+/// Catechism §498 predicate. Ticket 1 measures; ticket 5 flag-off reuses it.
 pub fn shadow_would_refuse_raw(
     language: Option<&str>,
     byte_len: u64,
@@ -585,6 +598,56 @@ pub fn shadow_would_refuse_raw(
         && byte_len > RAW_REFUSE_BYTE_FLOOR
         && !explicit_verbatim
         && pack_context_available
+}
+
+/// CTXPACK-4305: default-off until 4301 shadow fire-rate is known.
+pub fn use_pack_context_refuse_armed() -> bool {
+    match std::env::var(USE_PACK_CONTEXT_REFUSE_FLAG) {
+        Ok(v) => {
+            let t = v.trim();
+            t == "1" || t.eq_ignore_ascii_case("true") || t.eq_ignore_ascii_case("yes")
+        }
+        Err(_) => false,
+    }
+}
+
+/// Stamp 4301 shadow. Return true only when the flag is armed **and** the
+/// §498 predicate fires. Flag-off: illegal raw still succeeds (`ok` stays true).
+pub fn should_refuse_raw(
+    session: &str,
+    language: Option<&str>,
+    byte_len: u64,
+    explicit_verbatim: bool,
+    pack_context_available: bool,
+) -> bool {
+    should_refuse_raw_gated(
+        session,
+        language,
+        byte_len,
+        explicit_verbatim,
+        pack_context_available,
+        use_pack_context_refuse_armed(),
+    )
+}
+
+/// Same O(1) predicate as 4301. `armed` is injected so tests isolate without
+/// a process-wide env wipe.
+pub fn should_refuse_raw_gated(
+    session: &str,
+    language: Option<&str>,
+    byte_len: u64,
+    explicit_verbatim: bool,
+    pack_context_available: bool,
+    armed: bool,
+) -> bool {
+    let fired = shadow_would_refuse_raw(
+        language,
+        byte_len,
+        explicit_verbatim,
+        pack_context_available,
+    );
+    note_would_refuse(session, fired);
+    fired && armed
 }
 
 /// Packable iff the language is a recognized (non-unknown) Tree-sitter row.
@@ -1252,5 +1315,92 @@ mod tests {
             !payload.to_string().contains("CVE"),
             "no security-name claims: {payload}"
         );
+    }
+
+    #[test]
+    fn ctxpack_4305_flag_off_illegal_raw_still_succeeds() {
+        let session = unique_session("habit-4305-off");
+        assert!(
+            !use_pack_context_refuse_armed(),
+            "default must stay flag-off"
+        );
+        assert!(shadow_would_refuse_raw(
+            Some("rust"),
+            RAW_REFUSE_BYTE_FLOOR + 1,
+            false,
+            true
+        ));
+        assert!(!should_refuse_raw_gated(
+            &session,
+            Some("rust"),
+            RAW_REFUSE_BYTE_FLOOR + 1,
+            false,
+            true,
+            false
+        ));
+        assert_eq!(peek_would_refuse(&session), true);
+        assert_eq!(peek_would_refuse_count(&session), 1);
+        let mut payload = json!({"ok": true, "raw_tokens": 80});
+        stamp_first_tool_telemetry(&mut payload, &session);
+        assert_eq!(payload["ok"], true, "flag-off must not refuse: {payload}");
+        assert_eq!(payload["would_refuse"], true, "{payload}");
+        assert_eq!(payload["would_have_raw_tokens"], 80, "{payload}");
+        assert_ne!(
+            payload
+                .get("refuse_code")
+                .and_then(|v| v.as_str())
+                .unwrap_or(""),
+            "capability_denied"
+        );
+        assert!(
+            !payload.to_string().contains("raw_too_large"),
+            "Q9 name refused: {payload}"
+        );
+    }
+
+    #[test]
+    fn ctxpack_4305_armed_predicate_fires_without_21st_id() {
+        let session = unique_session("habit-4305-on");
+        assert!(should_refuse_raw_gated(
+            &session,
+            Some("rust"),
+            RAW_REFUSE_BYTE_FLOOR + 1,
+            false,
+            true,
+            true
+        ));
+        assert!(!should_refuse_raw_gated(
+            &session,
+            Some("rust"),
+            RAW_REFUSE_BYTE_FLOOR,
+            false,
+            true,
+            true
+        ));
+        assert!(!should_refuse_raw_gated(
+            &session,
+            Some("rust"),
+            RAW_REFUSE_BYTE_FLOOR + 1,
+            true,
+            true,
+            true
+        ));
+        assert!(!should_refuse_raw_gated(
+            &session,
+            Some("unknown"),
+            RAW_REFUSE_BYTE_FLOOR + 1,
+            false,
+            true,
+            true
+        ));
+        assert!(!should_refuse_raw_gated(
+            &session,
+            Some("rust"),
+            RAW_REFUSE_BYTE_FLOOR + 1,
+            false,
+            false,
+            true
+        ));
+        assert_eq!(peek_would_refuse(&session), true);
     }
 }

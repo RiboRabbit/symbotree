@@ -642,7 +642,10 @@ pub fn public_bin_apply_refused() -> Value {
     extras.insert("write_pending".into(), json!(false));
     extras.insert("dry_run".into(), json!(true));
     extras.insert("public_bin_no_mutator".into(), json!(true));
-    extras.insert("canonical".into(), json!(ErrorId::CapabilityDenied.as_str()));
+    extras.insert(
+        "canonical".into(),
+        json!(ErrorId::CapabilityDenied.as_str()),
+    );
     tool_refuse(
         "execute_ast_surgery",
         ErrorId::CapabilityDenied.as_str(),
@@ -651,6 +654,47 @@ pub fn public_bin_apply_refused() -> Value {
         json!({
             "action": "never",
             "next_call": error_id_next_call(ErrorId::CapabilityDenied)
+        }),
+        extras,
+    )
+}
+
+/// CTXPACK-4305: illegal raw of packable source — alias `capability_denied`.
+///
+/// No 21st ErrorId. Q9 `raw_too_large_*` is refused as a name.
+/// `recovery_hint.next_call` is an exact observe `pack_context`
+/// (path, threshold, schema). Path lives under `arguments` (observe), never
+/// on the apply wire.
+pub fn use_pack_context_raw_refuse(path: &str, threshold: f64, schema: &str) -> Value {
+    let mut extras = Map::new();
+    extras.insert(
+        "canonical".into(),
+        json!(ErrorId::CapabilityDenied.as_str()),
+    );
+    extras.insert("use_pack_context_refuse".into(), json!(true));
+    extras.insert("illegal_raw".into(), json!(true));
+    extras.insert(
+        "claim_bound_4305".into(),
+        json!(crate::parse_epoch::CTXPACK_4305_CLAIM_BOUND),
+    );
+    extras.insert("error_id_cap".into(), json!(ERROR_ID_CAP));
+    extras.insert("error_id".into(), json!(ErrorId::CapabilityDenied.as_str()));
+    tool_refuse(
+        "pack_context",
+        ErrorId::CapabilityDenied.as_str(),
+        crate::parse_epoch::CTXPACK_4305_TICKET,
+        "packable source above 8KiB must use pack_context; raw is refused (CTXPACK-4305 use_pack_context_refuse)",
+        json!({
+            "action": "use_pack_context",
+            "next_call": {
+                "tool": "pack_context",
+                "arguments": {
+                    "path": path,
+                    "mode": "comprehend",
+                    "threshold": threshold,
+                    "schema": schema
+                }
+            }
         }),
         extras,
     )
@@ -1322,7 +1366,11 @@ mod tests {
             canonical_error_id(edge["refuse_code"].as_str().unwrap()),
             Some(ErrorId::CapabilityDenied)
         );
-        assert_eq!(ErrorId::ALL.len(), 20, "KERNEL-4203 must not grow the table");
+        assert_eq!(
+            ErrorId::ALL.len(),
+            20,
+            "KERNEL-4203 must not grow the table"
+        );
     }
 
     #[test]
@@ -1376,5 +1424,47 @@ mod tests {
         assert_eq!(refuse["refuse_code"], "schema_mismatch");
         assert_eq!(refuse["reason"], "duplicate session blob without digest_id");
         assert_eq!(ErrorId::ALL.len(), 20);
+    }
+
+    #[test]
+    fn ctxpack_4305_raw_refuse_aliases_capability_denied_exact_next_pack() {
+        let path = "crates/symbotree-daemon/src/parse_epoch.rs";
+        let v = use_pack_context_raw_refuse(path, 80.0, "symbotree-stream-schema-v1");
+        assert_eq!(v["ok"], false, "{v}");
+        assert_eq!(v["refuse_code"], "capability_denied", "{v}");
+        assert_eq!(v["canonical"], "capability_denied");
+        assert_eq!(v["error_id"], "capability_denied");
+        assert_eq!(v["ticket"], crate::parse_epoch::CTXPACK_4305_TICKET);
+        assert_eq!(v["use_pack_context_refuse"], true);
+        assert_eq!(v["illegal_raw"], true);
+        assert_eq!(v["mcp_tools_new"], 0);
+        assert_eq!(v["error_id_cap"], 20);
+        assert_eq!(
+            canonical_error_id(v["refuse_code"].as_str().unwrap()),
+            Some(ErrorId::CapabilityDenied)
+        );
+        assert!(
+            canonical_error_id("raw_too_large").is_none(),
+            "Q9 raw_too_large must not be a 21st ErrorId"
+        );
+        assert!(
+            canonical_error_id("raw_too_large_packable").is_none(),
+            "Q9 raw_too_large_* must not be a 21st ErrorId"
+        );
+        assert_eq!(ErrorId::ALL.len(), 20);
+        assert_eq!(v["recovery_hint"]["action"], "use_pack_context");
+        let nc = &v["recovery_hint"]["next_call"];
+        assert_eq!(nc["tool"], "pack_context");
+        assert_eq!(nc["arguments"]["path"], path);
+        assert_eq!(nc["arguments"]["threshold"], 80.0);
+        assert_eq!(nc["arguments"]["schema"], "symbotree-stream-schema-v1");
+        assert_eq!(nc["arguments"]["mode"], "comprehend");
+        assert!(
+            nc.get("path").is_none(),
+            "path stays under arguments (observe), not apply wire: {nc}"
+        );
+        let dumped = v.to_string();
+        assert!(!dumped.contains("raw_too_large"), "{v}");
+        assert!(!dumped.contains("CVE"), "{v}");
     }
 }

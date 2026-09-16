@@ -89,13 +89,14 @@ use crate::parse_epoch::{all_epoch_paths, contract_surgery};
 use crate::parse_epoch::{
     contract_pack, contract_query, epoch_id, epoch_id_query, lookup_session_pack,
     merge_omitted_kind_counts, note_epoch_path, note_first_tool, note_would_refuse, parse_count,
-    record_parse, shadow_would_refuse_raw, stamp_digest_id, stamp_first_tool_telemetry,
-    stamp_omitted_kinds_histogram, stamp_parse_epoch, stamp_session_pack_reuse, store_session_pack,
-    BoundPath, CachedSessionPack, ParseEpochKey,
+    record_parse, shadow_would_refuse_raw, should_refuse_raw_gated, stamp_digest_id,
+    stamp_first_tool_telemetry, stamp_omitted_kinds_histogram, stamp_parse_epoch,
+    stamp_session_pack_reuse, store_session_pack, BoundPath, CachedSessionPack, ParseEpochKey,
 };
 use crate::structured_refuse::{
     apply_path_forbidden_refuse, is_source_path_miss, probe_binary_not_found_refuse,
     probe_sources_absent_refuse, usdt_language_unsupported_refuse, usdt_source_not_found_refuse,
+    use_pack_context_raw_refuse,
 };
 #[cfg(not(feature = "public-edge"))]
 use crate::structured_refuse::{
@@ -882,7 +883,8 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
                 "unsupported language for path: {path}"
             )));
         }
-        // CTXPACK-4301: shadow only. Ticket 5 will refuse; we never flip `ok`.
+        // CTXPACK-4301: shadow only. Ticket 5 refuses illegal raw via
+        // `eval_illegal_raw` (flag-off default); pack_context stays legal.
         note_would_refuse(
             session,
             shadow_would_refuse_raw(
@@ -4956,6 +4958,50 @@ pub fn dispatch_tool_with_probes(
         crate::world::discard_stream_ingest_snapshot();
     }
     Ok(clamped)
+}
+
+/// CTXPACK-4305: illegal-raw fence at the dispatch/raw path. Not a new MCP tool.
+///
+/// Flag-off (default): same as 4301 shadow — `ok` stays true and 4304 still
+/// counts uncompressed coverage. Armed: structured refuse aliasing
+/// `capability_denied` with an exact `pack_context` next_call
+/// (path, threshold, schema). `armed` is injected so tests isolate on unique
+/// sessions without a process-wide env wipe.
+pub fn eval_illegal_raw(
+    session: &str,
+    path: &str,
+    language: Option<&str>,
+    byte_len: u64,
+    explicit_verbatim: bool,
+    pack_context_available: bool,
+    threshold: f64,
+    schema: &str,
+    raw_tokens: u64,
+    armed: bool,
+) -> Value {
+    let refuse = should_refuse_raw_gated(
+        session,
+        language,
+        byte_len,
+        explicit_verbatim,
+        pack_context_available,
+        armed,
+    );
+    if refuse {
+        let mut v = use_pack_context_raw_refuse(path, threshold, schema);
+        if let Some(obj) = v.as_object_mut() {
+            obj.insert("raw_tokens".into(), json!(raw_tokens));
+        }
+        stamp_first_tool_telemetry(&mut v, session);
+        v
+    } else {
+        let mut v = json!({
+            "ok": true,
+            "raw_tokens": raw_tokens,
+        });
+        stamp_first_tool_telemetry(&mut v, session);
+        v
+    }
 }
 
 fn dispatch_tool_inner(
@@ -9938,6 +9984,107 @@ mod pack_context_tests {
                 .unwrap_or(""),
             "capability_denied",
             "4305 stays flag-off: {refused}"
+        );
+    }
+
+    /// CTXPACK-4305: flag-off illegal raw still succeeds; would_refuse does
+    /// not refuse. Pack of a large file stays legal (4301/4304 hang-off).
+    #[test]
+    fn ctxpack_4305_flag_off_illegal_raw_still_succeeds() {
+        let session = format!("ctxpack-4305-off-{}", std::process::id());
+        let path = "crates/symbotree-daemon/src/parse_epoch.rs";
+        let byte_len = crate::parse_epoch::RAW_REFUSE_BYTE_FLOOR + 1;
+        let raw = eval_illegal_raw(
+            &session,
+            path,
+            Some("rust"),
+            byte_len,
+            false,
+            true,
+            DEFAULT_PACK_THRESHOLD_PERCENTILE,
+            PACK_SCHEMA_PREFIX_REF,
+            99,
+            false,
+        );
+        assert_eq!(
+            raw["ok"], true,
+            "flag-off illegal raw still succeeds: {raw}"
+        );
+        assert_eq!(raw["would_refuse"], true, "{raw}");
+        assert_eq!(raw["would_have_raw_tokens"], 99, "{raw}");
+        assert_ne!(
+            raw.get("refuse_code")
+                .and_then(|v| v.as_str())
+                .unwrap_or(""),
+            "capability_denied"
+        );
+        assert_ne!(
+            raw.get("error_id").and_then(|v| v.as_str()).unwrap_or(""),
+            "capability_denied",
+            "4305 stays flag-off: {raw}"
+        );
+        let dumped = raw.to_string();
+        assert!(!dumped.contains("raw_too_large"), "{raw}");
+        assert!(!dumped.contains("CVE"), "{raw}");
+    }
+
+    /// CTXPACK-4305: armed soak — refuse + exact pack_context next_call.
+    #[test]
+    fn ctxpack_4305_armed_refuse_exact_pack_next_call() {
+        let session = format!("ctxpack-4305-on-{}", std::process::id());
+        let path = "crates/symbotree-daemon/src/parse_epoch.rs";
+        let byte_len = crate::parse_epoch::RAW_REFUSE_BYTE_FLOOR + 1;
+        let v = eval_illegal_raw(
+            &session,
+            path,
+            Some("rust"),
+            byte_len,
+            false,
+            true,
+            DEFAULT_PACK_THRESHOLD_PERCENTILE,
+            PACK_SCHEMA_PREFIX_REF,
+            42,
+            true,
+        );
+        assert_eq!(v["ok"], false, "{v}");
+        assert_eq!(v["refuse_code"], "capability_denied", "{v}");
+        assert_eq!(v["canonical"], "capability_denied");
+        assert_eq!(v["ticket"], crate::parse_epoch::CTXPACK_4305_TICKET);
+        assert_eq!(v["would_refuse"], true, "{v}");
+        assert_eq!(
+            v["would_have_raw_tokens"], 42,
+            "refused raw still counts: {v}"
+        );
+        assert_eq!(crate::structured_refuse::ErrorId::ALL.len(), 20);
+        let nc = &v["recovery_hint"]["next_call"];
+        assert_eq!(nc["tool"], "pack_context");
+        assert_eq!(nc["arguments"]["path"], path);
+        assert_eq!(
+            nc["arguments"]["threshold"],
+            DEFAULT_PACK_THRESHOLD_PERCENTILE
+        );
+        assert_eq!(nc["arguments"]["schema"], PACK_SCHEMA_PREFIX_REF);
+        assert!(nc.get("path").is_none(), "path stays under arguments: {nc}");
+        assert!(
+            !v.to_string().contains("raw_too_large"),
+            "Q9 name refused: {v}"
+        );
+
+        let carve = eval_illegal_raw(
+            &session,
+            path,
+            Some("rust"),
+            byte_len,
+            true,
+            true,
+            DEFAULT_PACK_THRESHOLD_PERCENTILE,
+            PACK_SCHEMA_PREFIX_REF,
+            7,
+            true,
+        );
+        assert_eq!(
+            carve["ok"], true,
+            "R1b/verbatim carve-out must not refuse: {carve}"
         );
     }
 }
