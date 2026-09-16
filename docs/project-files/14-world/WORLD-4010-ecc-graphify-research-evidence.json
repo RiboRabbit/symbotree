@@ -1,0 +1,57 @@
+{
+  "ticket": "WORLD-4010",
+  "kind": "research_integration",
+  "date": "2026-09-16",
+  "mcp_tools_new": 0,
+  "fluency": {
+    "playbook_id": "comprehend_known_file",
+    "j_hat": 80.0,
+    "goal": "compare ECC and graphify GitHub ideas with fluency pack_context world graph so we can identify designs that would help Symbotree advance in the same style",
+    "first_pack": {
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "mode": "comprehend",
+      "digest_id": "f4d8d3f50bd48aa8398e6c673b2f7d3b383203cdb2935f49f3d4d8ea0d38cbc5",
+      "context_loss": false,
+      "clamped": false,
+      "stream_tokens": 1318,
+      "raw_tokens": 52192,
+      "reduction_ratio": 0.9747470876762723
+    },
+    "continuation_kind": "done",
+    "second_pack": {
+      "paths": [
+        "crates/symbotree-daemon/src/world.rs",
+        "crates/symbotree-daemon/src/platform.rs"
+      ],
+      "mode": "comprehend",
+      "digest_id": "465805eb80bf8a86e7ab2c98c7b11376b850baec3286f153f24ed552e1a8f7fd",
+      "clamped": true,
+      "original_tokens": 9950,
+      "budget_tokens": 8000,
+      "same_payload_retry": false,
+      "note": "R5: did not re-request; used world STREAM preview"
+    }
+  },
+  "external_clones": {
+    "ecc": {
+      "repo": "https://github.com/affaan-m/ECC",
+      "sha": "8321021c54d670126ce3b2969d5deb880b4b0c2a",
+      "files": 3716,
+      "skills": 292,
+      "agents": 68
+    },
+    "graphify": {
+      "repo": "https://github.com/Graphify-Labs/graphify",
+      "sha": "26b02b5e3430e4ab85dd7e72c7b98836d8e65c48",
+      "default_branch": "v8"
+    },
+    "vendor": false,
+    "path": "/tmp/research-repos/"
+  },
+  "triage_counts": {
+    "ship": 6,
+    "rebin": 5,
+    "park": 5,
+    "refuse": 8
+  }
+}

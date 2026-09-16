@@ -36,3 +36,9 @@ Ship order: 3731 → 3732 → 3733 → 3734 → 3735.
 
 - Verify-on-apply + human L5 merge is the complete write loop (`false_promote_to_main=0`).
 - Ghost meter `gate_pass=false` remains success until a **live** soak clears `n≥50` and `would_hit_rate≥0.25` **and** the user asks.
+
+---
+
+## D. External research (WORLD-4010) — not Phase 56
+
+ECC (affaan-m/ECC) instincts that auto-write PLAYBOOKS, the 68-agent zoo, markdown memory vaults, AgentShield-as-npm, and Graphify new MCP tools (`query_graph`, `god_nodes`, `explain`) stay **refused** here. Cross-file EXTRACTED/INFERRED edges, symbol travel, evolve `edge_delta`, PromptIR connect→travel, and phase-boundary compact hints are sketched as WORLD-4011..4014 / AGENT-3740..3742 in [`../14-world/WORLD-4010-ecc-graphify-research.md`](../14-world/WORLD-4010-ecc-graphify-research.md). Q-gated playbook pins (ecc2 harness-eval shape) stay parked on AGENT-3711.
