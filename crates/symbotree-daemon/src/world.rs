@@ -1896,8 +1896,15 @@ fn pack_hub(
     ensure_cached(cache, &cache_key, &raw_source)?;
     // CLOUD-1611 R9: name spans live in masked coordinates — pack from masked only.
     let masked = mask_source(&raw_source);
-    let packed =
-        pack_file_at_threshold(cache, &cache_key, &masked.text, threshold, tokenizer, false)?;
+    let packed = pack_file_at_threshold(
+        cache,
+        &cache_key,
+        &masked.text,
+        threshold,
+        tokenizer,
+        false,
+        "world-stream-ingest",
+    )?;
     let h_node = cache
         .root_hash(&cache_key)
         .ok()

@@ -180,6 +180,7 @@ DELIVERY_RULE_IDS: tuple[str, ...] = (
     "R3",
     "R4",
     "R4b",
+    "R4c",
     "R5",
     "R6",
     "R7",
