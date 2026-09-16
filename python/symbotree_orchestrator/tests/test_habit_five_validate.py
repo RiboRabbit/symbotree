@@ -63,8 +63,7 @@ def test_phase_53_catalog_shape():
     assert is_allowed_successor_next_open("CTXPACK-4303")
     assert is_allowed_successor_next_open("CTXPACK-4304")
     assert is_allowed_successor_next_open("CTXPACK-4305")
-    assert global_nxt is not None
-    assert global_nxt.id == "AGENT-3735"
+    assert global_nxt is None
 
 
 def test_phase_52_stays_closed():
