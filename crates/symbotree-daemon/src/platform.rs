@@ -264,7 +264,11 @@ fn resolve_surgery_bound_path(req: &ExecuteAstSurgeryRequest) -> Result<BoundPat
             }
         }
         if let Some(ref h) = wanted_hash {
-            if cache.node_by_hash(path, h).ok().flatten().is_some() {
+            if cache
+                .nodes_by_hash(path, h)
+                .ok()
+                .is_some_and(|nodes| !nodes.is_empty())
+            {
                 hit = true;
             }
         }

@@ -201,10 +201,13 @@ def verify_habit_five(
             rtxt = refuse_src.read_text(encoding="utf-8")
             if "use_pack_context_refuse" not in rtxt:
                 errors.append("4305_missing_refuse_constructor")
-            if "raw_too_large" in rtxt and "Q9" not in rtxt:
-                # Wire must not grow a 21st id named raw_too_large.
-                if "ErrorId::RawTooLarge" in rtxt:
-                    errors.append("4305_invented_raw_too_large_error_id")
+            # Wire must not grow a 21st id named raw_too_large.
+            if (
+                "raw_too_large" in rtxt
+                and "Q9" not in rtxt
+                and "ErrorId::RawTooLarge" in rtxt
+            ):
+                errors.append("4305_invented_raw_too_large_error_id")
 
     ok = not errors
     return {
