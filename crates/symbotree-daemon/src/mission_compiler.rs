@@ -835,8 +835,16 @@ fn non_ast_intent(g: &str) -> bool {
         || g.contains("lockfile refuse")
 }
 
+/// AGENT-3731: adjacent negation of implement is not Ponytail-strong.
+fn negated_implement(g: &str) -> bool {
+    g.contains("do not implement")
+        || g.contains("never implement")
+        || g.contains("don't implement")
+        || g.contains("dont implement")
+}
+
 fn ponytail_strong(g: &str) -> bool {
-    contains_word(g, "implement")
+    (contains_word(g, "implement") && !negated_implement(g))
         || g.contains("yagni")
         || g.contains("shortest diff")
         || g.contains("shortest working diff")
@@ -996,7 +1004,7 @@ fn design_intent(g: &str) -> bool {
         || contains_word(g, "architect")
         || contains_word(g, "design")
         || g.contains("/plan")
-        || (contains_word(g, "plan") && !ponytail_strong(g) && !contains_word(g, "implement"))
+        || (contains_word(g, "plan") && !ponytail_strong(g))
 }
 
 fn prompt_signals(g: &str) -> PromptSignals {
@@ -5209,6 +5217,72 @@ mod tests {
     }
 
     #[test]
+    fn fluency_3731_negated_implement_does_not_steal() {
+        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+        // 2026-09-16 council prompt: Design + "do not implement" must not Ponytail.
+        let council = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail; do not implement".into(),
+            ..Default::default()
+        });
+        assert_eq!(council.playbook_id, Some("council_design"));
+        assert_eq!(council.j_estimate, Some(90.0));
+        assert_eq!(council.prompt_ir.as_ref().unwrap()["mode"], "Design");
+        assert_eq!(council.prompt_ir.as_ref().unwrap()["ponytail"], false);
+        assert_eq!(council.next_calls[0].arguments["path"], compiler);
+        assert!(council
+            .next_calls
+            .iter()
+            .all(|c| c.tool != "execute_ast_surgery"));
+
+        let never = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail, never implement".into(),
+            ..Default::default()
+        });
+        assert_eq!(never.playbook_id, Some("council_design"));
+        assert_eq!(never.prompt_ir.as_ref().unwrap()["ponytail"], false);
+
+        let dont = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail, don't implement".into(),
+            ..Default::default()
+        });
+        assert_eq!(dont.playbook_id, Some("council_design"));
+        assert_eq!(dont.prompt_ir.as_ref().unwrap()["ponytail"], false);
+
+        let read = compile_mission(&MissionGoal {
+            goal: "what are the benefits of pack_context; do not implement".into(),
+            ..Default::default()
+        });
+        assert_eq!(read.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(read.prompt_ir.as_ref().unwrap()["mode"], "Read");
+        assert_ne!(read.playbook_id, Some("ponytail_implement"));
+
+        let unbound = compile_mission(&MissionGoal {
+            goal: "how should we architect the next frobnicator rail; do not implement".into(),
+            ..Default::default()
+        });
+        assert_eq!(unbound.playbook_id, Some("explore_unknown_crate"));
+
+        let explicit = compile_mission(&MissionGoal {
+            goal: "implement the fluency rail".into(),
+            ..Default::default()
+        });
+        assert_eq!(explicit.playbook_id, Some("ponytail_implement"));
+        assert_eq!(explicit.j_estimate, Some(240.0));
+
+        let yagni = compile_mission(&MissionGoal {
+            goal: "yagni shortest working diff; do not implement".into(),
+            ..Default::default()
+        });
+        assert_eq!(yagni.playbook_id, Some("ponytail_implement"));
+
+        let job_a = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+    }
+
+    #[test]
     fn fluency_3721_council_to_ponytail_continuation() {
         let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
         let council_call = ToolCall {
@@ -5470,6 +5544,7 @@ mod tests {
         "read docs/project-files/16-agent-fluency/FLUENCY.md overview",
         "implement PromptIR struct for fluency Phase 2",
         "how should we architect the next fluency rail",
+        "how should we architect the next fluency rail; do not implement",
     ];
 
     #[test]

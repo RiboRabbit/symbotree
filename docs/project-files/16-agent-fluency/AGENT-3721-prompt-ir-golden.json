@@ -1246,5 +1246,44 @@
       "verify_apply": false,
       "world_navigate": false
     }
+  },
+  {
+    "goal": "how should we architect the next fluency rail; do not implement",
+    "ir": {
+      "closed_loop": false,
+      "comprehend": false,
+      "design": true,
+      "edit": false,
+      "explore_words": false,
+      "greenfield": false,
+      "heal": false,
+      "heavy_roam": false,
+      "improve": false,
+      "kind": null,
+      "l5": false,
+      "lexicon_term": "fluency",
+      "loc": false,
+      "mode": "Design",
+      "mutate": false,
+      "name": null,
+      "non_ast": false,
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "ponytail": false,
+      "resume": false,
+      "sast": false,
+      "scan": false,
+      "signals": {
+        "loop": false,
+        "memory": false,
+        "plan": false,
+        "refuse": false,
+        "skill": false,
+        "verify": false,
+        "xml_tools": false
+      },
+      "soak": false,
+      "verify_apply": false,
+      "world_navigate": false
+    }
   }
 ]

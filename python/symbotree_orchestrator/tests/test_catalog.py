@@ -352,10 +352,11 @@ def test_catalog_loads_phases():
     assert catalog.get("CACHE-4505").is_parked is True
     assert catalog.next_open(55) is None
     assert catalog.next_open(56) is not None
-    assert catalog.next_open(56).id == "AGENT-3731"
-    assert catalog.next_open().id == "AGENT-3731"
+    assert catalog.next_open(56).id == "AGENT-3732"
+    assert catalog.next_open().id == "AGENT-3732"
     assert catalog.get("AGENT-3730").is_done is True
-    assert catalog.get("AGENT-3731").needs_work is True
+    assert catalog.get("AGENT-3731").is_done is True
+    assert catalog.get("AGENT-3731").needs_work is False
     assert is_allowed_successor_next_open("AGENT-3731")
     from symbotree_orchestrator.bref_fleet_gate import load0_gate
 

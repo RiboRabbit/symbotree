@@ -7634,16 +7634,17 @@ phases:
         title: negated_implement_does_not_steal (Design/Read beat Ponytail)
         epic: AGENT-3730
         priority: 276
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3731-negated-implement-steal.md,
             crates/symbotree-daemon/src/mission_compiler.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
           ]
         notes: >
-          PENDING. PromptIR: "do not implement" / Design / Read must not select
-          ponytail_implement. Precedence table + golden goals. No new playbook.
-          mcp_tools_new=0. Next after charter.
+          IMPLEMENTED. ponytail_strong ignores adjacent negated implement
+          (do not / never / don't). Design/Read beat Ponytail. No new playbook.
+          mcp_tools_new=0. Next is AGENT-3732.
         depends_on: [AGENT-3730]
 
       - id: AGENT-3732
