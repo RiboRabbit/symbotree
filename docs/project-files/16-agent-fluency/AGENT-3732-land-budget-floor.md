@@ -1,6 +1,6 @@
 # AGENT-3732 | land_budget_floor
 
-**Status:** pending  
+**Status:** arrived  
 **Epic:** AGENT-3730  
 **mcp_tools_new:** 0  
 **Depends on:** AGENT-3731

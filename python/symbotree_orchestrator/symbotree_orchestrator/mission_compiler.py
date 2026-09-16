@@ -33,6 +33,8 @@ MATURITY_CONTENT_HASH = (
     "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
 )
 LAND_ON_KNOWN_DELTA_J_FLOOR = 1154.0
+# AGENT-3732: measured land budget that still leaves ≥1 hub after schema headroom.
+LAND_HUB_FLOOR_TOKENS = 3656
 CONTINUATION_J_HAT = 20.0
 CONTINUATION_TICKET = "AGENT-3717"
 
@@ -110,8 +112,9 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "stop_when": "hub/path identified; do not re-land",
         "refuse_if": [
             "blank world_id",
-            "land budget_tokens<3600",
+            "land budget_tokens<3656",
             "roam focus=directory",
+            "roam <source_FILE_not_directory>",
         ],
         "j_hat": _OPT_J["explore_unknown_crate"],
     },
@@ -122,7 +125,7 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "stop_when": "heavy roam (T≈853) horizon; do not re-land; outlier must not flip suite median",
         "refuse_if": [
             "blank world_id",
-            "land budget_tokens<3600",
+            "land budget_tokens<3656",
             "roam focus=directory",
         ],
         "j_hat": _OPT_J["heavy_roam_explore"],
@@ -133,7 +136,7 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "steps": ["INIT", "NAV", "LOC", "READ", "DONE"],
         "stop_when": "probe k=1 corridor; full_dest_dump=false; evolve not re-land",
         "refuse_if": [
-            "land budget_tokens<3600",
+            "land budget_tokens<3656",
             "roam focus=directory",
             "blank world_id",
         ],
@@ -256,7 +259,7 @@ _PLAYBOOKS: list[dict[str, Any]] = [
             "double-count hub ids / fake meets_floor",
             "ignore overload abort",
             "blank world_id",
-            "land budget_tokens<3600",
+            "land budget_tokens<3656",
         ],
         "j_hat": 2800.0,
     },
@@ -1088,6 +1091,24 @@ def select_playbook(
     return select_with_q_tiebreak(matching, root=root, state_flags=flags)
 
 
+def _land_pack_call(wid: str) -> dict[str, Any]:
+    return {
+        "tool": "pack_context",
+        "arguments": {
+            "mode": "land",
+            "budget_tokens": LAND_HUB_FLOOR_TOKENS,
+            "world_id": wid,
+        },
+    }
+
+
+def _roam_pack_call(wid: str, focus: str) -> dict[str, Any]:
+    return {
+        "tool": "pack_context",
+        "arguments": {"mode": "roam", "world_id": wid, "focus": [focus]},
+    }
+
+
 def _emit_calls(
     pb: dict[str, Any],
     path: str | None,
@@ -1152,42 +1173,19 @@ def _emit_calls(
         )
         return calls
     if pid == "explore_unknown_crate":
-        return [
-            {
-                "tool": "pack_context",
-                "arguments": {
-                    "mode": "land",
-                    "budget_tokens": 3600,
-                    "world_id": wid,
-                },
-            },
-            {
-                "tool": "pack_context",
-                "arguments": {
-                    "mode": "roam",
-                    "world_id": wid,
-                    "focus": ["<source_FILE_not_directory>"],
-                },
-            },
-        ]
+        # AGENT-3732: never land-then-roam the WORLD-4005 PEG.
+        if path and _is_source_path_token(path) and not (name or "").strip():
+            return [
+                {
+                    "tool": "pack_context",
+                    "arguments": {"mode": "comprehend", "path": path},
+                }
+            ]
+        return [_land_pack_call(wid)]
     if pid == "heavy_roam_explore":
         return [
-            {
-                "tool": "pack_context",
-                "arguments": {
-                    "mode": "land",
-                    "budget_tokens": 3600,
-                    "world_id": wid,
-                },
-            },
-            {
-                "tool": "pack_context",
-                "arguments": {
-                    "mode": "roam",
-                    "world_id": wid,
-                    "focus": ["crates/symbotree-daemon/src/world.rs"],
-                },
-            },
+            _land_pack_call(wid),
+            _roam_pack_call(wid, "crates/symbotree-daemon/src/world.rs"),
         ]
     if pid == "sast_known_file":
         p = path or "<known_file.rs>"
@@ -1202,14 +1200,7 @@ def _emit_calls(
         ]
     if pid == "world_navigate":
         return [
-            {
-                "tool": "pack_context",
-                "arguments": {
-                    "mode": "land",
-                    "budget_tokens": 3600,
-                    "world_id": wid,
-                },
-            },
+            _land_pack_call(wid),
             {
                 "tool": "pack_context",
                 "arguments": {
@@ -1385,16 +1376,7 @@ def _emit_calls(
             },
         ]
     if pid == "scheduled_e_infinity_soak":
-        calls: list[dict[str, Any]] = [
-            {
-                "tool": "pack_context",
-                "arguments": {
-                    "mode": "land",
-                    "budget_tokens": 3600,
-                    "world_id": wid,
-                },
-            }
-        ]
+        calls: list[dict[str, Any]] = [_land_pack_call(wid)]
         for _ in range(7):
             calls.append(
                 {
@@ -1561,6 +1543,43 @@ def _comprehend_hub_file(
     if isinstance(wid, str) and wid.strip():
         args["world_id"] = wid.strip()
     return {"tool": "pack_context", "arguments": args}
+
+
+def _continuation_world_id(last: dict[str, Any], world_id: str | None) -> str:
+    wid = last.get("world_id")
+    if not (isinstance(wid, str) and wid.strip()):
+        wid = world_id
+    if isinstance(wid, str) and wid.strip():
+        return wid.strip()
+    return "mission-3702"
+
+
+def _roam_hub_file(
+    path: str, last: dict[str, Any], world_id: str | None
+) -> dict[str, Any]:
+    return _roam_pack_call(_continuation_world_id(last, world_id), path)
+
+
+def _roam_focus_unbound(call: dict[str, Any]) -> bool:
+    if _call_mode(call) != "roam":
+        return False
+    args = call.get("arguments") or {}
+    if _focus_is_soak(args):
+        return False
+    focus = args.get("focus")
+    if not isinstance(focus, list) or not focus:
+        return True
+    return all(
+        not (isinstance(v, str) and _source_file_token(v)) for v in focus
+    )
+
+
+def _land_zero_hubs_hint() -> dict[str, Any]:
+    return {
+        "action": "name_source_FILE_or_raise_land_budget",
+        "note": "AGENT-3732: land yielded 0 hubs; never roam <source_FILE_not_directory>. Bind a source FILE or recompile land with budget_tokens >= 3656.",
+        "budget_tokens": LAND_HUB_FLOOR_TOKENS,
+    }
 
 
 def _bind_placeholders(call: dict[str, Any], last: dict[str, Any]) -> dict[str, Any]:
@@ -1898,6 +1917,33 @@ def _compile_continuation(
         )
         if idx is not None:
             if idx + 1 >= len(planned):
+                if _call_mode(prev) == "land":
+                    file = _hub_file_from_reply(last_reply)
+                    if file:
+                        return same_or_emit(
+                            _roam_hub_file(file, last_reply, world_id),
+                            "advance",
+                            {
+                                "action": "follow_next_calls_in_order",
+                                "note": "AGENT-3732: land hub identified → pack_context mode=roam on source FILE. Never roam a directory PEG.",
+                            },
+                        )
+                    if path and _is_source_path_token(path):
+                        return same_or_emit(
+                            _comprehend_hub_file(path, last_reply, world_id),
+                            "advance",
+                            {
+                                "action": "follow_next_calls_in_order",
+                                "note": "AGENT-3732: land yielded 0 hubs; skip PEG roam and comprehend the bound FILE.",
+                            },
+                        )
+                    return finish(
+                        [],
+                        "continuation_unavailable",
+                        False,
+                        "continuation_unavailable",
+                        _land_zero_hubs_hint(),
+                    )
                 # Playbook lists land+roam; body_steps still include READ.
                 if _call_mode(prev) == "roam":
                     file = _hub_file_from_reply(last_reply)
@@ -1935,6 +1981,23 @@ def _compile_continuation(
                     {"action": "stop", "note": "AGENT-3717: playbook exhausted."},
                 )
             nxt = _bind_placeholders(planned[idx + 1], last_reply)
+            if _roam_focus_unbound(nxt):
+                if path and _is_source_path_token(path):
+                    return same_or_emit(
+                        _comprehend_hub_file(path, last_reply, world_id),
+                        "advance",
+                        {
+                            "action": "follow_next_calls_in_order",
+                            "note": "AGENT-3732: roam focus still a PEG; comprehend the bound FILE instead.",
+                        },
+                    )
+                return finish(
+                    [],
+                    "continuation_unavailable",
+                    False,
+                    "continuation_unavailable",
+                    _land_zero_hubs_hint(),
+                )
             if _call_mode(nxt) == "edit":
                 if _edit_unbound(nxt):
                     miss = _named_miss_comprehend(last_reply)
@@ -1969,6 +2032,41 @@ def _compile_continuation(
                     "action": "follow_next_calls_in_order",
                     "note": "AGENT-3718: next unique playbook call (not an edit bind).",
                 },
+            )
+
+    if prev:
+        if _call_mode(prev) == "roam":
+            file = _hub_file_from_reply(last_reply)
+            if not file:
+                foc = (prev.get("arguments") or {}).get("focus")
+                if isinstance(foc, list) and foc and isinstance(foc[0], str):
+                    file = _source_file_token(foc[0])
+            if file:
+                return same_or_emit(
+                    _comprehend_hub_file(file, last_reply, world_id),
+                    "advance",
+                    {
+                        "action": "follow_next_calls_in_order",
+                        "note": "AGENT-3718: roam hub identified → pack_context mode=comprehend (READ). Do not re-land.",
+                    },
+                )
+        if _call_mode(prev) == "land":
+            file = _hub_file_from_reply(last_reply)
+            if file:
+                return same_or_emit(
+                    _roam_hub_file(file, last_reply, world_id),
+                    "advance",
+                    {
+                        "action": "follow_next_calls_in_order",
+                        "note": "AGENT-3732: land hub identified → pack_context mode=roam on source FILE. Never roam a directory PEG.",
+                    },
+                )
+            return finish(
+                [],
+                "continuation_unavailable",
+                False,
+                "continuation_unavailable",
+                _land_zero_hubs_hint(),
             )
 
     return finish(
@@ -2222,7 +2320,25 @@ def _bind_peg_focus(calls: list[dict[str, Any]], file: str) -> bool:
         if _is_placeholder_focus(cur):
             args["focus"] = [file]
         return True
-    return False
+    land = next(
+        (
+            c
+            for c in calls
+            if c.get("tool") == "pack_context"
+            and (c.get("arguments") or {}).get("mode") == "land"
+        ),
+        None,
+    )
+    if land is None:
+        return False
+    wid = (land.get("arguments") or {}).get("world_id") or "mission-3702"
+    calls.append(
+        {
+            "tool": "pack_context",
+            "arguments": {"mode": "roam", "world_id": wid, "focus": [file]},
+        }
+    )
+    return True
 
 
 def _write_targets(calls: list[dict[str, Any]]) -> list[str]:
@@ -2511,7 +2627,7 @@ def run_scripted_eval() -> dict[str, Any]:
             "goal": "explore unknown crate atlas",
             "expect_playbook": "explore_unknown_crate",
             "expect_first": "pack_context",
-            "expect_seq": ["pack_context", "pack_context"],
+            "expect_seq": ["pack_context"],
             "no_land": False,
         },
         {
@@ -2571,7 +2687,7 @@ def run_scripted_eval() -> dict[str, Any]:
             "goal": "How does the mission compiler SelectPlaybook work",
             "expect_playbook": "explore_unknown_crate",
             "expect_first": "pack_context",
-            "expect_seq": ["pack_context", "pack_context"],
+            "expect_seq": ["pack_context"],
             "no_land": False,
         },
         {
