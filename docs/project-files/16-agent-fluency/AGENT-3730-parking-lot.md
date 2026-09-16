@@ -41,4 +41,4 @@ Ship order: 3731 → 3732 → 3733 → 3734 → 3735.
 
 ## D. External research (WORLD-4010) — not Phase 56
 
-ECC (affaan-m/ECC) instincts that auto-write PLAYBOOKS, the 68-agent zoo, markdown memory vaults, AgentShield-as-npm, and Graphify new MCP tools (`query_graph`, `god_nodes`, `explain`) stay **refused** here. Cross-file EXTRACTED/INFERRED edges, symbol travel, evolve `edge_delta`, PromptIR connect→travel, and phase-boundary compact hints are sketched as WORLD-4011..4014 / AGENT-3740..3742 in [`../14-world/WORLD-4010-ecc-graphify-research.md`](../14-world/WORLD-4010-ecc-graphify-research.md). Q-gated playbook pins (ecc2 harness-eval shape) stay parked on AGENT-3711.
+ECC (affaan-m/ECC) instincts that auto-write PLAYBOOKS, the 68-agent zoo, markdown memory vaults, AgentShield-as-npm, and Graphify new MCP tools (`query_graph`, `god_nodes`, `explain`) stay **refused** here. Next implementer: paste [`../14-world/WORLD-4010-agent-prompt-pack.md`](../14-world/WORLD-4010-agent-prompt-pack.md) (WORLD-4011 only). Q-gated playbook pins (ecc2 harness-eval shape) stay parked on AGENT-3711.
