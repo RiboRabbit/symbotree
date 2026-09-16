@@ -34,8 +34,8 @@ def test_fluency_ops_charter_gate():
     assert result["next_open_53"] is None
     assert result["next_open_54"] is None
     assert result["next_open_55"] is None
-    assert result["next_open_56"] == FIRST
-    assert result["next_open_global"] == FIRST
+    assert result["next_open_56"] == "AGENT-3732"
+    assert result["next_open_global"] == "AGENT-3732"
     assert result["claim_bound"] == CLAIM_BOUND
 
 
@@ -52,8 +52,9 @@ def test_phase_56_catalog_shape():
     assert catalog.next_open(53) is None
     assert catalog.next_open(54) is None
     assert catalog.next_open(55) is None
-    assert catalog.next_open(PHASE).id == FIRST
-    assert catalog.next_open().id == FIRST
+    assert catalog.next_open(PHASE).id == "AGENT-3732"
+    assert catalog.next_open().id == "AGENT-3732"
+    assert catalog.get("AGENT-3731").is_done is True
     assert catalog.get("CACHE-4405").is_parked
     assert catalog.get("CACHE-4502").is_parked
     assert catalog.get("CACHE-4506") is None
@@ -67,6 +68,6 @@ def test_fluency_ops_evidence_roundtrip():
     assert path.is_file()
     text = path.read_text(encoding="utf-8")
     assert "AGENT-3730" in text
-    assert FIRST in text
+    assert "AGENT-3732" in text
     assert '"ok": true' in text
     assert CLAIM_BOUND in text
