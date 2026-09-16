@@ -1,6 +1,6 @@
 # CACHE-4402 | order_insensitive_near_match
 
-**Status:** chartered (pending)  
+**Status:** implemented  
 **Epic:** CACHE-4400  
 **Catechism name:** `order_insensitive_near_match`  
 **Park id:** PARK-H-1  
@@ -42,6 +42,10 @@ When exact 4303 reuse misses because **sibling order** (or other ordered-but-Int
 
 `crates/symbotree-daemon/src/parse_epoch.rs`, quotient signature helper as reused from COGARCH-3509 land path — **do not** fork a third signature.
 
+## Local CI (2026-09-16, session unset)
+
+CircleCI-parity on this machine: bootstrap ×2, ruff, pytest unit 719/18, `cargo fmt --all --check`, clippy `-D warnings` (`SIGMA_WEIGHTS_LOAD=0`), `cargo test --workspace`, KERNEL-4203 public-edge (5 tests + `nm==0`), differential SAST vs `origin/main` (`finding_count=0 blocking=0`), MCP `run_sast_scan` `failures=0` `mcp_tools_new=0`. Public `autonomy-edge` allowlist diff vs main is empty. Cloud CI was not dispatched.
+
 ## Next
 
-CACHE-4404 `near_reuse_honesty` stamps the wire field. Do not ship 4402 without 4404 in the same or immediately following PR.
+CACHE-4404 `near_reuse_honesty` is implemented in the same PR. Next open is CACHE-4403 optional vault-wrap.

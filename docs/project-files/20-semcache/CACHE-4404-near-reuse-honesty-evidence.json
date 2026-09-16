@@ -1,0 +1,56 @@
+{
+  "ticket": "CACHE-4404",
+  "epic": "CACHE-4400",
+  "status": "implemented",
+  "catechism_name": "near_reuse_honesty",
+  "park_id": "PARK-H-2",
+  "mcp_tools_new": 0,
+  "claim_bound": "near_neq_hit_neq_surgery_address",
+  "acceptance": {
+    "values": ["hit", "miss", "near"],
+    "exact_hit_stays_hit": true,
+    "reorder_stamps_near": true,
+    "touch_stays_miss": true,
+    "surgery_ignores_near_signature": true,
+    "no_error_id_21": true,
+    "error_id_cap": 20,
+    "phase_52_next_open": null,
+    "phase_53_next_open": null,
+    "next_open_54": "CACHE-4403",
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/parse_epoch.rs",
+    "stamp": "stamp_session_pack_reuse(SessionPackReuseKind)",
+    "near_classifier": "same 3509 signature + different root H_node + different 4205 digest",
+    "surgery": "execute_ast_surgery still mints BoundPath from exact H_node+node_id"
+  },
+  "ponytail": {
+    "ceiling": "third enum value on existing honesty field; no new MCP tool",
+    "upgrade": "CACHE-4403 optional vault-wrap"
+  },
+  "next": "CACHE-4403",
+  "verified": {
+    "lib_tests": [
+      "parse_epoch::tests::cache_4404_stamp_near_is_not_hit",
+      "platform::pack_context_tests::cache_4402_4404_reorder_is_near_not_hit_surgery_refuses_stale_root"
+    ],
+    "sigma_weights_load": 0,
+    "local_ci": {
+      "when": "2026-09-16T07:40:55Z",
+      "branch": "cursor/cache-4402-near-match-honesty-56f3",
+      "implementation_tip": "3b18725",
+      "bootstrap_x2": "pass",
+      "ruff": "pass",
+      "pytest_unit": "719 passed, 18 deselected",
+      "cargo_fmt": "pass",
+      "clippy_d_warnings": "pass",
+      "cargo_test_workspace": "pass",
+      "kernel_4203_public_edge": "pass (5 tests + nm mutator count 0)",
+      "differential_sast": "finding_count=0 blocking=0 failed=0",
+      "mcp_run_sast_scan": "failures=0 mcp_tools_new=0",
+      "allowlist_diff_vs_main_lines": 0,
+      "cloud_ci_dispatched": false
+    }
+  }
+}

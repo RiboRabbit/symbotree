@@ -1,0 +1,65 @@
+{
+  "ticket": "CACHE-4402",
+  "epic": "CACHE-4400",
+  "status": "implemented",
+  "catechism_name": "order_insensitive_near_match",
+  "park_id": "PARK-H-1",
+  "mcp_tools_new": 0,
+  "claim_bound": "order_insensitive_near_match_retrieval_index_not_nodes_hash",
+  "acceptance": {
+    "exact_4303_hit_unchanged": true,
+    "reorder_not_hit": true,
+    "near_index_uses_3509_archetype_key": true,
+    "no_nodes_hash_write": true,
+    "no_lsh_crate": true,
+    "error_id_cap": 20,
+    "phase_52_next_open": null,
+    "phase_53_next_open": null,
+    "next_open_54": "CACHE-4403",
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/parse_epoch.rs",
+    "hooks": [
+      "pack_file_at_threshold",
+      "pack_context_comprehend"
+    ],
+    "exact_key": "4205 content digest || cutoff || schema",
+    "near_key": "3509 archetype_key prefix || cutoff || schema || path",
+    "near_value": "digest_id + root_h_node (not H_node identity)",
+    "hash_algorithm": "sha256",
+    "signature_helper": "quotient::archetype_key"
+  },
+  "ponytail": {
+    "ceiling": "in-process sidecar HashMap cap 256; first-writer-wins; path isolates parallel tests",
+    "upgrade": "CACHE-4403 optional SecretVault wrap of session-pack payloads"
+  },
+  "next": "CACHE-4403",
+  "verified": {
+    "lib_tests": [
+      "parse_epoch::tests::cache_4402_near_index_is_signature_not_nodes_hash",
+      "parse_epoch::tests::ctxpack_4303_same_bytes_is_hit",
+      "platform::pack_context_tests::cache_4402_4404_reorder_is_near_not_hit_surgery_refuses_stale_root",
+      "platform::pack_context_tests::ctxpack_4303_session_pack_reuse_hit_and_touch_miss"
+    ],
+    "sigma_weights_load": 0,
+    "local_ci": {
+      "when": "2026-09-16T07:40:55Z",
+      "branch": "cursor/cache-4402-near-match-honesty-56f3",
+      "implementation_tip": "3b18725",
+      "bootstrap_x2": "pass",
+      "ruff": "pass",
+      "pytest_unit": "719 passed, 18 deselected",
+      "cargo_fmt": "pass",
+      "clippy_d_warnings": "pass",
+      "cargo_test_workspace": "pass",
+      "daemon_lib": "561 passed",
+      "kernel_4201_4205": "pass",
+      "kernel_4203_public_edge": "pass (5 tests + nm mutator count 0)",
+      "differential_sast": "finding_count=0 blocking=0 failed=0",
+      "mcp_run_sast_scan": "failures=0 mcp_tools_new=0",
+      "allowlist_diff_vs_main_lines": 0,
+      "cloud_ci_dispatched": false
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # CACHE-4404 | near_reuse_honesty
 
-**Status:** chartered (pending)  
+**Status:** implemented  
 **Epic:** CACHE-4400  
 **Catechism name:** `near_reuse_honesty`  
 **Park id:** PARK-H-2  
@@ -36,6 +36,10 @@ Make near-match **visible and non-substitutable**. Exact reuse keeps `session_pa
 3. 4303 evidence soaks stay green (`hit` on identical digest‖cutoff‖schema).  
 4. `mcp_tools_new=0`.
 
+## Local CI (2026-09-16, session unset)
+
+Same soak as CACHE-4402: workspace tests green including KERNEL-4201..4205; public-edge `nm` mutator count 0; differential SAST blocking=0; MCP SAST failures=0. Cloud CI was not dispatched.
+
 ## Next
 
-CACHE-4403 optional vault-wrap. 4404 may merge with 4402 if the stamp is smaller than a second PR; catalog order still 4402 then 4404.
+CACHE-4403 optional vault-wrap. Catalog `next_open(54)` is CACHE-4403.
