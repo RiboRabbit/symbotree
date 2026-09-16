@@ -1,5 +1,5 @@
 {
-  "claim_bound": "semcache_ok iff phase_52 empty and phase_53 next_open empty after CTXPACK-4305 and phase_54 has CACHE-4400 plus exactly five children and 4401/4402/4404/4403 are implemented and CACHE-4405 stays parked and next_open(54) is empty after 4403 and global next_open is CACHE-4501 and successor prefix allows CACHE-44/CACHE-45 and no aes-gcm and mcp_tools_new=0",
+  "claim_bound": "semcache_ok iff phase_52 empty and phase_53 next_open empty after CTXPACK-4305 and phase_54 has CACHE-4400 plus exactly five children and 4401/4402/4404/4403 are implemented and CACHE-4405 stays parked and next_open(54) is empty after 4403 and global next_open is CACHE-4501 while that ticket needs work, else CACHE-4502 on gate_pass or empty stop at the meter, and successor prefix allows CACHE-44/CACHE-45 and no aes-gcm and mcp_tools_new=0",
   "epic": "CACHE-4400",
   "error_id_cap": 20,
   "errors": [],
@@ -13,7 +13,7 @@
   "next_open_52": null,
   "next_open_53": null,
   "next_open_54": null,
-  "next_open_global": "CACHE-4501",
+  "next_open_global": null,
   "ok": true,
   "pending_children": [],
   "phase": 54,

@@ -1,6 +1,6 @@
 # CACHE-4503 | exact_only_serve
 
-**Status:** chartered (pending) — blocked on 4502  
+**Status:** chartered (**parked**) — blocked on 4502  
 **Epic:** CACHE-4500  
 **Catechism name:** `exact_only_serve`  
 **mcp_tools_new:** 0

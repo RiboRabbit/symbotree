@@ -4,8 +4,10 @@ Phase 52 KERNEL physics and Phase 53 habit five stay on their rails.
 Exactly five Phase-54 children. No AES-GCM. No new MCP tool.
 Successor prefix: CACHE-44. After CTXPACK-4305, global next_open follows
 remaining Phase-54 shippable kids (4402→4404→4403). CACHE-4405 stays
-parked (not next_open). After 4403, global next_open is CACHE-4501.
-Do not implement CACHE-4501 from this validator.
+parked (not next_open). After 4403, global next_open is CACHE-4501 while
+that ticket needs work. After 4501 ships with gate_pass=false, 4502–4505
+are parked and global next_open is empty (stop at the meter).
+Do not implement CACHE-4502 from this validator.
 """
 
 from __future__ import annotations
@@ -72,6 +74,7 @@ BANNED_TOOL_NAMES = (
     "semantic_search",
     "fuzzy_cache",
     "embed_context",
+    "retrieve_completion",
 )
 FIRST_PARTY_MANIFEST_GLOBS = (
     "Cargo.toml",
@@ -244,13 +247,27 @@ def verify_semcache(
                 errors.append(f"next_open_54_must_be_empty_after_4403:{got_next}")
             if global_id == "CACHE-4405":
                 errors.append("parked_CACHE-4405_must_not_be_next_open")
-            if global_id != PHASE55_NEXT:
-                errors.append(
-                    f"next_open_global_must_be_{PHASE55_NEXT}_after_4403:{global_id}"
-                )
             t4501 = catalog.get(PHASE55_NEXT)
-            if t4501 is None or not t4501.needs_work:
-                errors.append("CACHE-4501_must_stay_pending_not_stolen")
+            t4502 = catalog.get("CACHE-4502")
+            if t4501 is None:
+                errors.append("CACHE-4501_missing")
+            elif t4501.needs_work:
+                if global_id != PHASE55_NEXT:
+                    errors.append(
+                        f"next_open_global_must_be_{PHASE55_NEXT}_after_4403:{global_id}"
+                    )
+            elif t4502 is not None and t4502.needs_work:
+                if global_id != "CACHE-4502":
+                    errors.append(
+                        f"next_open_global_must_be_CACHE-4502_on_gate_pass:{global_id}"
+                    )
+            else:
+                if global_id is not None:
+                    errors.append(
+                        f"next_open_global_must_be_empty_after_4501_stop:{global_id}"
+                    )
+                if t4502 is not None and not t4502.is_parked:
+                    errors.append("CACHE-4502_must_stay_parked_when_gate_pass_false")
     elif global_id != "CTXPACK-4305":
         errors.append(f"next_open_global_stolen:{global_id}")
     if not is_allowed_successor_next_open(global_id):
@@ -291,8 +308,9 @@ def verify_semcache(
             "CTXPACK-4305 and phase_54 has CACHE-4400 plus exactly five children "
             "and 4401/4402/4404/4403 are implemented and CACHE-4405 stays parked "
             "and next_open(54) is empty after 4403 and global next_open is "
-            "CACHE-4501 and successor prefix allows CACHE-44/CACHE-45 and no "
-            "aes-gcm and mcp_tools_new=0"
+            "CACHE-4501 while that ticket needs work, else CACHE-4502 on "
+            "gate_pass or empty stop at the meter, and successor prefix allows "
+            "CACHE-44/CACHE-45 and no aes-gcm and mcp_tools_new=0"
         ),
     }
 

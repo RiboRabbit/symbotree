@@ -34,6 +34,11 @@
 //! this ledger is process-local `Mutex<HashMap>` with no spill file.
 //! SecretVault ChaCha20-Poly1305 wraps pack bytes only if they persist
 //! on disk. Do not encrypt AstCache `.sqlite`. No AES-GCM.
+//! CACHE-4501 `ghost_completion_meter` is a **separate** in-process key set:
+//! `H(code_digest ‖ prompt_digest ‖ model_id ‖ policy_id)` with KERNEL-4205
+//! `digest_id` as the code component. It logs would-be hit/miss and serves
+//! nothing (`ghost_applied=0`). Never writes ciphertext. Never mixes with
+//! STREAM / `session_pack` / near-reuse tables.
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -98,6 +103,19 @@ pub const CACHE_4404_CLAIM_BOUND: &str = "near_neq_hit_neq_surgery_address";
 pub const CACHE_4403_TICKET: &str = "CACHE-4403";
 /// Honesty: wrap skipped while session packs stay RAM-only (no spill).
 pub const CACHE_4403_CLAIM_BOUND: &str = "not_applicable_in_memory";
+
+/// CACHE-4501 / ghost_completion_meter catalog id.
+pub const CACHE_4501_TICKET: &str = "CACHE-4501";
+/// Honesty: the meter never replays intents or ciphertext.
+pub const CACHE_4501_CLAIM_BOUND: &str = "ghost serves nothing";
+/// Named promote threshold (n). Below this, `gate_pass` stays false.
+pub const CACHE_4501_PROMOTE_MIN_N: u64 = 50;
+/// Named promote threshold (would-hit rate). Below this, stop at the meter.
+pub const CACHE_4501_PROMOTE_MIN_WOULD_HIT_RATE: f64 = 0.25;
+/// Private-plane default model id for production surgery stamps.
+pub const GHOST_DEFAULT_MODEL_ID: &str = "private-plane";
+/// Private-plane default policy id for production surgery stamps.
+pub const GHOST_DEFAULT_POLICY_ID: &str = "private-plane";
 
 /// CTXPACK-4303 / CACHE-4404 wire values. Exact reuse stays `hit`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -968,13 +986,166 @@ pub fn store_near_session_pack(
     });
 }
 
+/// Composite completion-cache key. Code component is KERNEL-4205 `digest_id`.
+pub fn ghost_completion_key(
+    code_digest: &str,
+    prompt_digest: &str,
+    model_id: &str,
+    policy_id: &str,
+) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(code_digest.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(prompt_digest.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(model_id.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(policy_id.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+/// Canonical prompt digest for an `execute_ast_surgery` turn (not STREAM).
+pub fn surgery_ghost_prompt_digest(
+    target_name: &str,
+    replacement_kind: &str,
+    hash: Option<&str>,
+    node_id: Option<u64>,
+) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(b"execute_ast_surgery\0");
+    hasher.update(target_name.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(replacement_kind.as_bytes());
+    hasher.update(b"\0");
+    hasher.update(hash.unwrap_or("").as_bytes());
+    hasher.update(b"\0");
+    if let Some(id) = node_id {
+        hasher.update(id.to_le_bytes());
+    }
+    hex::encode(hasher.finalize())
+}
+
+/// One ghost-meter observation. `applied` is always 0 from this path.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GhostMeterSample {
+    pub would_hit: bool,
+    pub n: u64,
+    pub would_hit_rate: f64,
+    pub model_id: String,
+    pub policy_id: String,
+    pub applied: u32,
+    pub key: String,
+}
+
+#[derive(Debug, Clone, Default)]
+struct GhostCohort {
+    seen: HashSet<String>,
+    n: u64,
+    hits: u64,
+}
+
+fn ghost_ledger() -> &'static Mutex<HashMap<(String, String), GhostCohort>> {
+    static LEDGER: OnceLock<Mutex<HashMap<(String, String), GhostCohort>>> = OnceLock::new();
+    LEDGER.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Log a would-be completion-cache lookup. Serve nothing. Never ciphertext.
+pub fn observe_ghost_completion(
+    code_digest: &str,
+    prompt_digest: &str,
+    model_id: &str,
+    policy_id: &str,
+) -> GhostMeterSample {
+    let key = ghost_completion_key(code_digest, prompt_digest, model_id, policy_id);
+    let cohort_key = (model_id.to_string(), policy_id.to_string());
+    let mut g = ghost_ledger()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if g.len() >= LEDGER_CAP && !g.contains_key(&cohort_key) {
+        g.clear();
+    }
+    let cohort = g.entry(cohort_key).or_default();
+    if cohort.seen.len() >= LEDGER_CAP && !cohort.seen.contains(&key) {
+        cohort.seen.clear();
+    }
+    let would_hit = cohort.seen.contains(&key);
+    cohort.n = cohort.n.saturating_add(1);
+    if would_hit {
+        cohort.hits = cohort.hits.saturating_add(1);
+    } else {
+        cohort.seen.insert(key.clone());
+    }
+    let n = cohort.n;
+    let hits = cohort.hits;
+    let would_hit_rate = if n == 0 { 0.0 } else { hits as f64 / n as f64 };
+    GhostMeterSample {
+        would_hit,
+        n,
+        would_hit_rate,
+        model_id: model_id.to_string(),
+        policy_id: policy_id.to_string(),
+        applied: 0,
+        key,
+    }
+}
+
+/// Named promote rule. Default is stop (`false`) unless both floors clear.
+pub fn ghost_gate_pass(n: u64, would_hit_rate: f64) -> bool {
+    n >= CACHE_4501_PROMOTE_MIN_N && would_hit_rate >= CACHE_4501_PROMOTE_MIN_WOULD_HIT_RATE
+}
+
+/// Stamp ghost honesty. Never writes `applied` (surgery owns that field).
+pub fn stamp_ghost_completion(payload: &mut Value, sample: &GhostMeterSample) {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert(
+            "ghost_completion".into(),
+            json!({
+                "would_hit": sample.would_hit,
+                "would_hit_rate": sample.would_hit_rate,
+                "n": sample.n,
+                "model_id": sample.model_id,
+                "policy_id": sample.policy_id,
+                "applied": 0,
+                "ticket": CACHE_4501_TICKET,
+                "claim_bound": CACHE_4501_CLAIM_BOUND,
+            }),
+        );
+        obj.insert("would_hit_rate".into(), json!(sample.would_hit_rate));
+        obj.insert("n".into(), json!(sample.n));
+        obj.insert("model_id".into(), json!(sample.model_id));
+        obj.insert("policy_id".into(), json!(sample.policy_id));
+        obj.insert("ghost_applied".into(), json!(0));
+        obj.insert("ghost_completion_ticket".into(), json!(CACHE_4501_TICKET));
+        obj.insert(
+            "ghost_completion_claim_bound".into(),
+            json!(CACHE_4501_CLAIM_BOUND),
+        );
+    }
+}
+
+/// Private-plane surgery hook: KERNEL-4205 `digest_id` is the code component.
+pub fn stamp_ghost_completion_from_digest(payload: &mut Value, prompt_digest: &str) {
+    let code_digest = payload
+        .get("digest_id")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let sample = observe_ghost_completion(
+        &code_digest,
+        prompt_digest,
+        GHOST_DEFAULT_MODEL_ID,
+        GHOST_DEFAULT_POLICY_ID,
+    );
+    stamp_ghost_completion(payload, &sample);
+}
+
 /// Test isolation: drop the BoundPath epoch path set.
 ///
 /// Ponytail: do **not** clear parse / get_session / first_tool / pack-reuse
-/// / near-reuse maps. Parallel 4201/4205/4301/4303/4402 tests share this
-/// process; a full wipe drops in-flight `parse_count` and reuse hits. Those
-/// maps isolate on unique keys. Upgrade = per-test ledger if a weekly KPI
-/// goes yellow.
+/// / near-reuse / ghost-completion maps. Parallel 4201/4205/4301/4303/4402
+/// /4501 tests share this process; a full wipe drops in-flight `parse_count`
+/// and reuse hits. Those maps isolate on unique keys. Upgrade = per-test
+/// ledger if a weekly KPI goes yellow.
 pub fn reset_parse_epoch_ledger() {
     // No-op. Callers remain for 4201/4202 soaks; maps isolate on unique keys.
 }
@@ -1518,5 +1689,119 @@ mod tests {
             crate::structured_refuse::canonical_error_id("capability_denied"),
             Some(crate::structured_refuse::ErrorId::CapabilityDenied)
         );
+    }
+
+    #[test]
+    fn cache_4501_ghost_meter_serves_nothing_and_gate_stays_closed() {
+        let model = unique_session("cache-4501-model");
+        let policy = unique_session("cache-4501-policy");
+        // KERNEL-4205 digest_ids from this private-plane session (query + pack).
+        let code_a = "9d2f1f919270d01b87ab42f81c1e993ab10a025f471edcf19ef18a56d379b034";
+        let code_b = "1c8d8388fd50583cab0b8e3111d73c35ee799977c62fa93050deba5d54f0d57b";
+        let mut hits = 0u64;
+        let mut last = None;
+        // 20 unique first-seens (miss) + 2 keys observed 3× (2 miss + 4 hit).
+        for i in 0..20 {
+            let prompt = format!("prompt-{i}");
+            let code = if i % 2 == 0 { code_a } else { code_b };
+            let sample = observe_ghost_completion(code, &prompt, &model, &policy);
+            assert_eq!(sample.applied, 0, "ghost path must never apply");
+            assert!(!sample.would_hit, "first-seen must miss: {i}");
+            last = Some(sample);
+        }
+        let repeat_prompt = "repeat-prompt";
+        for k in 0..3 {
+            let sample = observe_ghost_completion(code_a, repeat_prompt, &model, &policy);
+            assert_eq!(sample.applied, 0);
+            if k == 0 {
+                assert!(!sample.would_hit);
+            } else {
+                assert!(sample.would_hit);
+                hits += 1;
+            }
+            last = Some(sample);
+        }
+        for k in 0..3 {
+            let sample = observe_ghost_completion(code_b, repeat_prompt, &model, &policy);
+            assert_eq!(sample.applied, 0);
+            if k == 0 {
+                assert!(!sample.would_hit);
+            } else {
+                assert!(sample.would_hit);
+                hits += 1;
+            }
+            last = Some(sample);
+        }
+        let sample = last.expect("soak produced a sample");
+        assert_eq!(sample.n, 26);
+        assert_eq!(hits, 4);
+        let expected_rate = 4.0 / 26.0;
+        assert!(
+            (sample.would_hit_rate - expected_rate).abs() < 1e-12,
+            "would_hit_rate={} expected={expected_rate}",
+            sample.would_hit_rate
+        );
+        assert_eq!(sample.model_id, model);
+        assert_eq!(sample.policy_id, policy);
+        assert_eq!(CACHE_4501_CLAIM_BOUND, "ghost serves nothing");
+        assert!(
+            !ghost_gate_pass(sample.n, sample.would_hit_rate),
+            "n=26 rate≈0.154 must not promote 4502"
+        );
+        assert!(
+            !ghost_gate_pass(CACHE_4501_PROMOTE_MIN_N, 0.24),
+            "named rate floor is exclusive"
+        );
+        assert!(ghost_gate_pass(
+            CACHE_4501_PROMOTE_MIN_N,
+            CACHE_4501_PROMOTE_MIN_WOULD_HIT_RATE
+        ));
+
+        let digest = unique_session("cache-4501-pack");
+        let schema = "symbotree-stream-schema-v1";
+        store_session_pack(&digest, 80.0, schema, dummy_cached_pack("op ghost"));
+        let _ = observe_ghost_completion(&digest, "other-prompt", &model, &policy);
+        let pack = lookup_session_pack(&digest, 80.0, schema).expect("STREAM table untouched");
+        assert_eq!(pack.body, "op ghost");
+
+        let mut payload = json!({"ok": true, "applied": 3, "digest_id": code_a});
+        stamp_ghost_completion(&mut payload, &sample);
+        assert_eq!(
+            payload["applied"], 3,
+            "ghost must not clobber surgery applied"
+        );
+        assert_eq!(payload["ghost_applied"], 0);
+        assert_eq!(payload["ghost_completion"]["applied"], 0);
+        assert_eq!(payload["ghost_completion"]["n"], sample.n);
+        assert_eq!(payload["ghost_completion_ticket"], CACHE_4501_TICKET);
+        assert_eq!(
+            payload["ghost_completion_claim_bound"],
+            CACHE_4501_CLAIM_BOUND
+        );
+        assert_eq!(payload["model_id"], model);
+        assert_eq!(payload["policy_id"], policy);
+        assert_eq!(crate::structured_refuse::ErrorId::ALL.len(), 20);
+    }
+
+    #[test]
+    fn cache_4501_composite_key_changes_with_any_component() {
+        let a = ghost_completion_key("code", "prompt", "model", "policy");
+        let b = ghost_completion_key("codeX", "prompt", "model", "policy");
+        let c = ghost_completion_key("code", "promptX", "model", "policy");
+        let d = ghost_completion_key("code", "prompt", "modelX", "policy");
+        let e = ghost_completion_key("code", "prompt", "model", "policyX");
+        assert_ne!(a, b);
+        assert_ne!(a, c);
+        assert_ne!(a, d);
+        assert_ne!(a, e);
+        assert_eq!(a, ghost_completion_key("code", "prompt", "model", "policy"));
+        let p1 = surgery_ghost_prompt_digest("RawSQLExecution", "parameterized_query", None, None);
+        let p2 = surgery_ghost_prompt_digest(
+            "RawSQLExecution",
+            "parameterized_query",
+            Some("h"),
+            Some(1),
+        );
+        assert_ne!(p1, p2);
     }
 }

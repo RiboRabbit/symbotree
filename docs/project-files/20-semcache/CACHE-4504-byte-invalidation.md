@@ -1,6 +1,6 @@
 # CACHE-4504 | byte_invalidation
 
-**Status:** chartered (pending) — blocked on 4502  
+**Status:** chartered (**parked**) — blocked on 4502  
 **Epic:** CACHE-4500  
 **Catechism name:** `byte_invalidation`  
 **mcp_tools_new:** 0

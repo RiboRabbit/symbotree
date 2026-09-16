@@ -1,6 +1,6 @@
 # CACHE-4505 | no_new_mcp_tool
 
-**Status:** chartered (pending) — blocked on 4502  
+**Status:** chartered (**parked**) — blocked on 4502  
 **Epic:** CACHE-4500  
 **Catechism name:** `no_new_mcp_tool`  
 **mcp_tools_new:** 0

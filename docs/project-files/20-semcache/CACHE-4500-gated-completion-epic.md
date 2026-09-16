@@ -1,6 +1,6 @@
 # CACHE-4500 | Gated completion cache (Phase 55)
 
-**Status:** arrived (charter) — Package **A** locked; 4501 ghost meter pending; 4502–4505 blocked on gate  
+**Status:** arrived (charter) — Package **A** locked; 4501 ghost meter **implemented** (`gate_pass=false`); 4502–4505 parked (stop at the meter is success)  
 **Epic id:** CACHE-4500  
 **Catalog phase:** 55  
 **Parent lineage:** CACHE-4400 (Package A) → **this epic is skip-the-call, not a STREAM-table bolt-on**  
@@ -63,7 +63,7 @@ Ship order vs catalog: global `next_open` stays `CTXPACK-4305`, then `CACHE-4402
 | 4 | CACHE-4504 | `byte_invalidation` | out-of-band MCP/editor write still serves old intents → code-digest miss |
 | 5 | CACHE-4505 | `no_new_mcp_tool` | `retrieve_completion` temptation → replay via existing surgery/decode path |
 
-**4502–4505 do not start** until 4501 evidence names a hit-rate threshold **and** `gate_pass=true`. Default: do not promote.
+**4502–4505 do not start** until 4501 evidence names a hit-rate threshold **and** `gate_pass=true`. 4501 shipped with `gate_pass=false` (n=26, would_hit_rate≈0.1538, floor n≥50 and rate≥0.25). Phase 55 stops at the meter. That is a success: skip-the-call is not justified yet.
 
 ---
 

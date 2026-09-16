@@ -1,0 +1,76 @@
+{
+  "ticket": "CACHE-4501",
+  "epic": "CACHE-4500",
+  "status": "implemented",
+  "catechism_name": "ghost_completion_meter",
+  "mcp_tools_new": 0,
+  "error_id_cap": 20,
+  "claim_bound": "ghost serves nothing",
+  "n": 26,
+  "hits": 4,
+  "would_hit_rate": 0.15384615384615385,
+  "model_id": "cache-4501-soak",
+  "policy_id": "cache-4501-soak",
+  "gate_pass": false,
+  "promote_threshold": {
+    "name": "n>=50 and would_hit_rate>=0.25",
+    "min_n": 50,
+    "min_would_hit_rate": 0.25
+  },
+  "acceptance": {
+    "ghost_applied": 0,
+    "ciphertext_written": false,
+    "mixed_with_session_pack": false,
+    "retrieve_completion_tool": false,
+    "aes_gcm": false,
+    "phase_52_next_open": null,
+    "phase_53_next_open": null,
+    "phase_54_next_open": null,
+    "cache_4405_parked_not_next_open": true,
+    "next_open_55": null,
+    "next_open_global": null,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/parse_epoch.rs",
+    "hook": "crates/symbotree-daemon/src/platform.rs stamp_with_verify_gate",
+    "code_component": "KERNEL-4205 digest_id",
+    "key": "sha256(code_digest || prompt_digest || model_id || policy_id)",
+    "ledger": "OnceLock<Mutex<HashMap<(model_id, policy_id), GhostCohort>>>",
+    "serve": false
+  },
+  "ponytail": {
+    "ceiling": "in-process key set cap 256; no ciphertext; no STREAM mix",
+    "upgrade": "CACHE-4502 only if gate_pass=true and the user asks"
+  },
+  "next": "stop_at_meter",
+  "verified": {
+    "lib_tests": [
+      "parse_epoch::tests::cache_4501_ghost_meter_serves_nothing_and_gate_stays_closed",
+      "parse_epoch::tests::cache_4501_composite_key_changes_with_any_component",
+      "platform::pack_context_tests::cache_4501_ghost_meter_stamps_and_serves_nothing",
+      "parse_epoch::tests::ctxpack_4303_same_bytes_is_hit",
+      "parse_epoch::tests::cache_4404_stamp_near_is_not_hit",
+      "parse_epoch::tests::cache_4403_vault_wrap_not_applicable_in_memory"
+    ],
+    "sigma_weights_load": 0,
+    "local_ci": {
+      "when": "2026-09-16T09:37:23Z",
+      "branch": "cursor/cache-4501-ghost-completion-meter-273f",
+      "implementation_tip": "00ebfcf",
+      "bootstrap_x2": "pass",
+      "ruff": "pass",
+      "pytest_unit": "725 passed, 18 deselected",
+      "cargo_fmt": "pass",
+      "clippy_d_warnings": "pass",
+      "cargo_test_workspace": "pass",
+      "daemon_lib": "565 passed",
+      "kernel_4201_4205": "pass",
+      "kernel_4203_public_edge": "pass (5 tests + nm mutator count 0)",
+      "differential_sast": "finding_count=0 blocking=0 failed=0",
+      "mcp_run_sast_scan": "failures=0 mcp_tools_new=0",
+      "allowlist_diff_vs_main_lines": 0,
+      "cloud_ci_dispatched": false
+    }
+  }
+}
