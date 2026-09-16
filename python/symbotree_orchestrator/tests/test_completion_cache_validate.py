@@ -43,7 +43,9 @@ def test_completion_cache_charter_gate():
     assert result["next_open_global"] == "AGENT-3735"
     assert result["gate_pass"] is False
     assert result["claim_bound"] == CLAIM_BOUND
+    assert result["source"] == "mock"
     assert result["n"] == 26
+    assert result["hits"] == 4
     assert result["would_hit_rate"] < PROMOTE_MIN_WOULD_HIT_RATE
     assert result["n"] < PROMOTE_MIN_N
 
@@ -91,6 +93,7 @@ def test_completion_4501_implemented_gate():
     t = load_catalog(root).get("CACHE-4501")
     assert t is not None and t.is_done
     assert result["gate_pass"] is False
+    assert result["source"] == "mock"
 
 
 def test_completion_cache_evidence_roundtrip():

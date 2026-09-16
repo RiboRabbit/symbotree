@@ -8871,6 +8871,7 @@ mod pack_context_tests {
     #[test]
     fn cache_4501_ghost_meter_stamps_and_serves_nothing() {
         let _session_guard = UnsetWorkspaceSession::enter();
+        let _src = crate::parse_epoch::GhostMeterSourceGuard::enter(false);
         let root = workspace_root();
         let path = root
             .join("samples/intent/raw_sql.c")
@@ -8911,6 +8912,11 @@ mod pack_context_tests {
             first["ghost_completion_claim_bound"], "ghost serves nothing",
             "{first}"
         );
+        assert_eq!(
+            first["ghost_completion"]["source"], "mock",
+            "default meter is mock: {first}"
+        );
+        assert_eq!(first["ghost_completion_source"], "mock", "{first}");
         assert_eq!(first["model_id"], "private-plane", "{first}");
         assert_eq!(first["policy_id"], "private-plane", "{first}");
         assert_eq!(

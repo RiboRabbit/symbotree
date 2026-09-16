@@ -9,6 +9,7 @@
   "n": 26,
   "hits": 4,
   "would_hit_rate": 0.15384615384615385,
+  "source": "mock",
   "model_id": "cache-4501-soak",
   "policy_id": "cache-4501-soak",
   "gate_pass": false,
