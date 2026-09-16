@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
+
 from symbotree_orchestrator.catalog import repo_root_from
 
 ROOT = repo_root_from(Path(__file__))
