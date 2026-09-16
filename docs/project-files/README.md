@@ -72,6 +72,7 @@ artifacts; they are grouped here by role and epic ID.
 48. **SymboDoc documentation claim packing** — claim-addressed docs context (modes on `pack_context`); session accounting dual of CTXPACK; private plane only. **Complete** (`next_open(48)=None`).
 49. **Cite-span honesty + pack-reply journal** — claim-bounded docs cite (`pack_docs_cite`) + session ring of 8 (`since=turn:N`); no new MCP tool/mode. **Complete** (`next_open(49)=None`).
 56. **Operator-complete Fluency** — negated-implement steal, land budget floor, R1b cheap-first, Cloud Agent pack harbor, live-model soak labels (`AGENT-3730`). **Complete** (`next_open(56)=None`). CACHE-4502 stays parked.
+57. **Session pack cite-by-digest** — omit STREAM body on exact `session_pack_reuse=hit` (`CTXPACK-4310`). Hang-off of 4303; not a sixth habit child. **Complete** (`next_open(57)=None`). CACHE-4502 stays parked.
 
 ## 02 — Foundation & DevX
 
@@ -160,6 +161,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-4300-habit-five-epic.md` | `CTXPACK-4300` | Phase 53 Set 1 habit five (not CTXPACK-2700; Phase 52 closed) |
 | `CTXPACK-4301-first-tool-telemetry-notes.md` | `CTXPACK-4301` | PARK-S1-2 first-tool + shadow `would_refuse` — **implemented** |
 | `CTXPACK-4305-use-pack-context-refuse-notes.md` | `CTXPACK-4305` | PARK-S1-4 flag-off refuse aliasing `capability_denied` — **implemented** |
+| `CTXPACK-4310-session-pack-cite-notes.md` | `CTXPACK-4310` | Hang-off of 4303: omit STREAM body on exact hit (cite-by-digest) — **implemented** |
 
 ## 09 — Ephemeral private-plane MCP sessions (TINF)
 

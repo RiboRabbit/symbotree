@@ -7723,3 +7723,30 @@ phases:
           MockBackend stays default. CACHE-4502 stays parked.
           mcp_tools_new=0. next_open(56)=None.
         depends_on: [AGENT-3730, CACHE-4501]
+
+  - id: 57
+    name: Session pack cite-by-digest
+    goal: >
+      On exact session_pack_reuse hit, omit STREAM body and cite the prior
+      pack by digest_id. Hang-off of CTXPACK-4303. Not a sixth Phase-53 habit
+      child. Not AGENT-3736. CACHE-4502 stays parked. mcp_tools_new=0.
+      Public autonomy-edge unchanged. ErrorId cap=20.
+    tickets:
+      - id: CTXPACK-4310
+        title: session_pack_cite (omit STREAM body on hit; cite-by-digest)
+        epic: CTXPACK-4310
+        priority: 281
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-4310-session-pack-cite-notes.md,
+            docs/project-files/08-ctxpack/CTXPACK-4310-session-pack-cite-evidence.json,
+            crates/symbotree-daemon/src/platform.rs,
+            .cursor/rules/symbotree-pack-context.mdc,
+            .cursor/rules/fluency.mdc,
+          ]
+        notes: >
+          IMPLEMENTED. Exact 4303 hit omits files[].body and stamps
+          body_cited. Near/miss/edit keep body. Reuse key unchanged.
+          next_open(53/56/57)=None. CACHE-4502 parked. mcp_tools_new=0.
+        depends_on: [CTXPACK-4303]

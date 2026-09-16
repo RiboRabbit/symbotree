@@ -37,4 +37,4 @@ Upgrade = CTXPACK-4304 `would_have_raw_tokens` (one monotone integer).
 
 ## Next
 
-CTXPACK-4304 `would_have_raw_tokens` is the successor (one monotone integer). Do not implement 4305 here.
+CTXPACK-4304 `would_have_raw_tokens` shipped. Hang-off CTXPACK-4310 `session_pack_cite` omits STREAM body on exact hit (cite-by-digest). Not a sixth habit child.
