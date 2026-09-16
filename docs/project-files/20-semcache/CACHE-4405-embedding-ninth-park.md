@@ -1,6 +1,6 @@
 # CACHE-4405 | embedding_ninth_park
 
-**Status:** chartered (pending, parked / flag-off)  
+**Status:** parked (flag-off; not `next_open`)  
 **Epic:** CACHE-4400  
 **Catechism name:** `embedding_ninth_park`  
 **Park id:** PARK-E-1  

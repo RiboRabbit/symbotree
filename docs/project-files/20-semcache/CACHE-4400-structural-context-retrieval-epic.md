@@ -1,6 +1,6 @@
 # CACHE-4400 | Structural context retrieval (Phase 54)
 
-**Status:** arrived (charter) — CACHE-4401 ADR implemented; 4402 / 4403 / 4404 pending; 4405 chartered parked  
+**Status:** arrived (charter) — CACHE-4401 ADR implemented; 4402 / 4404 implemented; 4403 closed `not_applicable_in_memory`; 4405 parked (not `next_open`)  
 **Epic id:** CACHE-4400  
 **Catalog phase:** 54  
 **Parent lineage:** CACHE-200 → CTXPACK-1800 → KERNEL-4200 → CTXPACK-4300 → **this epic rebinns a privacy/hash-fragility proposal into cache + session**  
@@ -53,7 +53,7 @@ Ship order: **4401 → 4402 → 4404 → 4403 → 4405**. 4405 stays flag-off / 
 - KERNEL-4201 `parse_count==1`; KERNEL-4205 one `digest_id`  
 - CACHE-203 ChaCha20-Poly1305 vault for secrets only (until 4403 reuses the same cipher)  
 - COGARCH-3509: `aid` is a land-hub signature, not CACHE equality  
-- CTXPACK-4305 remains global `next_open` until it ships  
+- CTXPACK-4305 remains closed; global `next_open` is `CACHE-4501` (do not implement here)  
 - Public `autonomy-edge` inspect-only; `mcp_tools_new=0`; ErrorId cap 20  
 
 ---
@@ -95,7 +95,7 @@ Net: the note describes a system Symbotree already is, plus two fallbacks that w
 Catalog: `agents/tickets.yaml` Phase 54.  
 Successor prefix: `CACHE-44` in `catalog.py` `SUCCESSOR_NEXT_OPEN_PREFIXES`.  
 Validate node: `semcache_validate.py`.  
-Orchestrator: global `next_open` stays `CTXPACK-4305` until habit five closes; `next_open(54)=CACHE-4402` after this charter.
+Orchestrator: global `next_open` is `CACHE-4501` after 4403; CACHE-4405 stays parked.
 
 No new MCP tool. Private plane only.
 

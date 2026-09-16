@@ -1,0 +1,68 @@
+{
+  "ticket": "CACHE-4403",
+  "epic": "CACHE-4400",
+  "status": "implemented",
+  "catechism_name": "vault_wrap_session_pack",
+  "park_id": "PARK-C-447",
+  "mcp_tools_new": 0,
+  "error_id_cap": 20,
+  "claim_bound": "not_applicable_in_memory",
+  "not_applicable_in_memory": true,
+  "aes_gcm": false,
+  "ast_sqlite_kernel_encrypted": false,
+  "wrap_shipped": false,
+  "aad_domain": "symbotree/session_pack/v1",
+  "acceptance": {
+    "no_aes_gcm": true,
+    "ast_sqlite_not_kernel_encrypted": true,
+    "4303_process_local_hashmap": true,
+    "spill_file": false,
+    "secret_vault_wrap_armed": false,
+    "phase_52_next_open": null,
+    "phase_53_next_open": null,
+    "next_open_54": null,
+    "cache_4405_parked_not_next_open": true,
+    "next_open_global": "CACHE-4501",
+    "cache_4501_not_implemented": true,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/parse_epoch.rs",
+    "ledger": "OnceLock<Mutex<HashMap<PackReuseKey, CachedSessionPack>>>",
+    "store": "store_session_pack",
+    "lookup": "lookup_session_pack",
+    "skip_reason": "packs remain process-local; leftover-blob threat is disk-only"
+  },
+  "ponytail": {
+    "ceiling": "document skip; do not encrypt RAM; do not add unused wrap helper",
+    "upgrade": "arm SecretVault ChaCha20-Poly1305 with AAD domain if a spill file appears"
+  },
+  "next": "CACHE-4501",
+  "verified": {
+    "lib_tests": [
+      "parse_epoch::tests::cache_4403_vault_wrap_not_applicable_in_memory",
+      "parse_epoch::tests::ctxpack_4303_same_bytes_is_hit",
+      "parse_epoch::tests::cache_4404_stamp_near_is_not_hit",
+      "platform::pack_context_tests::cache_4402_4404_reorder_is_near_not_hit_surgery_refuses_stale_root"
+    ],
+    "sigma_weights_load": 0,
+    "local_ci": {
+      "when": "2026-09-16T08:34:37Z",
+      "branch": "cursor/cache-4403-vault-wrap-session-pack-909f",
+      "implementation_tip": "7613fcc",
+      "bootstrap_x2": "pass",
+      "ruff": "pass",
+      "pytest_unit": "717 passed, 3 skipped, 18 deselected",
+      "cargo_fmt": "pass",
+      "clippy_d_warnings": "pass",
+      "cargo_test_workspace": "pass",
+      "daemon_lib": "562 passed",
+      "kernel_4201_4205": "pass",
+      "kernel_4203_public_edge": "pass (5 tests + nm mutator count 0)",
+      "differential_sast": "finding_count=0 blocking=0 failed=0",
+      "mcp_run_sast_scan": "failures=0 mcp_tools_new=0",
+      "allowlist_diff_vs_main_lines": 0,
+      "cloud_ci_dispatched": false
+    }
+  }
+}

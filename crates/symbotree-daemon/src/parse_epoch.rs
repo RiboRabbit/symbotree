@@ -30,6 +30,10 @@
 //! CACHE-4402 hangs a retrieval sidecar off this ledger: COGARCH-3509
 //! `archetype_key` (op-set signature prefix) → digest_id. Never writes
 //! `nodes.hash`. CACHE-4404 stamps `session_pack_reuse=near` (not identity).
+//! CACHE-4403 `vault_wrap_session_pack` is `not_applicable_in_memory`:
+//! this ledger is process-local `Mutex<HashMap>` with no spill file.
+//! SecretVault ChaCha20-Poly1305 wraps pack bytes only if they persist
+//! on disk. Do not encrypt AstCache `.sqlite`. No AES-GCM.
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -89,6 +93,11 @@ pub const CACHE_4402_CLAIM_BOUND: &str =
 pub const CACHE_4404_TICKET: &str = "CACHE-4404";
 /// Honesty: near ≠ hit ≠ surgery address (exact H_node+node_id still required).
 pub const CACHE_4404_CLAIM_BOUND: &str = "near_neq_hit_neq_surgery_address";
+
+/// CACHE-4403 / PARK-C-447 catalog id.
+pub const CACHE_4403_TICKET: &str = "CACHE-4403";
+/// Honesty: wrap skipped while session packs stay RAM-only (no spill).
+pub const CACHE_4403_CLAIM_BOUND: &str = "not_applicable_in_memory";
 
 /// CTXPACK-4303 / CACHE-4404 wire values. Exact reuse stays `hit`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -790,6 +799,8 @@ impl PackReuseKey {
 }
 
 /// Cached STREAM pack for one reuse key. Ceiling: in-process only (cap 256).
+/// CACHE-4403 does not AEAD-wrap these entries (`not_applicable_in_memory`):
+/// there is no spill file; the leftover-blob threat does not apply to RAM.
 /// Upgrade = CTXPACK-4304 one monotone integer of uncompressed coverage.
 #[derive(Debug, Clone)]
 pub struct CachedSessionPack {
@@ -1410,6 +1421,20 @@ mod tests {
             CACHE_4404_CLAIM_BOUND
         );
         assert_eq!(payload["pack_serialize_count"], 1);
+    }
+
+    #[test]
+    fn cache_4403_vault_wrap_not_applicable_in_memory() {
+        assert_eq!(CACHE_4403_TICKET, "CACHE-4403");
+        assert_eq!(CACHE_4403_CLAIM_BOUND, "not_applicable_in_memory");
+        let digest = unique_session("cache-4403-ram");
+        let schema = "symbotree-stream-schema-v1";
+        store_session_pack(&digest, 80.0, schema, dummy_cached_pack("op greet"));
+        let hit = lookup_session_pack(&digest, 80.0, schema).expect("ram ledger hit");
+        assert_eq!(
+            hit.body, "op greet",
+            "in-memory STREAM stays plaintext; no ChaCha frame"
+        );
     }
 
     #[test]

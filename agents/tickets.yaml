@@ -7414,9 +7414,11 @@ phases:
         notes: >
           IMPLEMENTED (charter). Phase 54 opened with exactly five children.
           CACHE-4401 ADR implemented; CACHE-4402 near-match + CACHE-4404
-          honesty implemented. 4403 pending; 4405 parked.
-          Global next_open is CACHE-4403. successor prefix CACHE-44.
-          mcp_tools_new=0. ErrorId cap stays 20. No AES-GCM.
+          honesty implemented; CACHE-4403 closed as not_applicable_in_memory
+          (4303 packs stay process-local HashMap; no spill). CACHE-4405 stays
+          parked (not next_open). Global next_open is CACHE-4501. successor
+          prefix CACHE-44 / CACHE-45. mcp_tools_new=0. ErrorId cap stays 20.
+          No AES-GCM.
         depends_on: [CTXPACK-4300, CACHE-202, CACHE-203]
 
       - id: CACHE-4401
@@ -7477,29 +7479,33 @@ phases:
         title: vault_wrap_session_pack (ChaCha20, not AES-GCM)
         epic: CACHE-4400
         priority: 263
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/20-semcache/CACHE-4403-vault-wrap-session-pack.md,
+            docs/project-files/20-semcache/CACHE-4403-vault-wrap-session-pack-evidence.json,
+            docs/project-files/20-semcache/CACHE-4403-local-ci-report.md,
+            crates/symbotree-daemon/src/parse_epoch.rs,
           ]
         notes: >
-          CHARTERED. Optional wrap of session-pack payloads with SecretVault
-          cipher. Do not encrypt AstCache SQLite. No aes-gcm crate.
-          mcp_tools_new=0.
+          IMPLEMENTED as not_applicable_in_memory skip. CTXPACK-4303 session
+          packs remain process-local Mutex<HashMap>; no spill file. No ChaCha
+          wrap of RAM, no AES-GCM, no AstCache SQLite cipher. SecretVault
+          wrap arms only if packs persist on disk. mcp_tools_new=0.
         depends_on: [CACHE-4401, CACHE-203]
 
       - id: CACHE-4405
         title: embedding_ninth_park (vector search flag-off)
         epic: CACHE-4400
         priority: 264
-        status: pending
+        status: parked
         paths:
           [
             docs/project-files/20-semcache/CACHE-4405-embedding-ninth-park.md,
           ]
         notes: >
-          CHARTERED / PARKED. No embedding crates, no semantic_search MCP tool.
-          Unpark only on yellow KPI after 4402. mcp_tools_new=0.
+          PARKED. Park document + red greps are the ticket. Do not unpark
+          embeddings. Not next_open after 4403. mcp_tools_new=0.
         depends_on: [CACHE-4401]
 
   - id: 55

@@ -36,12 +36,14 @@ def test_semcache_charter_gate():
     assert "CACHE-4401" in result["implemented_children"]
     assert "CACHE-4402" in result["implemented_children"]
     assert "CACHE-4404" in result["implemented_children"]
+    assert "CACHE-4403" in result["implemented_children"]
     assert set(result["pending_children"]).issubset(set(CHILD_TICKETS))
     pending = result["pending_children"]
     expected_next = next((tid for tid in SHIP_ORDER if tid in pending), None)
     assert result["next_open_54"] == expected_next
-    assert result["next_open_global"] == result["next_open_54"]
-    assert result["next_open_54"] == "CACHE-4403"
+    assert result["next_open_54"] is None
+    assert result["next_open_global"] == "CACHE-4501"
+    assert "CACHE-4405" not in result["pending_children"]
 
 
 def test_phase_54_catalog_shape():
@@ -51,20 +53,23 @@ def test_phase_54_catalog_shape():
     assert tickets["CACHE-4401"].is_done
     assert tickets["CACHE-4402"].is_done
     assert tickets["CACHE-4404"].is_done
+    assert tickets["CACHE-4403"].is_done
+    assert tickets["CACHE-4405"].is_parked
+    assert not tickets["CACHE-4405"].needs_work
+    assert not tickets["CACHE-4405"].is_done
     for cid in CHILD_TICKETS:
         assert cid in tickets
     kids = [t.id for t in catalog.by_phase(PHASE) if t.id != EPIC]
     assert len(kids) == 5
     assert catalog.next_open(52) is None
-    nxt = catalog.next_open(PHASE)
-    assert nxt is not None
-    assert nxt.id == "CACHE-4403"
+    assert catalog.next_open(PHASE) is None
     global_nxt = catalog.next_open()
     assert global_nxt is not None
-    assert global_nxt.id == "CACHE-4403"
+    assert global_nxt.id == "CACHE-4501"
     assert is_allowed_successor_next_open(global_nxt.id)
     assert is_allowed_successor_next_open("CACHE-4402")
     assert is_allowed_successor_next_open("CACHE-4405")
+    assert is_allowed_successor_next_open("CACHE-4501")
     assert not is_allowed_successor_next_open("aes-gcm")
 
 
@@ -94,6 +99,18 @@ def test_semcache_4402_implemented_gate():
     assert result["ok"] is True, result["errors"]
     t = load_catalog(root).get("CACHE-4402")
     assert t is not None and t.is_done
+
+
+def test_semcache_4403_implemented_gate():
+    root = _root()
+    result = verify_semcache(root, ticket_id="CACHE-4403")
+    assert result["ok"] is True, result["errors"]
+    t = load_catalog(root).get("CACHE-4403")
+    assert t is not None and t.is_done
+    parked = load_catalog(root).get("CACHE-4405")
+    assert parked is not None and parked.is_parked
+    ghost = load_catalog(root).get("CACHE-4501")
+    assert ghost is not None and ghost.needs_work
 
 
 def test_semcache_4404_implemented_gate():

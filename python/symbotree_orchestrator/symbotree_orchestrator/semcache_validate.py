@@ -3,7 +3,9 @@
 Phase 52 KERNEL physics and Phase 53 habit five stay on their rails.
 Exactly five Phase-54 children. No AES-GCM. No new MCP tool.
 Successor prefix: CACHE-44. After CTXPACK-4305, global next_open follows
-remaining Phase-54 ship order (4402→4404→4403→4405). Do not steal CACHE-4501.
+remaining Phase-54 shippable kids (4402→4404→4403). CACHE-4405 stays
+parked (not next_open). After 4403, global next_open is CACHE-4501.
+Do not implement CACHE-4501 from this validator.
 """
 
 from __future__ import annotations
@@ -30,7 +32,10 @@ CHILD_TICKETS = (
     "CACHE-4405",
 )
 SHIP_ORDER = CHILD_TICKETS
+SHIPPED_KIDS = ("CACHE-4401", "CACHE-4402", "CACHE-4404", "CACHE-4403")
+PARKED_KIDS = ("CACHE-4405",)
 IMPLEMENTED_AT_CHARTER = ("CACHE-4401",)
+PHASE55_NEXT = "CACHE-4501"
 
 REQUIRED_DOCS = (
     Path("docs/project-files/20-semcache/CACHE-4400-structural-context-retrieval-epic.md"),
@@ -43,6 +48,10 @@ REQUIRED_DOCS = (
     Path("docs/project-files/20-semcache/CACHE-4405-embedding-ninth-park.md"),
     Path("docs/project-files/19-kernel/KERNEL-4200-parking-lot.md"),
 )
+EVIDENCE_4403 = Path(
+    "docs/project-files/20-semcache/CACHE-4403-vault-wrap-session-pack-evidence.json"
+)
+PARSE_EPOCH = Path("crates/symbotree-daemon/src/parse_epoch.rs")
 
 CATECHISM_NAMES = (
     "identity_vs_retrieval_adr",
@@ -164,6 +173,50 @@ def verify_semcache(
         if t is None or t.needs_work:
             errors.append(f"{tid}_not_implemented")
 
+    for tid in SHIPPED_KIDS:
+        t = phase_tickets.get(tid)
+        if t is None or t.needs_work:
+            errors.append(f"{tid}_not_implemented")
+
+    for tid in PARKED_KIDS:
+        t = phase_tickets.get(tid)
+        if t is None:
+            errors.append(f"catalog_missing_{tid}")
+        elif t.needs_work:
+            errors.append(f"{tid}_must_stay_parked_not_pending")
+        elif not t.is_parked:
+            errors.append(f"{tid}_status_must_be_parked:{t.status}")
+
+    ev4403 = root / EVIDENCE_4403
+    if not ev4403.is_file():
+        errors.append("missing_4403_evidence")
+    else:
+        try:
+            ev = json.loads(ev4403.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"4403_evidence_invalid_json:{exc}")
+            ev = {}
+        if not ev.get("not_applicable_in_memory"):
+            errors.append("4403_missing_not_applicable_in_memory")
+        if ev.get("aes_gcm") is True:
+            errors.append("4403_aes_gcm_must_stay_false")
+        if ev.get("ast_sqlite_kernel_encrypted") is True:
+            errors.append("4403_must_not_encrypt_ast_sqlite")
+
+    pe = root / PARSE_EPOCH
+    if pe.is_file():
+        pe_txt = pe.read_text(encoding="utf-8")
+        if "Mutex<HashMap<PackReuseKey, CachedSessionPack>>" not in pe_txt:
+            errors.append("4403_pack_reuse_not_process_local_hashmap")
+        if "not_applicable_in_memory" not in pe_txt:
+            errors.append("4403_parse_epoch_missing_skip_claim")
+        if "ChaCha20Poly1305" in pe_txt or re.search(
+            r"(?m)^use\s+.+\bSecretVault\b", pe_txt
+        ):
+            errors.append("4403_parse_epoch_must_not_wrap_ram_packs")
+        if "aes-gcm" in pe_txt or "aes_gcm" in pe_txt:
+            errors.append("4403_parse_epoch_aes_gcm")
+
     pending_kids = [
         t.id for t in catalog.by_phase(PHASE) if t.id != EPIC and t.needs_work
     ]
@@ -175,20 +228,37 @@ def verify_semcache(
     got_next = None if nxt54 is None else nxt54.id
     if got_next != expected_next:
         errors.append(f"next_open_54:{got_next}!=expected:{expected_next}")
+    if got_next == "CACHE-4405":
+        errors.append("parked_CACHE-4405_must_not_be_next_open")
 
     nxt = catalog.next_open()
     global_id = None if nxt is None else nxt.id
     if habit_five_closed:
-        if global_id != got_next:
-            errors.append(
-                f"next_open_global_must_follow_54:{global_id}!={got_next}"
-            )
+        if pending_kids:
+            if global_id != got_next:
+                errors.append(
+                    f"next_open_global_must_follow_54:{global_id}!={got_next}"
+                )
+        else:
+            if got_next is not None:
+                errors.append(f"next_open_54_must_be_empty_after_4403:{got_next}")
+            if global_id == "CACHE-4405":
+                errors.append("parked_CACHE-4405_must_not_be_next_open")
+            if global_id != PHASE55_NEXT:
+                errors.append(
+                    f"next_open_global_must_be_{PHASE55_NEXT}_after_4403:{global_id}"
+                )
+            t4501 = catalog.get(PHASE55_NEXT)
+            if t4501 is None or not t4501.needs_work:
+                errors.append("CACHE-4501_must_stay_pending_not_stolen")
     elif global_id != "CTXPACK-4305":
         errors.append(f"next_open_global_stolen:{global_id}")
     if not is_allowed_successor_next_open(global_id):
         errors.append(f"successor_prefix_rejected:{global_id}")
     if not is_allowed_successor_next_open("CACHE-4402"):
         errors.append("successor_prefix_missing_CACHE-44")
+    if not is_allowed_successor_next_open("CACHE-4501"):
+        errors.append("successor_prefix_missing_CACHE-45")
 
     dep_hits = _scan_banned_deps(root)
     if dep_hits:
@@ -219,9 +289,10 @@ def verify_semcache(
         "claim_bound": (
             "semcache_ok iff phase_52 empty and phase_53 next_open empty after "
             "CTXPACK-4305 and phase_54 has CACHE-4400 plus exactly five children "
-            "and next_open(54) follows 4401→4402→4404→4403→4405 and global "
-            "next_open follows remaining 54 ship order and successor prefix "
-            "allows CACHE-44 and no aes-gcm and mcp_tools_new=0"
+            "and 4401/4402/4404/4403 are implemented and CACHE-4405 stays parked "
+            "and next_open(54) is empty after 4403 and global next_open is "
+            "CACHE-4501 and successor prefix allows CACHE-44/CACHE-45 and no "
+            "aes-gcm and mcp_tools_new=0"
         ),
     }
 

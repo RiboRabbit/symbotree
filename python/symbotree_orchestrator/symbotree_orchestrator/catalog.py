@@ -9,6 +9,9 @@ from typing import Any
 import yaml
 
 ACTIVE = {"pending", "scaffolded", "partial"}
+# Named parks (e.g. CACHE-4405 embeddings) are not work and not shipped.
+# next_open skips them; they are not identity/product implementation.
+PARKED = {"parked"}
 # cancelled / discontinued are terminal — not work, not counted as pending.
 DONE = {
     "implemented",
@@ -50,6 +53,10 @@ class Ticket:
     @property
     def is_done(self) -> bool:
         return self.status.lower() in DONE
+
+    @property
+    def is_parked(self) -> bool:
+        return self.status.lower() in PARKED
 
     @property
     def needs_work(self) -> bool:
