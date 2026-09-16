@@ -269,7 +269,7 @@ def measure_source_bytes(root: Path | None = None) -> int:
     """Count rust+python bytes excluding target / git / pycache. O(#files)."""
     root = root or repo_root_from(Path(__file__))
     total = 0
-    skip_parts = {"target", ".git", "__pycache__", "node_modules"}
+    skip_parts = {"target", ".git", "__pycache__", "node_modules", ".symbotree"}
     for path in root.rglob("*"):
         if not path.is_file():
             continue
