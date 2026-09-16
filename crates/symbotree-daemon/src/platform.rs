@@ -758,6 +758,7 @@ pub(crate) fn pack_file_at_threshold(
     source_for_names: &str,
     threshold: f64,
     tokenizer: &ApproxCl100kTokenizer,
+    allow_session_pack_reuse: bool,
 ) -> Result<PackedFile, PlatformError> {
     // CTXPACK-2101: one ranked serialize only. `serialize_ranked_cached` already
     // walks the stream internally; the previous extra unranked pass existed
@@ -768,20 +769,25 @@ pub(crate) fn pack_file_at_threshold(
     // BLAKE3. Do not fold the 4302 histogram into the digest sketch.
     // Ceiling: in-process memo (cap 256). Upgrade = CTXPACK-4304 one integer.
     let digest = NodeHash::from_bytes(source_for_names.as_bytes()).0;
-    if let Some(hit) = lookup_session_pack(&digest, threshold, PACK_SCHEMA_PREFIX_REF) {
-        return Ok(PackedFile {
-            language: hit.language,
-            stream_tokens: hit.stream_tokens,
-            body: hit.body,
-            context_loss: hit.context_loss,
-            threshold_floor_applied: hit.threshold_floor_applied,
-            retained_symbols: hit.retained_symbols,
-            pre_threshold_symbols: hit.pre_threshold_symbols,
-            anchor_count: hit.anchor_count,
-            omitted_kind_counts: hit.omitted_kind_counts,
-            pack_reuse_hit: true,
-            pack_serialize_count: hit.serialize_count,
-        });
+    // Worlded packs need a fresh STREAM-302 π_PR in LAST_STREAM_INGEST_RESERVE.
+    // A 4303 reuse hit skips serialize_ranked_cached, so take_last would bind
+    // another test's leftover residual (UNIFY-2403 stream_n 471 vs 1951).
+    if allow_session_pack_reuse {
+        if let Some(hit) = lookup_session_pack(&digest, threshold, PACK_SCHEMA_PREFIX_REF) {
+            return Ok(PackedFile {
+                language: hit.language,
+                stream_tokens: hit.stream_tokens,
+                body: hit.body,
+                context_loss: hit.context_loss,
+                threshold_floor_applied: hit.threshold_floor_applied,
+                retained_symbols: hit.retained_symbols,
+                pre_threshold_symbols: hit.pre_threshold_symbols,
+                anchor_count: hit.anchor_count,
+                omitted_kind_counts: hit.omitted_kind_counts,
+                pack_reuse_hit: true,
+                pack_serialize_count: hit.serialize_count,
+            });
+        }
     }
     let _ = take_last_omitted_kind_counts();
     let ranked = serialize_ranked_cached(
@@ -857,6 +863,18 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     }
     let tokenizer = ApproxCl100kTokenizer;
     let session = req.session_id.as_deref().unwrap_or(DEFAULT_PACK_SESSION);
+    // Worlded packs skip 4303 STREAM reuse so serialize_ranked_cached always
+    // refreshes LAST_STREAM_INGEST_RESERVE (UNIFY-2403 π_PR identity). Drop
+    // any leftover residual from a prior pack in this process.
+    let allow_session_pack_reuse = req
+        .world_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .is_none();
+    if !allow_session_pack_reuse {
+        let _ = take_last_stream_ingest_reserve();
+    }
     note_first_tool(session, "pack_context");
     let epoch = epoch_id(session, PACK_SCHEMA_PREFIX_REF, threshold);
     let contract = contract_pack("comprehend");
@@ -936,8 +954,14 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         // control-flow marker with it and report `context_loss`. Rule R4b's
         // remedy is to re-pack lower, so do exactly that here rather than
         // spending a client round trip on it.
-        let mut packed =
-            pack_file_at_threshold(&cache, path, masked.text.as_str(), threshold, &tokenizer)?;
+        let mut packed = pack_file_at_threshold(
+            &cache,
+            path,
+            masked.text.as_str(),
+            threshold,
+            &tokenizer,
+            allow_session_pack_reuse,
+        )?;
         let mut effective_threshold = threshold;
         if packed.context_loss {
             for fallback in PACK_THRESHOLD_FALLBACKS {
@@ -950,6 +974,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
                     masked.text.as_str(),
                     fallback,
                     &tokenizer,
+                    allow_session_pack_reuse,
                 )?;
                 let recovered = !retried.context_loss;
                 packed = retried;
@@ -6139,10 +6164,23 @@ mod pack_context_tests {
             "test-session-1803-unique-named",
         ))
         .expect("a unique hash also accepts a redundant node_id");
-        assert_eq!(
-            unique_bare, unique_named,
-            "naming the only match must not change the reply"
-        );
+        // KERNEL-4205 digest_id includes get_session.epoch, so two packs with
+        // different session names are not full-JSON equal. Isolation identity
+        // (bytes / hash / node_id / spans) is the CTXPACK-1803 contract.
+        for key in [
+            "bytes",
+            "hash",
+            "node_id",
+            "hash_match_count",
+            "content_hash",
+            "start_byte",
+            "end_byte",
+        ] {
+            assert_eq!(
+                unique_bare[key], unique_named[key],
+                "naming the only match must not change isolation identity `{key}`"
+            );
+        }
         assert_eq!(unique_bare["hash_match_count"], 1);
         assert_eq!(
             unique_bare["bytes"].as_str().unwrap(),
