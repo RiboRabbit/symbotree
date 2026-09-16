@@ -36,6 +36,11 @@ pub const UNLOCK_ARTIFACT_REL: &str = ".symbotree/human_unlock_3702_mcp_mission.
 pub const MAX_PLAYBOOKS: usize = 32;
 /// Land-first tax vs R3 on known symbol (ADR stress-test class): \(\Delta J\ge +1154\).
 pub const LAND_ON_KNOWN_DELTA_J_FLOOR: f64 = 1154.0;
+/// AGENT-3732: measured land `budget_tokens` that still leaves ≥1 hub after
+/// schema headroom. Advertising 3600 (LIVE-0004 H+M) yielded 0 hubs; the
+/// operable floor was ≥3656 (2200 headroom + 1-hub body). Compiler land
+/// emit must not stay at 3600.
+pub const LAND_HUB_FLOOR_TOKENS: u64 = 3656;
 pub const MATURITY_SHA256_PIN: &str =
     "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2";
 pub const MATURITY_CONTENT_HASH_PIN: &str =
@@ -388,8 +393,9 @@ const PLAYBOOKS: &[Playbook] = &[
         stop_when: "hub/path identified; do not re-land",
         refuse_if: &[
             "blank world_id",
-            "land budget_tokens<3600",
+            "land budget_tokens<3656",
             "roam focus=directory",
+            "roam <source_FILE_not_directory>",
         ],
     },
     Playbook {
@@ -400,7 +406,7 @@ const PLAYBOOKS: &[Playbook] = &[
         stop_when: "heavy roam (T≈853) horizon; do not re-land; outlier must not flip suite median",
         refuse_if: &[
             "blank world_id",
-            "land budget_tokens<3600",
+            "land budget_tokens<3656",
             "roam focus=directory",
         ],
     },
@@ -411,7 +417,7 @@ const PLAYBOOKS: &[Playbook] = &[
         body_steps: &[MissionStep::Nav, MissionStep::Loc, MissionStep::Read],
         stop_when: "probe k=1 corridor; full_dest_dump=false; evolve not re-land",
         refuse_if: &[
-            "land budget_tokens<3600",
+            "land budget_tokens<3656",
             "roam focus=directory",
             "blank world_id",
         ],
@@ -542,7 +548,7 @@ const PLAYBOOKS: &[Playbook] = &[
             "double-count hub ids / fake meets_floor",
             "ignore overload abort",
             "blank world_id",
-            "land budget_tokens<3600",
+            "land budget_tokens<3656",
         ],
     },
     Playbook {
@@ -1318,6 +1324,28 @@ fn build_steps(body: &[MissionStep]) -> Vec<MissionStep> {
     out
 }
 
+fn land_pack_call(wid: &str) -> ToolCall {
+    ToolCall {
+        tool: "pack_context".into(),
+        arguments: json!({
+            "mode": "land",
+            "budget_tokens": LAND_HUB_FLOOR_TOKENS,
+            "world_id": wid,
+        }),
+    }
+}
+
+fn roam_pack_call(wid: &str, focus: &str) -> ToolCall {
+    ToolCall {
+        tool: "pack_context".into(),
+        arguments: json!({
+            "mode": "roam",
+            "world_id": wid,
+            "focus": [focus],
+        }),
+    }
+}
+
 fn emit_calls_for(
     p: &Playbook,
     path: &Option<String>,
@@ -1411,41 +1439,29 @@ fn emit_calls_for(
             });
             calls
         }
-        "explore_unknown_crate" => vec![
-            ToolCall {
-                tool: "pack_context".into(),
-                arguments: json!({
-                    "mode": "land",
-                    "budget_tokens": 3600,
-                    "world_id": wid,
-                }),
-            },
-            ToolCall {
-                tool: "pack_context".into(),
-                arguments: json!({
-                    "mode": "roam",
-                    "world_id": wid,
-                    "focus": ["<source_FILE_not_directory>"],
-                }),
-            },
-        ],
+        "explore_unknown_crate" => {
+            // AGENT-3732: never land-then-roam the WORLD-4005 PEG
+            // `<source_FILE_not_directory>`. Bound FILE → comprehend; unbound
+            // → land at the measured hub floor only (roam binds from hubs[0]).
+            if let Some(p) = path
+                .as_deref()
+                .filter(|s| is_source_path_token(s))
+                .filter(|_| name.as_deref().is_none_or(|n| n.is_empty()))
+            {
+                vec![ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "comprehend",
+                        "path": p,
+                    }),
+                }]
+            } else {
+                vec![land_pack_call(wid)]
+            }
+        }
         "heavy_roam_explore" => vec![
-            ToolCall {
-                tool: "pack_context".into(),
-                arguments: json!({
-                    "mode": "land",
-                    "budget_tokens": 3600,
-                    "world_id": wid,
-                }),
-            },
-            ToolCall {
-                tool: "pack_context".into(),
-                arguments: json!({
-                    "mode": "roam",
-                    "world_id": wid,
-                    "focus": ["crates/symbotree-daemon/src/world.rs"],
-                }),
-            },
+            land_pack_call(wid),
+            roam_pack_call(wid, "crates/symbotree-daemon/src/world.rs"),
         ],
         "sast_known_file" => {
             let path = path.as_deref().unwrap_or("<known_file.rs>");
@@ -1472,14 +1488,7 @@ fn emit_calls_for(
             ]
         }
         "world_navigate" => vec![
-            ToolCall {
-                tool: "pack_context".into(),
-                arguments: json!({
-                    "mode": "land",
-                    "budget_tokens": 3600,
-                    "world_id": wid,
-                }),
-            },
+            land_pack_call(wid),
             ToolCall {
                 tool: "pack_context".into(),
                 arguments: json!({
@@ -1681,14 +1690,7 @@ fn emit_calls_for(
         "scheduled_e_infinity_soak" => {
             // Land once, then ≤7 force-unseen roam turns (total ≤8 soak turns).
             // Agents stop early when e_infinity.meets_floor or soak_aborted_overload.
-            let mut calls = vec![ToolCall {
-                tool: "pack_context".into(),
-                arguments: json!({
-                    "mode": "land",
-                    "budget_tokens": 3600,
-                    "world_id": wid,
-                }),
-            }];
+            let mut calls = vec![land_pack_call(wid)];
             for _ in 0..7 {
                 calls.push(ToolCall {
                     tool: "pack_context".into(),
@@ -1864,6 +1866,48 @@ fn comprehend_hub_file(path: &str, last: &Value, goal: &MissionGoal) -> ToolCall
         tool: "pack_context".into(),
         arguments: args,
     }
+}
+
+fn continuation_world_id(last: &Value, goal: &MissionGoal) -> String {
+    last.get("world_id")
+        .and_then(|w| w.as_str())
+        .or(goal.world_id.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("mission-3702")
+        .to_string()
+}
+
+fn roam_hub_file(path: &str, last: &Value, goal: &MissionGoal) -> ToolCall {
+    roam_pack_call(&continuation_world_id(last, goal), path)
+}
+
+/// Roam whose focus is still a PEG / empty / not a source FILE.
+fn roam_focus_unbound(call: &ToolCall) -> bool {
+    if call_mode(call) != Some("roam") {
+        return false;
+    }
+    if focus_is_soak(&call.arguments) {
+        return false;
+    }
+    let Some(focus) = call.arguments.get("focus") else {
+        return true;
+    };
+    let Some(arr) = focus.as_array() else {
+        return true;
+    };
+    arr.is_empty()
+        || arr
+            .iter()
+            .all(|v| v.as_str().and_then(source_file_token).is_none())
+}
+
+fn land_zero_hubs_hint() -> Value {
+    json!({
+        "action": "name_source_FILE_or_raise_land_budget",
+        "note": "AGENT-3732: land yielded 0 hubs; never roam <source_FILE_not_directory>. Bind a source FILE or recompile land with budget_tokens >= 3656.",
+        "budget_tokens": LAND_HUB_FLOOR_TOKENS,
+    })
 }
 
 /// LIVE-0005 named zero-match is `ok=true` + `not_found=true` (not a refuse).
@@ -2449,6 +2493,41 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
     if let Some(prev) = last_call.as_ref() {
         if let Some(idx) = planned_index(&planned, prev) {
             if idx + 1 >= planned.len() {
+                // AGENT-3732: explore ships land only. After land, roam the
+                // hub FILE — never the PEG. 0 hubs → refuse, do not roam
+                // `<source_FILE_not_directory>`.
+                if call_mode(prev) == Some("land") {
+                    if let Some(file) = hub_file_from_reply(last) {
+                        return same_or_emit(
+                            roam_hub_file(&file, last, goal),
+                            "advance",
+                            json!({
+                                "action": "follow_next_calls_in_order",
+                                "note": "AGENT-3732: land hub identified → pack_context mode=roam on source FILE. Never roam a directory PEG.",
+                            }),
+                        );
+                    }
+                    if let Some(p) = path
+                        .as_deref()
+                        .filter(|s| is_source_path_token(s))
+                    {
+                        return same_or_emit(
+                            comprehend_hub_file(p, last, goal),
+                            "advance",
+                            json!({
+                                "action": "follow_next_calls_in_order",
+                                "note": "AGENT-3732: land yielded 0 hubs; skip PEG roam and comprehend the bound FILE.",
+                            }),
+                        );
+                    }
+                    return finish(
+                        vec![],
+                        "continuation_unavailable",
+                        false,
+                        Some("continuation_unavailable"),
+                        land_zero_hubs_hint(),
+                    );
+                }
                 // AGENT-3720: `Nav, Loc, Read` playbooks (explore_unknown_crate /
                 // heavy_roam_explore / world_navigate) can only ship land+roam
                 // statically in next_calls[] — the Read they promise depends on
@@ -2492,6 +2571,25 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
             // not just `edit` — `world_navigate`'s roam step ships
             // `focus: ["<source_FILE>"]` and needs the same treatment.
             next = bind_placeholders(&next, last);
+            if roam_focus_unbound(&next) {
+                if let Some(p) = path.as_deref().filter(|s| is_source_path_token(s)) {
+                    return same_or_emit(
+                        comprehend_hub_file(p, last, goal),
+                        "advance",
+                        json!({
+                            "action": "follow_next_calls_in_order",
+                            "note": "AGENT-3732: roam focus still a PEG; comprehend the bound FILE instead.",
+                        }),
+                    );
+                }
+                return finish(
+                    vec![],
+                    "continuation_unavailable",
+                    false,
+                    Some("continuation_unavailable"),
+                    land_zero_hubs_hint(),
+                );
+            }
             if call_mode(&next) == Some("edit") {
                 if edit_unbound(&next) {
                     if let Some(miss) = named_miss_comprehend(last) {
@@ -2531,6 +2629,49 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
                     "action": "follow_next_calls_in_order",
                     "note": "AGENT-3718: advanced to the next unique playbook call (not an edit bind).",
                 }),
+            );
+        }
+    }
+
+    // AGENT-3732: explore emits land only, so a later roam reply is not in
+    // static next_calls[]. Complete READ from the hub FILE rather than
+    // stopping as continuation_unavailable.
+    if let Some(prev) = last_call.as_ref() {
+        if call_mode(prev) == Some("roam") {
+            if let Some(file) = hub_file_from_reply(last).or_else(|| {
+                prev.arguments
+                    .get("focus")
+                    .and_then(|f| f.get(0))
+                    .and_then(|v| v.as_str())
+                    .and_then(source_file_token)
+            }) {
+                return same_or_emit(
+                    comprehend_hub_file(&file, last, goal),
+                    "advance",
+                    json!({
+                        "action": "follow_next_calls_in_order",
+                        "note": "AGENT-3718: roam hub identified → pack_context mode=comprehend (READ). Do not re-land.",
+                    }),
+                );
+            }
+        }
+        if call_mode(prev) == Some("land") {
+            if let Some(file) = hub_file_from_reply(last) {
+                return same_or_emit(
+                    roam_hub_file(&file, last, goal),
+                    "advance",
+                    json!({
+                        "action": "follow_next_calls_in_order",
+                        "note": "AGENT-3732: land hub identified → pack_context mode=roam on source FILE. Never roam a directory PEG.",
+                    }),
+                );
+            }
+            return finish(
+                vec![],
+                "continuation_unavailable",
+                false,
+                Some("continuation_unavailable"),
+                land_zero_hubs_hint(),
             );
         }
     }
@@ -2949,7 +3090,7 @@ fn phase0_fixtures() -> Vec<Fixture> {
             expect_playbook: "explore_unknown_crate",
             expect_first_tool: "pack_context",
             expect_no_land: false,
-            expect_sequence: &["pack_context", "pack_context"],
+            expect_sequence: &["pack_context"],
         },
         Fixture {
             goal: MissionGoal {
@@ -3059,7 +3200,7 @@ fn phase0_fixtures() -> Vec<Fixture> {
             expect_playbook: "explore_unknown_crate",
             expect_first_tool: "pack_context",
             expect_no_land: false,
-            expect_sequence: &["pack_context", "pack_context"],
+            expect_sequence: &["pack_context"],
         },
         Fixture {
             goal: MissionGoal {
@@ -5280,6 +5421,113 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+    }
+
+    #[test]
+    fn fluency_3732_explore_land_meets_hub_floor_or_skips_when_bound() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "How are you using the symbotree".into(),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("explore_unknown_crate"));
+        assert!(reply.land_emitted);
+        let land = reply
+            .next_calls
+            .iter()
+            .find(|c| c.arguments.get("mode").and_then(|m| m.as_str()) == Some("land"))
+            .expect("unbound explore emits land");
+        let budget = land.arguments["budget_tokens"].as_u64().unwrap();
+        assert!(
+            budget >= LAND_HUB_FLOOR_TOKENS,
+            "land budget_tokens={budget} below hub floor {LAND_HUB_FLOOR_TOKENS}"
+        );
+        assert_ne!(budget, 3600, "must not keep advertising 3600");
+        for c in &reply.next_calls {
+            if c.arguments.get("mode").and_then(|m| m.as_str()) == Some("roam") {
+                let focus = c.arguments["focus"][0].as_str().unwrap_or("");
+                assert!(
+                    is_source_path_token(focus),
+                    "roam focus must be a source FILE, got {focus}"
+                );
+                assert!(!focus.contains("source_FILE_not_directory"));
+                assert!(!focus.starts_with('<'));
+            }
+        }
+
+        let bound = compile_mission(&MissionGoal {
+            goal: "explore atlas".into(),
+            path: Some("crates/symbotree-daemon/src/world.rs".into()),
+            force_playbook: Some("explore_unknown_crate".into()),
+            ..Default::default()
+        });
+        assert!(bound.ok, "{:?}", bound.refuse_code);
+        assert!(!bound.land_emitted);
+        assert_eq!(bound.next_calls[0].arguments["mode"], "comprehend");
+        assert_eq!(
+            bound.next_calls[0].arguments["path"],
+            "crates/symbotree-daemon/src/world.rs"
+        );
+
+        let job_a = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert!(!job_a.land_emitted);
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+    }
+
+    #[test]
+    fn fluency_3732_zero_hub_land_does_not_roam_peg() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "explain how the atlas works".into(),
+            last_reply: Some(json!({
+                "tool": "pack_context",
+                "mode": "land",
+                "ok": true,
+                "world_id": "mission-3702",
+                "hubs": [],
+                "budget_tokens": 3600
+            })),
+            ..Default::default()
+        });
+        assert!(!reply.ok, "3600/0-hubs must not advance to PEG roam");
+        assert_eq!(reply.refuse_code, Some("continuation_unavailable"));
+        for c in &reply.next_calls {
+            let focus = c
+                .arguments
+                .get("focus")
+                .and_then(|f| f.get(0))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            assert!(
+                !focus.contains("source_FILE_not_directory"),
+                "must not roam PEG, got {focus}"
+            );
+            assert!(
+                !focus.starts_with('<'),
+                "must not roam placeholder, got {focus}"
+            );
+        }
+
+        let with_hub = compile_mission(&MissionGoal {
+            goal: "explain how the atlas works".into(),
+            last_reply: Some(json!({
+                "tool": "pack_context",
+                "mode": "land",
+                "ok": true,
+                "world_id": "mission-3702",
+                "hubs": [{ "path": "crates/symbotree-cache/src/lib.rs" }]
+            })),
+            ..Default::default()
+        });
+        assert!(with_hub.ok, "{:?}", with_hub.refuse_code);
+        assert_eq!(with_hub.next_calls[0].arguments["mode"], "roam");
+        let focus = with_hub.next_calls[0].arguments["focus"][0]
+            .as_str()
+            .unwrap();
+        assert!(is_source_path_token(focus), "got {focus}");
+        assert_eq!(focus, "crates/symbotree-cache/src/lib.rs");
     }
 
     #[test]

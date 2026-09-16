@@ -7651,16 +7651,18 @@ phases:
         title: land_budget_floor (measured min hubs, never directory PEG)
         epic: AGENT-3730
         priority: 277
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3732-land-budget-floor.md,
             crates/symbotree-daemon/src/mission_compiler.rs,
+            crates/symbotree-daemon/src/team_fluency.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
           ]
         notes: >
-          PENDING. Explore land default budget_tokens must meet measured hub
-          floor (schema headroom + body) or skip land when no file is bound.
-          WORLD-4005 PEG stays a source FILE. mcp_tools_new=0.
+          IMPLEMENTED. Explore land default budget_tokens is 3656 (measured
+          hub floor) or skip land when a FILE is bound. Never roam
+          <source_FILE_not_directory>. mcp_tools_new=0. Next is AGENT-3733.
         depends_on: [AGENT-3731]
 
       - id: AGENT-3733
