@@ -49,14 +49,16 @@ that `pack_context` can pack. Raw reads are permitted only for:
 - non-code text the tool does not parse (Markdown, JSON, YAML, lockfiles),
 - files whose language `pack_context` reports as unsupported,
 - an explicit user instruction to show verbatim file contents,
-- **after a failed local-soak probe** — missing `pack_context` from the Cursor
-  tool list is **not** a skip. Probe once with
-  `python3 scripts/cursor_local_mcp.py --probe --no-autostart` (recipe in
-  Fluency / `AGENTS.md`). If that lists `pack_context`, use it for the rest of
-  the session (R1–R7). Do not ask the user to re-check. Raw-read only if the
-  probe fails; say so once. Never stall. (Cloud Agents load repo rules but not
-  repo MCP config; the workspace daemon is often already up on
-  `.symbotree/mcp.sock`.)
+- **after a failed already-up soak** — missing `pack_context` from the Cursor
+  tool list is **not** a skip. Call the soak environment start already baked:
+  `python3 scripts/cursor_local_mcp.py --rpc tools/call --no-autostart`.
+  `--probe --no-autostart` is fail-closed fallback only if the sock is down,
+  not the session ritual. If that lists `pack_context`, use it for the rest of
+  the session (R1–R7). Do not autostart from the model prompt. Do not ask the
+  user to re-check. Raw-read only if the soak is down; say so once. Never stall.
+  (Cloud Agents load repo rules but not repo MCP config;
+  `scripts/cursor_cloud_start.sh` listens on `.symbotree/mcp.sock` before
+  handoff.)
 
 Grep/search for *locating* files is fine; read what you found with
 `pack_context`.

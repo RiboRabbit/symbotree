@@ -10,13 +10,13 @@
   "response_budget_tokens": 8000,
   "schema_prefix_tokens": 1941,
   "schema_prefix_emissions": 1,
-  "packed_rules_tokens": 1447,
+  "packed_rules_tokens": 1483,
   "delivery_channels": {
-    "mdc_tokens": 1369,
-    "instructions_tokens": 1261,
-    "memory_file_tokens": 1447,
+    "mdc_tokens": 1405,
+    "instructions_tokens": 1295,
+    "memory_file_tokens": 1483,
     "billed_channel": "memory_file",
-    "billed_tokens": 1447,
+    "billed_tokens": 1483,
     "rule_ids": [
       "R1",
       "R1b",
@@ -32,49 +32,49 @@
   },
   "baseline": {
     "system_prompt_tokens": 287,
-    "tool_schema_tokens": 7772,
+    "tool_schema_tokens": 7909,
     "user_message_tokens": 219,
     "assistant_message_tokens": 1440,
     "tool_call_tokens": 219,
     "tool_reply_tokens": 19952,
-    "session_tokens": 29889,
-    "billed_prompt_tokens": 415508,
-    "cached_prefix_billed_tokens": 230151,
+    "session_tokens": 30026,
+    "billed_prompt_tokens": 418796,
+    "cached_prefix_billed_tokens": 230288,
     "request_count": 24
   },
   "packed": {
-    "system_prompt_tokens": 1734,
-    "tool_schema_tokens": 7772,
+    "system_prompt_tokens": 1770,
+    "tool_schema_tokens": 7909,
     "user_message_tokens": 219,
     "assistant_message_tokens": 1440,
     "tool_call_tokens": 423,
-    "tool_reply_tokens": 5550,
-    "session_tokens": 17138,
-    "billed_prompt_tokens": 334360,
-    "cached_prefix_billed_tokens": 73020,
+    "tool_reply_tokens": 5358,
+    "session_tokens": 17119,
+    "billed_prompt_tokens": 336208,
+    "cached_prefix_billed_tokens": 70889,
     "request_count": 24
   },
-  "session_reduction_ratio": 0.42661179698216734,
-  "session_reduction_percent": 42.661179698216735,
-  "cached_prefix_billed_reduction_ratio": 0.6827300337604443,
-  "billed_prompt_reduction_ratio": 0.19529828547224126,
+  "session_reduction_ratio": 0.429860787317658,
+  "session_reduction_percent": 42.9860787317658,
+  "cached_prefix_billed_reduction_ratio": 0.6921724101994025,
+  "billed_prompt_reduction_ratio": 0.1972034116849254,
   "session_target": 0.4,
   "meets_session_target": true,
   "context_loss": false,
   "clamped_replies": 0,
   "economics": {
-    "packed_rules_premium_tokens": 1447,
+    "packed_rules_premium_tokens": 1483,
     "schema_prefix_tokens": 1941,
-    "first_turn_premium_tokens": 2295,
+    "first_turn_premium_tokens": 2315,
     "break_even_turn": 4,
     "break_even_turn_id": "T04",
-    "cumulative_net_tokens_at_end": 12751,
-    "first_call_break_even_raw_tokens": 2281,
+    "cumulative_net_tokens_at_end": 12907,
+    "first_call_break_even_raw_tokens": 2263,
     "first_call_break_even": {
-      "raw_tokens": 2281,
-      "approx_source_bytes": 8015,
+      "raw_tokens": 2263,
+      "approx_source_bytes": 7951,
       "schema_prefix_tokens": 1941,
-      "packed_envelope_tokens": 114,
+      "packed_envelope_tokens": 98,
       "baseline_envelope_tokens": 19,
       "stream_body_share": 0.1071337773936035
     },
@@ -84,31 +84,31 @@
       "file_read_count": 1,
       "baseline": {
         "system_prompt_tokens": 287,
-        "tool_schema_tokens": 7772,
+        "tool_schema_tokens": 7909,
         "user_message_tokens": 22,
         "assistant_message_tokens": 120,
         "tool_call_tokens": 16,
         "tool_reply_tokens": 1372,
-        "session_tokens": 9589,
-        "billed_prompt_tokens": 17566,
-        "cached_prefix_billed_tokens": 9507,
+        "session_tokens": 9726,
+        "billed_prompt_tokens": 17840,
+        "cached_prefix_billed_tokens": 9644,
         "request_count": 2
       },
       "packed": {
-        "system_prompt_tokens": 1734,
-        "tool_schema_tokens": 7772,
+        "system_prompt_tokens": 1770,
+        "tool_schema_tokens": 7909,
         "user_message_tokens": 22,
         "assistant_message_tokens": 120,
         "tool_call_tokens": 33,
-        "tool_reply_tokens": 2203,
-        "session_tokens": 11884,
-        "billed_prompt_tokens": 21325,
-        "cached_prefix_billed_tokens": 11819,
+        "tool_reply_tokens": 2187,
+        "session_tokens": 12041,
+        "billed_prompt_tokens": 21655,
+        "cached_prefix_billed_tokens": 11976,
         "request_count": 2
       },
-      "session_reduction_ratio": -0.23933674001460004,
+      "session_reduction_ratio": -0.23802179724449934,
       "packed_costs_more": true,
-      "packed_premium_tokens": 2295,
+      "packed_premium_tokens": 2315,
       "schema_prefix_emissions": 1,
       "context_loss": false
     }
@@ -343,14 +343,14 @@
         "samples/benchmark/r00_payments_ledger/main.cpp"
       ],
       "baseline_reply_tokens": 1372,
-      "packed_reply_tokens": 2203,
-      "reduction_ratio": -0.6056851311953353,
+      "packed_reply_tokens": 2187,
+      "reduction_ratio": -0.5940233236151604,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": true,
-      "cumulative_baseline_tokens": 9589,
-      "cumulative_packed_tokens": 11884,
-      "cumulative_net_tokens": -2295
+      "cumulative_baseline_tokens": 9726,
+      "cumulative_packed_tokens": 12041,
+      "cumulative_net_tokens": -2315
     },
     {
       "id": "T02",
@@ -359,14 +359,14 @@
         "samples/benchmark/r01_risk_gateway/main.cpp"
       ],
       "baseline_reply_tokens": 1372,
-      "packed_reply_tokens": 260,
-      "reduction_ratio": 0.8104956268221575,
+      "packed_reply_tokens": 244,
+      "reduction_ratio": 0.8221574344023324,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 11118,
-      "cumulative_packed_tokens": 12318,
-      "cumulative_net_tokens": -1200
+      "cumulative_baseline_tokens": 11255,
+      "cumulative_packed_tokens": 12459,
+      "cumulative_net_tokens": -1204
     },
     {
       "id": "T03",
@@ -375,14 +375,14 @@
         "samples/benchmark/r02_order_router/main.cpp"
       ],
       "baseline_reply_tokens": 1372,
-      "packed_reply_tokens": 260,
-      "reduction_ratio": 0.8104956268221575,
+      "packed_reply_tokens": 244,
+      "reduction_ratio": 0.8221574344023324,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 12645,
-      "cumulative_packed_tokens": 12750,
-      "cumulative_net_tokens": -105
+      "cumulative_baseline_tokens": 12782,
+      "cumulative_packed_tokens": 12875,
+      "cumulative_net_tokens": -93
     },
     {
       "id": "T04",
@@ -391,14 +391,14 @@
         "samples/benchmark/r03_inventory_svc/main.py"
       ],
       "baseline_reply_tokens": 1187,
-      "packed_reply_tokens": 265,
-      "reduction_ratio": 0.776748104465038,
+      "packed_reply_tokens": 249,
+      "reduction_ratio": 0.7902274641954508,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 13983,
-      "cumulative_packed_tokens": 13183,
-      "cumulative_net_tokens": 800
+      "cumulative_baseline_tokens": 14120,
+      "cumulative_packed_tokens": 13292,
+      "cumulative_net_tokens": 828
     },
     {
       "id": "T05",
@@ -407,14 +407,14 @@
         "samples/benchmark/r04_auth_bff/main.js"
       ],
       "baseline_reply_tokens": 1339,
-      "packed_reply_tokens": 227,
-      "reduction_ratio": 0.830470500373413,
+      "packed_reply_tokens": 211,
+      "reduction_ratio": 0.842419716206124,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 15474,
-      "cumulative_packed_tokens": 13579,
-      "cumulative_net_tokens": 1895
+      "cumulative_baseline_tokens": 15611,
+      "cumulative_packed_tokens": 13672,
+      "cumulative_net_tokens": 1939
     },
     {
       "id": "T06",
@@ -423,14 +423,14 @@
         "samples/benchmark/r05_settlement_core/SettlementCore.java"
       ],
       "baseline_reply_tokens": 1434,
-      "packed_reply_tokens": 229,
-      "reduction_ratio": 0.8403068340306834,
+      "packed_reply_tokens": 213,
+      "reduction_ratio": 0.8514644351464435,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 17060,
-      "cumulative_packed_tokens": 13977,
-      "cumulative_net_tokens": 3083
+      "cumulative_baseline_tokens": 17197,
+      "cumulative_packed_tokens": 14054,
+      "cumulative_net_tokens": 3143
     },
     {
       "id": "T07",
@@ -439,14 +439,14 @@
         "samples/benchmark/r06_market_data/main.rs"
       ],
       "baseline_reply_tokens": 1308,
-      "packed_reply_tokens": 244,
-      "reduction_ratio": 0.8134556574923547,
+      "packed_reply_tokens": 228,
+      "reduction_ratio": 0.8256880733944953,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 18519,
-      "cumulative_packed_tokens": 14389,
-      "cumulative_net_tokens": 4130
+      "cumulative_baseline_tokens": 18656,
+      "cumulative_packed_tokens": 14450,
+      "cumulative_net_tokens": 4206
     },
     {
       "id": "T08",
@@ -455,14 +455,14 @@
         "samples/benchmark/r07_compliance_rules/main.kt"
       ],
       "baseline_reply_tokens": 1213,
-      "packed_reply_tokens": 233,
-      "reduction_ratio": 0.807914262159934,
+      "packed_reply_tokens": 217,
+      "reduction_ratio": 0.8211046990931574,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 19882,
-      "cumulative_packed_tokens": 14789,
-      "cumulative_net_tokens": 5093
+      "cumulative_baseline_tokens": 20019,
+      "cumulative_packed_tokens": 14834,
+      "cumulative_net_tokens": 5185
     },
     {
       "id": "T09",
@@ -471,14 +471,14 @@
         "samples/benchmark/r08_reporting_etl/main.py"
       ],
       "baseline_reply_tokens": 1187,
-      "packed_reply_tokens": 265,
-      "reduction_ratio": 0.776748104465038,
+      "packed_reply_tokens": 249,
+      "reduction_ratio": 0.7902274641954508,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 21221,
-      "cumulative_packed_tokens": 15223,
-      "cumulative_net_tokens": 5998
+      "cumulative_baseline_tokens": 21358,
+      "cumulative_packed_tokens": 15252,
+      "cumulative_net_tokens": 6106
     },
     {
       "id": "T10",
@@ -487,14 +487,14 @@
         "samples/benchmark/r09_shared_memory_bridge/main.cpp"
       ],
       "baseline_reply_tokens": 1372,
-      "packed_reply_tokens": 260,
-      "reduction_ratio": 0.8104956268221575,
+      "packed_reply_tokens": 244,
+      "reduction_ratio": 0.8221574344023324,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 22748,
-      "cumulative_packed_tokens": 15655,
-      "cumulative_net_tokens": 7093
+      "cumulative_baseline_tokens": 22885,
+      "cumulative_packed_tokens": 15668,
+      "cumulative_net_tokens": 7217
     },
     {
       "id": "T11",
@@ -505,14 +505,14 @@
         "samples/benchmark/r00_payments_ledger/main.cpp"
       ],
       "baseline_reply_tokens": 4116,
-      "packed_reply_tokens": 660,
-      "reduction_ratio": 0.8396501457725948,
+      "packed_reply_tokens": 644,
+      "reduction_ratio": 0.8435374149659864,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 27042,
-      "cumulative_packed_tokens": 16510,
-      "cumulative_net_tokens": 10532
+      "cumulative_baseline_tokens": 27179,
+      "cumulative_packed_tokens": 16507,
+      "cumulative_net_tokens": 10672
     },
     {
       "id": "T12",
@@ -522,14 +522,14 @@
         "samples/benchmark/r06_market_data/main.rs"
       ],
       "baseline_reply_tokens": 2680,
-      "packed_reply_tokens": 444,
-      "reduction_ratio": 0.8343283582089552,
+      "packed_reply_tokens": 428,
+      "reduction_ratio": 0.8402985074626865,
       "context_loss": false,
       "clamped": false,
       "schema_prefix_emitted": false,
-      "cumulative_baseline_tokens": 29889,
-      "cumulative_packed_tokens": 17138,
-      "cumulative_net_tokens": 12751
+      "cumulative_baseline_tokens": 30026,
+      "cumulative_packed_tokens": 17119,
+      "cumulative_net_tokens": 12907
     }
   ],
   "requires_live_daemon": false,

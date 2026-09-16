@@ -32,6 +32,7 @@ Usage:
 
   python3 scripts/cursor_local_mcp.py --workspace /path/to/symbotree
   python3 scripts/cursor_local_mcp.py --socket .symbotree/mcp.sock --no-autostart
+  python3 scripts/cursor_local_mcp.py --ensure-soak            # env start: UNIX soak, one daemon
   python3 scripts/cursor_local_mcp.py --print-config           # .cursor/mcp.json
   python3 scripts/cursor_local_mcp.py --print-config gemini    # ~/.gemini/settings.json
   python3 scripts/cursor_local_mcp.py --print-config claude    # .mcp.json ("type": "stdio")
@@ -345,8 +346,15 @@ async def ensure_daemon(
     *,
     autostart: bool,
     startup_timeout_s: float,
+    detach: bool = False,
 ) -> tuple[str, subprocess.Popen[bytes] | None]:
-    """Return a usable bearer token, starting `symbotreed` when needed."""
+    """Return a usable bearer token, starting `symbotreed` when needed.
+
+    If the soak is already live, return its token and do not spawn a second
+    daemon (AGENT-3734). ``detach=True`` (environment start) puts the child in
+    a new session so it outlives the start script; the stdio bridge leaves
+    this false and still terminates a daemon *it* started on exit.
+    """
     token = await first_live_token(socket_path, token_file)
     if token:
         return token, None
@@ -377,6 +385,9 @@ async def ensure_daemon(
     env["SYMBOTREE_FS_IDENTITY"] = "local"
     env["SYMBOTREE_AGENT_WORKSPACE"] = str(root.resolve())
     env["SYMBOTREE_WORKSPACE"] = str(root.resolve())
+    extra: dict[str, Any] = {}
+    if detach:
+        extra["start_new_session"] = True
     with open(log_path, "ab") as log:
         proc = subprocess.Popen(  # noqa: S603 - fixed argv, workspace-local binary
             args,
@@ -385,6 +396,7 @@ async def ensure_daemon(
             stdout=log,
             stderr=log,
             env=env,
+            **extra,
         )
 
     loop = asyncio.get_running_loop()
@@ -646,6 +658,57 @@ async def run_probe(args: argparse.Namespace) -> int:
     return 2
 
 
+def _socket_inode(socket_path: Path) -> int | None:
+    try:
+        return socket_path.stat().st_ino
+    except OSError:
+        return None
+
+
+async def run_ensure_soak(args: argparse.Namespace) -> int:
+    """Environment start: one UNIX soak, no foreground, no second daemon.
+
+    AGENT-3734 harbor. Not a new MCP tool. Never prints the bearer. The model
+    prompt must keep using ``--no-autostart``; only start/image may call this.
+    """
+    root, socket_path, token_file = _resolve_paths(args)
+    started_pid: int | None = None
+    try:
+        _token, started = await ensure_daemon(
+            root,
+            socket_path,
+            token_file,
+            autostart=True,
+            startup_timeout_s=args.startup_timeout,
+            detach=True,
+        )
+        if started is not None:
+            started_pid = started.pid
+    except BridgeError as exc:
+        report = {
+            "ok": False,
+            "socket": str(socket_path),
+            "socket_exists": socket_path.exists(),
+            "pack_context": False,
+            "query_ast_node": False,
+            "tools": [],
+            "started": False,
+            "pid": None,
+            "socket_inode": _socket_inode(socket_path),
+            "error": str(exc),
+        }
+        print(json.dumps(report, indent=2))
+        return 2
+    report = await probe_local_soak(socket_path, token_file)
+    report["started"] = started_pid is not None
+    report["pid"] = started_pid
+    report["socket_inode"] = _socket_inode(socket_path)
+    print(json.dumps(report, indent=2))
+    if report.get("ok") and report.get("pack_context"):
+        return 0
+    return 2
+
+
 async def run_rpc(args: argparse.Namespace) -> int:
     _root, socket_path, token_file = _resolve_paths(args)
     try:
@@ -741,6 +804,15 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--ensure-soak",
+        action="store_true",
+        help=(
+            "Idempotently start the workspace UNIX soak if it is not live "
+            "(environment start/image; not the model prompt). Prints JSON: "
+            "ok, pack_context, started, socket_inode. Never prints the bearer."
+        ),
+    )
+    parser.add_argument(
         "--probe",
         action="store_true",
         help=(
@@ -763,6 +835,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.print_config:
         print(config_snippet(workspace_root(args.workspace), args.print_config))
         return 0
+    if args.ensure_soak:
+        return asyncio.run(run_ensure_soak(args))
     if args.probe:
         args.autostart = False
         return asyncio.run(run_probe(args))
