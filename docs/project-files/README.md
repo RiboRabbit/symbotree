@@ -71,7 +71,7 @@ artifacts; they are grouped here by role and epic ID.
 
 48. **SymboDoc documentation claim packing** — claim-addressed docs context (modes on `pack_context`); session accounting dual of CTXPACK; private plane only. **Complete** (`next_open(48)=None`).
 49. **Cite-span honesty + pack-reply journal** — claim-bounded docs cite (`pack_docs_cite`) + session ring of 8 (`since=turn:N`); no new MCP tool/mode. **Complete** (`next_open(49)=None`).
-56. **Operator-complete Fluency** — negated-implement steal, land budget floor, R1b cheap-first, Cloud Agent pack harbor, live-model soak labels (`AGENT-3730`). **Open** (`next_open(56)=AGENT-3734`; AGENT-3733 arrived). CACHE-4502 stays parked.
+56. **Operator-complete Fluency** — negated-implement steal, land budget floor, R1b cheap-first, Cloud Agent pack harbor, live-model soak labels (`AGENT-3730`). **Open** (`next_open(56)=AGENT-3735`; AGENT-3734 arrived). CACHE-4502 stays parked.
 
 ## 02 — Foundation & DevX
 
@@ -308,7 +308,7 @@ artifacts; they are grouped here by role and epic ID.
 | File | Epic / ticket | Content |
 |------|---------------|---------|
 | `AGENT-3700-ultimate-fluency-epic.md` | `AGENT-3700` | Parent epic: mission/actuation/verify; F1–F14; tickets 3701–3714 |
-| `AGENT-3730-operator-complete-epic.md` | `AGENT-3730` | Phase 56 operator-complete Fluency; next_open=AGENT-3734; AGENT-3733 arrived |
+| `AGENT-3730-operator-complete-epic.md` | `AGENT-3730` | Phase 56 operator-complete Fluency; next_open=AGENT-3735; AGENT-3734 arrived |
 | `AGENT-3730-parking-lot.md` | `AGENT-3730` | Q5/Q7 refuses; CACHE-4502 stays parked |
 | `AGENT-3700-agent-prompt-pack.md` | `AGENT-3700` | Ready-to-copy agent prompt |
 | `AGENT-3701-ultimate-fluency-adr.md` | `AGENT-3701` | ADR + gap matrix + \(J\) freeze |

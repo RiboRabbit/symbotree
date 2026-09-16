@@ -1,6 +1,6 @@
 # AGENT-3734 | cloud_agent_pack_harbor
 
-**Status:** pending  
+**Status:** arrived  
 **Epic:** AGENT-3730  
 **mcp_tools_new:** 0  
 **Depends on:** AGENT-3730

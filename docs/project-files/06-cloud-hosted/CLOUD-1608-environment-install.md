@@ -36,9 +36,13 @@ bash scripts/cursor_cloud_start.sh
 
 Environment builds do not rerun install on a feature-branch boot. Start
 re-runs `ensure_symbotreed.sh` so any checked-out ref gets a matching daemon
-(incremental `cargo`; no-op when the stamp matches). The stdio bridge
-(`symbotree-local`) then autostarts `symbotreed` against `/workspace` and
-forces `SYMBOTREE_FS_IDENTITY=local`.
+(incremental `cargo`; no-op when the stamp matches), then **bakes the UNIX
+MCP soak** (`python3 scripts/cursor_local_mcp.py --ensure-soak`) so
+`.symbotree/mcp.sock` is listening with `pack_context` **before** agent
+handoff (AGENT-3734). Cloud Agents load repo rules but not
+`.cursor/mcp.json`, so the stdio bridge never autostarts for them. Start is
+idempotent if the sock is already live (one daemon). Token stays in a file
+the daemon already reads. Do not autostart from the model prompt.
 
 ## Prefer GHA if you do not want Cursor VM credits
 

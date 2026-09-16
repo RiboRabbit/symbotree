@@ -37,10 +37,15 @@ if grep -q 'symbotreed.srcsha' "${ENSURE}" && grep -q 'rev-parse HEAD' "${ENSURE
 else
   bad "ensure_symbotreed.sh must stamp git HEAD"
 fi
-if grep -q 'ensure_symbotreed.sh' "${START}"; then
-  ok "start rebuilds via ensure"
+if grep -q 'ensure_symbotreed.sh' "${START}" && grep -q -- '--ensure-soak' "${START}"; then
+  ok "start rebuilds via ensure and bakes UNIX soak"
 else
-  bad "cursor_cloud_start.sh must call ensure_symbotreed.sh"
+  bad "cursor_cloud_start.sh must call ensure_symbotreed.sh and --ensure-soak"
+fi
+if grep -q -- '--ensure-soak' "${LOCAL}"; then
+  ok "local MCP has --ensure-soak harbor"
+else
+  bad "cursor_local_mcp.py must expose --ensure-soak"
 fi
 
 echo "==> combined install encodes tinf compile deps, not GHA hold"
@@ -77,10 +82,11 @@ else
   ok "no repo .cursor/environment.json"
 fi
 if grep -q 'cursor_cloud_install.sh' "${ENVDOC}" \
-  && grep -q 'cursor_cloud_start.sh' "${ENVDOC}"; then
-  ok "env install doc points at combined scripts"
+  && grep -q 'cursor_cloud_start.sh' "${ENVDOC}" \
+  && grep -q 'mcp.sock' "${ENVDOC}"; then
+  ok "env install doc points at combined scripts and UNIX soak"
 else
-  bad "${ENVDOC} must name cursor_cloud_install.sh and cursor_cloud_start.sh"
+  bad "${ENVDOC} must name cursor_cloud_install.sh, cursor_cloud_start.sh, and mcp.sock"
 fi
 if grep -q 'SYMBOTREE_FS_IDENTITY' "${LOCAL}"; then
   ok "local MCP forces FS identity"

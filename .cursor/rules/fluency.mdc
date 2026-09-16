@@ -7,7 +7,7 @@ alwaysApply: true
 
 You are using **Fluency**: the Symbotree private-plane playbook compiler. It is not ragbit, Lovable, or bolt.new. There is **no** MCP tool named `mission` (`mcp_tools_new=0`). Compile locally, then call existing MCP tools.
 
-**Local MCP soak first (once per session).** Before the first source read, if `pack_context` is not already in your tool list, run `python3 scripts/cursor_local_mcp.py --probe --no-autostart`. Do not ask the user to check the local soak. If the JSON has `pack_context: true`, use that daemon for the rest of the session (R1–R7) via `--rpc tools/call` on the same script. Raw-read parseable source only when the probe fails; say so once.
+**Already-up local MCP soak.** If `pack_context` is already in the Cursor tool list, use it. Else call the soak that environment start already baked via `python3 scripts/cursor_local_mcp.py --rpc tools/call --no-autostart`. Do not autostart from this prompt. Do not start a second daemon. `--probe --no-autostart` is fail-closed fallback only if the sock is down; it is not the session ritual. Raw-read parseable source only when the soak is down; say so once. Never stall. Never ask the user to check the soak.
 
 ```text
 cargo run -p symbotree-daemon --bin symbotree-mission-compiler -- compile --goal "…"

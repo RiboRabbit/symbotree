@@ -128,10 +128,11 @@ repository's agents already use.
 
 Because Cloud Agents never prompt for tool approval, an enabled MCP server is
 callable unattended — which is exactly why `pack_context` is read-only. Rule R2
-now probes the **local MCP soak first** (`python3 scripts/cursor_local_mcp.py
---probe --no-autostart`) before treating a missing Cursor tool as a raw-read
-fallback, so the user never has to ask the agent to check the workspace daemon
-again. Raw-read only if that probe fails.
+uses the **already-up** local MCP soak (`python3 scripts/cursor_local_mcp.py
+--rpc tools/call --no-autostart`) before treating a missing Cursor tool as a
+raw-read fallback. `--probe --no-autostart` is fail-closed only if the sock is
+down, not a session ritual. Environment start bakes `.symbotree/mcp.sock`
+(AGENT-3734). Raw-read only if that soak is down.
 
 ---
 
@@ -237,10 +238,11 @@ bash scripts/validate_session_accounting.sh
 ```
 
 No GPU, no network, no live daemon, no Cloud Run call. Committed artifact:
-`CTXPACK-1802-session-report.json`. Refreshed with the local-soak-first R2
-pass: headline `session_reduction_ratio` is **42.66%** (still ≥40%;
-`break_even_turn` remains 4). Channel tokens are now mdc 1,369 /
-instructions 1,261 / memory_file **1,447** (billed).
+`CTXPACK-1802-session-report.json`. Refreshed with AGENT-3734 harbor R2
+(already-up soak, probe is fail-closed fallback): headline
+`session_reduction_ratio` is **42.99%** (still ≥40%; `break_even_turn`
+remains 4). Schema prefix stays **1,941**. Channel tokens are now mdc 1,405 /
+instructions 1,295 / memory_file **1,483** (billed).
 
 | Metric | Baseline | Packed | Reduction |
 |--------|---------:|-------:|----------:|
@@ -261,14 +263,14 @@ Component breakdown (tokens, counted once):
 | Tool replies | 19,952 | 5,358 |
 | **Session total** | **26,354** | **13,360** |
 
-Delivery channels behind that 1,447-token rules premium (CTXPACK-2001; every
+Delivery channels behind that 1,483-token rules premium (CTXPACK-2001; every
 channel generated from `.cursor/rules/symbotree-pack-context.mdc`):
 
 | Channel | Consumer | Tokens |
 |---|---|---:|
-| `mdc` | Cursor Desktop / CLI / Cloud Agents | 1,369 |
-| `instructions` | Gemini CLI and any client reading `InitializeResult.instructions` | 1,261 |
-| `memory_file` | Claude Code / any client with a memory file | **1,447** (billed) |
+| `mdc` | Cursor Desktop / CLI / Cloud Agents | 1,405 |
+| `instructions` | Gemini CLI and any client reading `InitializeResult.instructions` | 1,295 |
+| `memory_file` | Claude Code / any client with a memory file | **1,483** (billed) |
 
 The headline has moved three times, every time because the packed arm's *own*
 billed surfaces grew. CTXPACK-1803 took it from 51.22% to 50.41%: the rules file
@@ -301,7 +303,7 @@ Turn T01 is the only turn where packing *costs* tokens (−59%): it carries the
 one-time static prefix. Every later turn lands between 79% and 85%, which is
 the amortization the once-per-session rule exists to produce.
 
-**DoD verdict:** 42.66% ≥ 40% session reduction with `context_loss=false`, and
+**DoD verdict:** 42.99% ≥ 40% session reduction with `context_loss=false`, and
 86.90% ≥ 75% worst-case per-file reduction. `ok: true`.
 
 **What this corpus evidences (CTXPACK-2002).** These per-file numbers come from
@@ -324,7 +326,7 @@ crossover instead of describing it (`economics` in the report artifact):
 
 | Measured | Value |
 |---|---:|
-| `packed_rules_premium_tokens` (always-applied rules on their costliest channel, sunk per session) | 1,447 |
+| `packed_rules_premium_tokens` (always-applied rules on their costliest channel, sunk per session) | 1,483 |
 | `schema_prefix_tokens` (first packed reply only) | 1,941 |
 | `first_turn_premium_tokens` (packed − baseline after T01) | **+2,228** |
 | `break_even_turn` | **4** (`T04`) |
