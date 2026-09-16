@@ -100,6 +100,15 @@ Re-pack that path with a lower `threshold` (e.g. 60, then 40) until
 `context_loss` is `false`; the reduction barely moves. Never reason from a
 stream that reported `context_loss: true`.
 
+## R4c — cite a session-pack hit (CTXPACK-4310)
+
+When `session_pack_reuse=hit` and `files[i].body_cited` is true, the STREAM
+body is omitted. Reason from the **prior** comprehend in this session with the
+same `digest_id` and `schema_ref: "symbotree-stream-schema-v1"`. Do not invent
+source. Do not re-request the same payload (`same_payload_retry`). Near
+(`session_pack_reuse=near`) still carries a body — it is not identity. Miss,
+touch, cutoff, and edit-mode still carry their payload.
+
 ## R5 — respect the response budget
 
 Every tool reply passes the daemon's response budget clamp (default 8000

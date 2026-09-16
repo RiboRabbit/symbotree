@@ -44,7 +44,7 @@ Assumptions: first-tool / `would_refuse` is **shadow-only**; reuse (4303) keys o
 
 ## 2. Hang-off (do not regress)
 
-KERNEL-4201 `parse_count==1`; KERNEL-4202 pathless / hostile path; KERNEL-4203 `nm`==0 + private apply; KERNEL-4204 cap=20; KERNEL-4205 one `digest_id` / strip → `schema_mismatch`.
+KERNEL-4201 `parse_count==1`; KERNEL-4202 pathless / hostile path; KERNEL-4203 `nm`==0 + private apply; KERNEL-4204 cap=20; KERNEL-4205 one `digest_id` / strip → `schema_mismatch`. CTXPACK-4310 `session_pack_cite` hangs off 4303 (omit STREAM body on exact hit). It is **not** a sixth habit child; `next_open(53)` stays None.
 
 ---
 

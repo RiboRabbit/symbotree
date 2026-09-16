@@ -1,0 +1,86 @@
+{
+  "ticket": "CTXPACK-4310",
+  "epic": "CTXPACK-4310",
+  "status": "implemented",
+  "parent": "CTXPACK-4303",
+  "catechism_name": "session_pack_cite",
+  "mcp_tools_new": 0,
+  "claim_bound": "session_pack_reuse_hit_omits_body_cites_digest_near_miss_edit_keep_body",
+  "acceptance": {
+    "hit_omits_body": true,
+    "body_cited": true,
+    "digest_id_bit_identical": true,
+    "stream_tokens_honest": true,
+    "pack_serialize_count": 1,
+    "parse_count_eq_1": true,
+    "schema_emitted_false_on_hit": true,
+    "schema_ref": "symbotree-stream-schema-v1",
+    "mixed_batch_omits_hit_only": true,
+    "near_keeps_body": true,
+    "touch_cutoff_miss_keeps_body": true,
+    "edit_mode_unchanged": true,
+    "reuse_key_unchanged": true,
+    "no_second_hash_algorithm": true,
+    "sixth_habit_child": false,
+    "agent_3736": false,
+    "cache_4502_parked": true,
+    "error_id_cap": 20,
+    "phase_53_next_open": null,
+    "phase_56_next_open": null,
+    "phase_57_next_open": null,
+    "maturity_pin_rewritten": false,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/platform.rs",
+    "hooks": [
+      "pack_context_comprehend",
+      "PackFileReport.body",
+      "PackFileReport.body_cited"
+    ],
+    "key": "4205 content digest || cutoff || schema",
+    "hash_algorithm": "sha256",
+    "digest_sketch_unchanged": true
+  },
+  "ponytail": {
+    "ceiling": "reuse 4303 memo; omit body on pack_reuse_hit only; no second cache",
+    "upgrade": "CACHE-4502 stays parked"
+  },
+  "next": null,
+  "verified": {
+    "lib_tests": [
+      "platform::pack_context_tests::ctxpack_4303_session_pack_reuse_hit_and_touch_miss",
+      "platform::pack_context_tests::ctxpack_4310_hit_omits_body_and_cites_digest",
+      "platform::pack_context_tests::cache_4402_4404_reorder_is_near_not_hit_surgery_refuses_stale_root",
+      "platform::pack_context_tests::secret_bearing_file_warm_hits_on_second_comprehend"
+    ],
+    "sigma_weights_load": 0,
+    "live_soak": {
+      "path": "crates/symbotree-daemon/src/platform.rs",
+      "mode": "comprehend",
+      "session_id": "ctxpack-4310-live",
+      "first": {
+        "session_pack_reuse": "miss",
+        "has_body": true,
+        "body_cited": null,
+        "schema_emitted": true,
+        "stream_tokens": 2679,
+        "pack_serialize_count": 1,
+        "parse_count": 1
+      },
+      "second": {
+        "session_pack_reuse": "hit",
+        "has_body": false,
+        "body_cited": true,
+        "schema_emitted": false,
+        "schema_ref": "symbotree-stream-schema-v1",
+        "digest_id": "a065339d76431b18d7ad6cb54c9aa25f694e738bd818dc9079deea60cb2ad18c",
+        "stream_tokens": 2679,
+        "pack_serialize_count": 1,
+        "parse_count": 1
+      },
+      "digest_id_match": true,
+      "symbotree_live_model": false
+    }
+  }
+}
