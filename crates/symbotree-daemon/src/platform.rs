@@ -796,6 +796,7 @@ pub(crate) fn pack_file_at_threshold(
     threshold: f64,
     tokenizer: &ApproxCl100kTokenizer,
     allow_session_pack_reuse: bool,
+    session: &str,
 ) -> Result<PackedFile, PlatformError> {
     // CTXPACK-2101: one ranked serialize only. `serialize_ranked_cached` already
     // walks the stream internally; the previous extra unranked pass existed
@@ -810,7 +811,8 @@ pub(crate) fn pack_file_at_threshold(
     // A 4303 reuse hit skips serialize_ranked_cached, so take_last would bind
     // another test's leftover residual (UNIFY-2403 stream_n 471 vs 1951).
     if allow_session_pack_reuse {
-        if let Some(hit) = lookup_session_pack(&digest, threshold, PACK_SCHEMA_PREFIX_REF) {
+        if let Some(hit) = lookup_session_pack(session, &digest, threshold, PACK_SCHEMA_PREFIX_REF)
+        {
             return Ok(PackedFile {
                 language: hit.language,
                 stream_tokens: hit.stream_tokens,
@@ -839,9 +841,10 @@ pub(crate) fn pack_file_at_threshold(
                 && cand.digest != digest
             {
                 if let Some(near) =
-                    lookup_session_pack(&cand.digest, threshold, PACK_SCHEMA_PREFIX_REF)
+                    lookup_session_pack(session, &cand.digest, threshold, PACK_SCHEMA_PREFIX_REF)
                 {
                     let serialize_count = store_session_pack(
+                        session,
                         &digest,
                         threshold,
                         PACK_SCHEMA_PREFIX_REF,
@@ -890,6 +893,7 @@ pub(crate) fn pack_file_at_threshold(
     let pre_threshold_symbols = ranked.pre_threshold_count;
     let anchor_count = ranked.anchor_count;
     let serialize_count = store_session_pack(
+        session,
         &digest,
         threshold,
         PACK_SCHEMA_PREFIX_REF,
@@ -1051,6 +1055,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
             threshold,
             &tokenizer,
             allow_session_pack_reuse,
+            session,
         )?;
         let mut effective_threshold = threshold;
         if packed.context_loss {
@@ -1065,6 +1070,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
                     fallback,
                     &tokenizer,
                     allow_session_pack_reuse,
+                    session,
                 )?;
                 let recovered = !retried.context_loss;
                 packed = retried;
@@ -1108,7 +1114,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         reuse_serialize_max = reuse_serialize_max.max(packed.pack_serialize_count);
         merge_omitted_kind_counts(&mut omitted_kind_counts, packed.omitted_kind_counts);
 
-        // CTXPACK-4310: exact digest‖cutoff‖schema hit omits the STREAM body.
+        // CTXPACK-4310: exact session‖digest‖cutoff‖schema hit omits the STREAM body.
         // Near (CACHE-4404) is not identity — keep body. Miss keeps body.
         let cite_hit = packed.pack_reuse_hit;
         files.push(PackFileReport {

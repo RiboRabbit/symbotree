@@ -804,20 +804,24 @@ pub fn stamp_first_tool_telemetry(payload: &mut Value, session: &str) {
     write_first_tool_fields(payload, session);
 }
 
-/// CTXPACK-4303 reuse identity: existing 4205 content digest ‖ cutoff ‖ schema.
+/// CTXPACK-4303 reuse identity: session ‖ 4205 content digest ‖ cutoff ‖ schema.
 /// Digest is the Sha256 content hash already computed for 4205; cutoff and
-/// schema are extra key fields. Does **not** fold the 4302 histogram or the
+/// schema are extra key fields. Session namespaces the ledger so parallel
+/// `pack_context` callers (and `cargo test` threads) cannot cite-omit another
+/// session's STREAM body. Does **not** fold the 4302 histogram or the
 /// 4205 omitted-horizon sketch. Not a second algorithm.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct PackReuseKey {
+    session: String,
     digest: String,
     cutoff_bits: u64,
     schema: String,
 }
 
 impl PackReuseKey {
-    fn new(digest: &str, cutoff: f64, schema: &str) -> Self {
+    fn new(session: &str, digest: &str, cutoff: f64, schema: &str) -> Self {
         Self {
+            session: session.to_string(),
             digest: digest.to_string(),
             cutoff_bits: cutoff.to_bits(),
             schema: schema.to_string(),
@@ -849,12 +853,13 @@ fn pack_reuse_ledger() -> &'static Mutex<HashMap<PackReuseKey, CachedSessionPack
 }
 
 fn with_pack_reuse<R>(
+    session: &str,
     digest: &str,
     cutoff: f64,
     schema: &str,
     f: impl FnOnce(&mut HashMap<PackReuseKey, CachedSessionPack>, PackReuseKey) -> R,
 ) -> R {
-    let key = PackReuseKey::new(digest, cutoff, schema);
+    let key = PackReuseKey::new(session, digest, cutoff, schema);
     let mut g = pack_reuse_ledger()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -864,20 +869,28 @@ fn with_pack_reuse<R>(
     f(&mut g, key)
 }
 
-/// Hit when the same 4205 content digest ‖ cutoff ‖ schema was already packed.
-pub fn lookup_session_pack(digest: &str, cutoff: f64, schema: &str) -> Option<CachedSessionPack> {
-    with_pack_reuse(digest, cutoff, schema, |g, key| g.get(&key).cloned())
+/// Hit when the same session ‖ 4205 content digest ‖ cutoff ‖ schema was already packed.
+pub fn lookup_session_pack(
+    session: &str,
+    digest: &str,
+    cutoff: f64,
+    schema: &str,
+) -> Option<CachedSessionPack> {
+    with_pack_reuse(session, digest, cutoff, schema, |g, key| {
+        g.get(&key).cloned()
+    })
 }
 
-/// Remember a miss so the next identical triple is a hit.
+/// Remember a miss so the next identical session-triple is a hit.
 /// Returns the serialize count for this key (1 on first store).
 pub fn store_session_pack(
+    session: &str,
     digest: &str,
     cutoff: f64,
     schema: &str,
     mut pack: CachedSessionPack,
 ) -> u32 {
-    with_pack_reuse(digest, cutoff, schema, |g, key| {
+    with_pack_reuse(session, digest, cutoff, schema, |g, key| {
         let next = g
             .get(&key)
             .map(|prev| prev.serialize_count.saturating_add(1))
@@ -888,9 +901,9 @@ pub fn store_session_pack(
     })
 }
 
-/// Serialize count for the triple (0 if never packed).
-pub fn pack_serialize_count(digest: &str, cutoff: f64, schema: &str) -> u32 {
-    lookup_session_pack(digest, cutoff, schema)
+/// Serialize count for the session-triple (0 if never packed).
+pub fn pack_serialize_count(session: &str, digest: &str, cutoff: f64, schema: &str) -> u32 {
+    lookup_session_pack(session, digest, cutoff, schema)
         .map(|p| p.serialize_count)
         .unwrap_or(0)
 }
@@ -1561,20 +1574,28 @@ mod tests {
 
     #[test]
     fn ctxpack_4303_same_bytes_is_hit() {
-        let digest = unique_session("habit-4303-hit");
+        let session = unique_session("habit-4303-hit");
+        let digest = format!("{session}-digest");
         let schema = "symbotree-stream-schema-v1";
         assert!(
-            lookup_session_pack(&digest, 80.0, schema).is_none(),
+            lookup_session_pack(&session, &digest, 80.0, schema).is_none(),
             "cold key must miss"
         );
-        let n = store_session_pack(&digest, 80.0, schema, dummy_cached_pack("op greet"));
+        let n = store_session_pack(
+            &session,
+            &digest,
+            80.0,
+            schema,
+            dummy_cached_pack("op greet"),
+        );
         assert_eq!(n, 1);
-        let hit = lookup_session_pack(&digest, 80.0, schema).expect("same triple must hit");
+        let hit =
+            lookup_session_pack(&session, &digest, 80.0, schema).expect("same triple must hit");
         assert_eq!(hit.body, "op greet");
         assert_eq!(hit.serialize_count, 1);
-        assert_eq!(pack_serialize_count(&digest, 80.0, schema), 1);
+        assert_eq!(pack_serialize_count(&session, &digest, 80.0, schema), 1);
         assert_eq!(
-            PackReuseKey::new(&digest, 80.0, schema).digest,
+            PackReuseKey::new(&session, &digest, 80.0, schema).digest,
             digest,
             "reuse key keeps the 4205 content digest; no second algorithm"
         );
@@ -1582,23 +1603,30 @@ mod tests {
 
     #[test]
     fn ctxpack_4303_touch_cutoff_schema_miss() {
-        let digest = unique_session("habit-4303-miss");
+        let session = unique_session("habit-4303-miss");
+        let digest = format!("{session}-digest");
         let schema = "symbotree-stream-schema-v1";
-        store_session_pack(&digest, 80.0, schema, dummy_cached_pack("op keep"));
+        store_session_pack(
+            &session,
+            &digest,
+            80.0,
+            schema,
+            dummy_cached_pack("op keep"),
+        );
         assert!(
-            lookup_session_pack(&format!("{digest}-touch"), 80.0, schema).is_none(),
+            lookup_session_pack(&session, &format!("{digest}-touch"), 80.0, schema).is_none(),
             "one-byte digest touch must miss"
         );
         assert!(
-            lookup_session_pack(&digest, 40.0, schema).is_none(),
+            lookup_session_pack(&session, &digest, 40.0, schema).is_none(),
             "cutoff change must miss"
         );
         assert!(
-            lookup_session_pack(&digest, 80.0, "other-schema").is_none(),
+            lookup_session_pack(&session, &digest, 80.0, "other-schema").is_none(),
             "schema change must miss"
         );
         assert!(
-            lookup_session_pack(&digest, 80.0, schema).is_some(),
+            lookup_session_pack(&session, &digest, 80.0, schema).is_some(),
             "original triple must still hit"
         );
         let mut payload = json!({"ok": true});
@@ -1609,6 +1637,27 @@ mod tests {
         let mut miss = json!({"ok": true});
         stamp_session_pack_reuse(&mut miss, SessionPackReuseKind::Miss, 1);
         assert_eq!(miss["session_pack_reuse"], "miss");
+    }
+
+    #[test]
+    fn ctxpack_4310_reuse_ledger_is_per_session() {
+        let digest = unique_session("habit-4310-session-ns");
+        let schema = "symbotree-stream-schema-v1";
+        store_session_pack(
+            "sess-a",
+            &digest,
+            80.0,
+            schema,
+            dummy_cached_pack("op greet"),
+        );
+        assert!(
+            lookup_session_pack("sess-b", &digest, 80.0, schema).is_none(),
+            "another session must not cite-omit this digest"
+        );
+        assert!(
+            lookup_session_pack("sess-a", &digest, 80.0, schema).is_some(),
+            "own session still hits"
+        );
     }
 
     #[test]
@@ -1659,10 +1708,17 @@ mod tests {
     fn cache_4403_vault_wrap_not_applicable_in_memory() {
         assert_eq!(CACHE_4403_TICKET, "CACHE-4403");
         assert_eq!(CACHE_4403_CLAIM_BOUND, "not_applicable_in_memory");
+        let session = unique_session("cache-4403-ram-sess");
         let digest = unique_session("cache-4403-ram");
         let schema = "symbotree-stream-schema-v1";
-        store_session_pack(&digest, 80.0, schema, dummy_cached_pack("op greet"));
-        let hit = lookup_session_pack(&digest, 80.0, schema).expect("ram ledger hit");
+        store_session_pack(
+            &session,
+            &digest,
+            80.0,
+            schema,
+            dummy_cached_pack("op greet"),
+        );
+        let hit = lookup_session_pack(&session, &digest, 80.0, schema).expect("ram ledger hit");
         assert_eq!(
             hit.body, "op greet",
             "in-memory STREAM stays plaintext; no ChaCha frame"
@@ -1819,11 +1875,19 @@ mod tests {
             CACHE_4501_PROMOTE_MIN_WOULD_HIT_RATE
         ));
 
+        let session = unique_session("cache-4501-pack-sess");
         let digest = unique_session("cache-4501-pack");
         let schema = "symbotree-stream-schema-v1";
-        store_session_pack(&digest, 80.0, schema, dummy_cached_pack("op ghost"));
+        store_session_pack(
+            &session,
+            &digest,
+            80.0,
+            schema,
+            dummy_cached_pack("op ghost"),
+        );
         let _ = observe_ghost_completion(&digest, "other-prompt", &model, &policy);
-        let pack = lookup_session_pack(&digest, 80.0, schema).expect("STREAM table untouched");
+        let pack =
+            lookup_session_pack(&session, &digest, 80.0, schema).expect("STREAM table untouched");
         assert_eq!(pack.body, "op ghost");
 
         let mut payload = json!({"ok": true, "applied": 3, "digest_id": code_a});
