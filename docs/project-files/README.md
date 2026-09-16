@@ -304,6 +304,8 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4008-bref-fleet-gate-evidence.json` | `WORLD-4008` | Conjunction evaluator; fixture-only gate_pass=false; no WORLD-4009 |
 | `WORLD-4010-ecc-graphify-research.md` | `WORLD-4010` | Research: ECC + Graphify ideas triaged ship/rebin/park/refuse into WORLD/Fluency (`mcp_tools_new=0`) |
 | `WORLD-4010-ecc-graphify-research-evidence.json` | `WORLD-4010` | Clone SHAs, Fluency digest_ids, clamped dual-file pack honesty |
+| `WORLD-4010-agent-prompt-pack.md` | `WORLD-4010` | Copy-paste next-agent prompt; implements WORLD-4011 only |
+| `WORLD-4011-cross-file-edge-honesty.md` | `WORLD-4011` | Charter: CACHE-201 second-pass EXTRACTED/INFERRED/AMBIGUOUS edges; no new MCP tool |
 | `WORLD-4000-final-live-envelope-notes.md` | `WORLD-4000` Final | Pass D live envelope; `gate_pass=true`; optional B5/B7 quarantined |
 | `WORLD-4000-final-live-envelope-evidence.json` | `WORLD-4000` Final | Land/roam/lease-apply/evolve; quiet evolve stays fixture_only |
 

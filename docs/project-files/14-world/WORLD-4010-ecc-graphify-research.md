@@ -1,7 +1,7 @@
 # WORLD-4010 Research Integration — ECC + Graphify → Symbotree
 
 **Date:** 2026-09-16  
-**Status:** Research only (no code in this ticket)  
+**Status:** Research complete. Next-agent prompt: [`WORLD-4010-agent-prompt-pack.md`](./WORLD-4010-agent-prompt-pack.md). First ship charter: [`WORLD-4011-cross-file-edge-honesty.md`](./WORLD-4011-cross-file-edge-honesty.md) (code not started).  
 **Input:** GitHub clones of [affaan-m/ECC](https://github.com/affaan-m/ECC) and [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify)  
 **Method:** Fluency `comprehend_known_file` of `crates/symbotree-daemon/src/mission_compiler.rs` (Ĵ=80, continuation `done`) + clamped dual-file pack of `world.rs`/`platform.rs` (R5: did not retry) + source-level read of both external trees  
 **Council rule:** `mcp_tools_new=0`. Do not widen public `autonomy-edge`. Never SGD on the Fluency compile path. Never set `SYMBOTREE_ALLOW_TOOLS=all`.
