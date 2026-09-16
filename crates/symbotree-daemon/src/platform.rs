@@ -77,10 +77,10 @@ use symbotree_instrument::{
 };
 use symbotree_parser::parse_masked_source;
 use symbotree_stream::{
-    detect_context_loss, render_compact_stream_body, serialize_ranked_ast, serialize_ranked_cached,
-    take_last_omitted_kind_counts, take_last_stream_ingest_reserve, ApproxCl100kTokenizer,
-    RankOptions, StreamOptions, MIN_THRESHOLD_PRE_SYMBOLS, STATIC_STREAM_SCHEMA_PREFIX,
-    STREAM_RANK_ORDER_TOLERANCE,
+    classify_kind, detect_context_loss, render_compact_stream_body, serialize_ranked_ast,
+    serialize_ranked_cached, take_last_omitted_kind_counts, take_last_stream_ingest_reserve,
+    ApproxCl100kTokenizer, RankOptions, StreamOptions, MIN_THRESHOLD_PRE_SYMBOLS,
+    STATIC_STREAM_SCHEMA_PREFIX, STREAM_RANK_ORDER_TOLERANCE,
 };
 use thiserror::Error;
 
@@ -750,6 +750,31 @@ pub(crate) struct PackedFile {
     pub(crate) pack_serialize_count: u32,
 }
 
+/// CACHE-4402: 3509 op-set signature from the cached AST, not the thresholded
+/// STREAM. Ranking can drop different siblings after a reorder; the AST KEEP
+/// set does not. Never a third hash algorithm (`archetype_key` only).
+fn cache_4402_op_set_signature(cache: &AstCache, path: &str) -> String {
+    let mut body = String::new();
+    if let Ok(nodes) = cache.node_hashes(path) {
+        for (_, kind, _) in nodes {
+            if let Some(op) = classify_kind(&kind) {
+                body.push_str(op.as_str());
+                body.push('\n');
+            }
+        }
+    }
+    crate::quotient::archetype_key("", &body)
+}
+
+fn cache_root_h_node(cache: &AstCache, path: &str) -> String {
+    cache
+        .root_hash(path)
+        .ok()
+        .flatten()
+        .map(|h| h.0)
+        .unwrap_or_default()
+}
+
 /// Pack one file at `threshold`, reporting whether thresholding lost structure.
 ///
 /// `source_for_names` must be the **masked** source text whose byte spans match
@@ -791,6 +816,44 @@ pub(crate) fn pack_file_at_threshold(
                 pack_reuse_near: false,
                 pack_serialize_count: hit.serialize_count,
             });
+        }
+        // CACHE-4402: retrieval before serialize. AST op-set (3509), not
+        // thresholded body. Same H_node (touch) stays a miss.
+        let signature = cache_4402_op_set_signature(cache, path);
+        let root_h_node = cache_root_h_node(cache, path);
+        if let Some(cand) =
+            lookup_near_session_pack(&signature, threshold, PACK_SCHEMA_PREFIX_REF, path)
+        {
+            if !cand.root_h_node.is_empty()
+                && !root_h_node.is_empty()
+                && cand.root_h_node != root_h_node
+                && cand.digest != digest
+            {
+                if let Some(near) =
+                    lookup_session_pack(&cand.digest, threshold, PACK_SCHEMA_PREFIX_REF)
+                {
+                    let serialize_count = store_session_pack(
+                        &digest,
+                        threshold,
+                        PACK_SCHEMA_PREFIX_REF,
+                        near.clone(),
+                    );
+                    return Ok(PackedFile {
+                        language: near.language,
+                        stream_tokens: near.stream_tokens,
+                        body: near.body,
+                        context_loss: near.context_loss,
+                        threshold_floor_applied: near.threshold_floor_applied,
+                        retained_symbols: near.retained_symbols,
+                        pre_threshold_symbols: near.pre_threshold_symbols,
+                        anchor_count: near.anchor_count,
+                        omitted_kind_counts: near.omitted_kind_counts,
+                        pack_reuse_hit: false,
+                        pack_reuse_near: true,
+                        pack_serialize_count: serialize_count,
+                    });
+                }
+            }
         }
     }
     let _ = take_last_omitted_kind_counts();
@@ -834,35 +897,15 @@ pub(crate) fn pack_file_at_threshold(
             serialize_count: 0,
         },
     );
-    // CACHE-4402: retrieval sidecar beside 4303. Exact key unchanged.
-    // 3509 archetype_key (prefix of structural_signature) — not nodes.hash.
-    let mut pack_reuse_near = false;
+    // CACHE-4402: index this miss for later reorder retrieval.
     if allow_session_pack_reuse {
-        let signature = crate::quotient::archetype_key("", &body);
-        let root_h_node = cache
-            .root_hash(path)
-            .ok()
-            .flatten()
-            .map(|h| h.0)
-            .unwrap_or_default();
-        if let Some(cand) =
-            lookup_near_session_pack(&signature, threshold, PACK_SCHEMA_PREFIX_REF, path)
-        {
-            if !cand.root_h_node.is_empty()
-                && !root_h_node.is_empty()
-                && cand.root_h_node != root_h_node
-                && cand.digest != digest
-            {
-                pack_reuse_near = true;
-            }
-        }
         store_near_session_pack(
-            &signature,
+            &cache_4402_op_set_signature(cache, path),
             threshold,
             PACK_SCHEMA_PREFIX_REF,
             path,
             &digest,
-            &root_h_node,
+            &cache_root_h_node(cache, path),
         );
     }
     Ok(PackedFile {
@@ -876,7 +919,7 @@ pub(crate) fn pack_file_at_threshold(
         anchor_count,
         omitted_kind_counts,
         pack_reuse_hit: false,
-        pack_reuse_near,
+        pack_reuse_near: false,
         pack_serialize_count: serialize_count,
     })
 }
@@ -9999,7 +10042,7 @@ mod pack_context_tests {
             ));
         }
         let alpha = format!("def alpha_{marker}():\n    return 1\n");
-        let beta = format!("def beta_{marker}():\n    return 2\n");
+        let beta = format!("def beta_{marker}():\n    if True:\n        return 2\n");
         let body_ab = format!("{alpha}{beta}{helpers}");
         std::fs::write(&file, &body_ab).unwrap();
         let cache = dir.path().join("cache-4402.db");
