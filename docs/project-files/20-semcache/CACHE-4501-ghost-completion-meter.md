@@ -43,6 +43,10 @@ Promote CACHE-4502 only when **both** hold:
 
 This soak is below both floors → **`gate_pass=false`**. Stop at the meter is success.
 
+## Local CI (2026-09-16, session unset)
+
+CircleCI-parity on this machine: bootstrap ×2, ruff, pytest unit 725/18 deselected, `cargo fmt --all --check`, clippy `-D warnings` (`SIGMA_WEIGHTS_LOAD=0`), `cargo test --workspace` (daemon lib 565), KERNEL-4203 public-edge (5 tests + `nm==0`), differential SAST vs `origin/main` (`finding_count=0 blocking=0`), MCP `run_sast_scan` `failures=0` `mcp_tools_new=0`. Public `autonomy-edge` allowlist diff vs main is empty. Cloud CI was not dispatched.
+
 ## Acceptance
 
 1. Evidence JSON with `n`, `would_hit_rate`, claim_bound “ghost serves nothing”.  
