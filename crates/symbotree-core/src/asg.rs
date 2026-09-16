@@ -108,6 +108,47 @@ impl LspSymbolKind {
     }
 }
 
+/// WORLD-4011 honesty stamp on a directed edge. Surgery bind is EXTRACTED only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum EdgeConfidence {
+    /// Explicit in the source AST (import path, qualified call to a cached decl).
+    #[default]
+    Extracted,
+    /// Name resolved uniquely in another file; no explicit import AST.
+    Inferred,
+    /// Zero or N>1 candidates. Never a traversable hop or surgery address.
+    Ambiguous,
+}
+
+impl EdgeConfidence {
+    pub const EXTRACTED: &'static str = "EXTRACTED";
+    pub const INFERRED: &'static str = "INFERRED";
+    pub const AMBIGUOUS: &'static str = "AMBIGUOUS";
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Extracted => Self::EXTRACTED,
+            Self::Inferred => Self::INFERRED,
+            Self::Ambiguous => Self::AMBIGUOUS,
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            Self::EXTRACTED => Some(Self::Extracted),
+            Self::INFERRED => Some(Self::Inferred),
+            Self::AMBIGUOUS => Some(Self::Ambiguous),
+            _ => None,
+        }
+    }
+
+    /// INFERRED / AMBIGUOUS hashes are identity-only — never `execute_ast_surgery` targets.
+    pub fn allows_surgery_bind(self) -> bool {
+        matches!(self, Self::Extracted)
+    }
+}
+
 /// Non-tree edge kinds stored in `edges.edge_type` (never `ast_child`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -120,6 +161,12 @@ pub enum AsgEdgeType {
     SharedMemory,
     /// QUANT-901: Python quant kernel maps onto a generated C++ equivalent.
     TranslatesTo,
+    /// WORLD-4011: same-language call resolved across files.
+    Calls,
+    /// WORLD-4011: type/class inheritance across files.
+    Inherits,
+    /// WORLD-4011: mixin / trait inclusion across files.
+    MixesIn,
 }
 
 impl AsgEdgeType {
@@ -131,6 +178,9 @@ impl AsgEdgeType {
             Self::Imports => "imports",
             Self::SharedMemory => "shared_memory",
             Self::TranslatesTo => "translates_to",
+            Self::Calls => "calls",
+            Self::Inherits => "inherits",
+            Self::MixesIn => "mixes_in",
         }
     }
 
@@ -140,6 +190,9 @@ impl AsgEdgeType {
             "imports" => Some(Self::Imports),
             "shared_memory" => Some(Self::SharedMemory),
             "translates_to" => Some(Self::TranslatesTo),
+            "calls" => Some(Self::Calls),
+            "inherits" => Some(Self::Inherits),
+            "mixes_in" => Some(Self::MixesIn),
             _ => None,
         }
     }
@@ -299,5 +352,15 @@ mod tests {
         assert_ne!(AsgEdgeType::FfiCall.as_str(), AsgEdgeType::AST_CHILD);
         assert!(!AsgEdgeType::is_asg(AsgEdgeType::AST_CHILD));
         assert!(AsgEdgeType::is_asg("ffi_call"));
+        assert!(AsgEdgeType::is_asg("calls"));
+        assert!(AsgEdgeType::is_asg("inherits"));
+        assert!(AsgEdgeType::is_asg("mixes_in"));
+        assert!(EdgeConfidence::Extracted.allows_surgery_bind());
+        assert!(!EdgeConfidence::Inferred.allows_surgery_bind());
+        assert!(!EdgeConfidence::Ambiguous.allows_surgery_bind());
+        assert_eq!(
+            EdgeConfidence::parse("INFERRED"),
+            Some(EdgeConfidence::Inferred)
+        );
     }
 }
