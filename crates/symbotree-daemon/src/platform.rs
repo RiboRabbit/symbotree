@@ -704,7 +704,13 @@ pub(crate) fn read_source_text(path: &str) -> Result<String, PlatformError> {
 struct PackFileReport {
     path: String,
     language: String,
-    body: String,
+    /// STREAM-301 body. Absent on an exact CTXPACK-4303 hit (CTXPACK-4310
+    /// cite-by-digest). Never a fake empty stream.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    body: Option<String>,
+    /// CTXPACK-4310: reason from the prior comprehend with the same `digest_id`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    body_cited: Option<bool>,
     raw_tokens: usize,
     stream_tokens: usize,
     reduction_ratio: f64,
@@ -1102,10 +1108,14 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         reuse_serialize_max = reuse_serialize_max.max(packed.pack_serialize_count);
         merge_omitted_kind_counts(&mut omitted_kind_counts, packed.omitted_kind_counts);
 
+        // CTXPACK-4310: exact digest‖cutoff‖schema hit omits the STREAM body.
+        // Near (CACHE-4404) is not identity — keep body. Miss keeps body.
+        let cite_hit = packed.pack_reuse_hit;
         files.push(PackFileReport {
             path: path.clone(),
             language: packed.language,
-            body: packed.body,
+            body: if cite_hit { None } else { Some(packed.body) },
+            body_cited: cite_hit.then_some(true),
             raw_tokens,
             stream_tokens: packed.stream_tokens,
             reduction_ratio,
@@ -5386,6 +5396,58 @@ mod pack_context_tests {
         }
     }
 
+    /// CTXPACK-4310: exact hit omits `body` and stamps `body_cited`.
+    fn assert_body_cited(hit_file: &Value, miss_file: &Value) {
+        assert!(
+            hit_file.get("body").is_none() || hit_file["body"].is_null(),
+            "hit must omit STREAM body, not replay it: {hit_file}"
+        );
+        assert_eq!(
+            hit_file["body_cited"], true,
+            "hit must stamp body_cited: {hit_file}"
+        );
+        assert!(
+            miss_file["body"].as_str().is_some_and(|s| !s.is_empty()),
+            "prior miss must carry STREAM body: {miss_file}"
+        );
+        assert_eq!(
+            hit_file["stream_tokens"], miss_file["stream_tokens"],
+            "cited stream_tokens must match the miss that filled the memo"
+        );
+        assert_eq!(
+            hit_file["raw_tokens"], miss_file["raw_tokens"],
+            "cited raw_tokens stay honest"
+        );
+        assert_eq!(
+            hit_file["reduction_ratio"], miss_file["reduction_ratio"],
+            "do not lie about reduction_ratio after cite-omit"
+        );
+    }
+
+    fn assert_body_present(file: &Value) {
+        assert!(
+            file["body"].as_str().is_some_and(|s| !s.is_empty()),
+            "miss/near must keep STREAM body: {file}"
+        );
+        assert!(
+            file.get("body_cited").is_none() || file["body_cited"] == false,
+            "cite-omit only on exact hit: {file}"
+        );
+    }
+
+    fn write_reuse_fixture(dir: &TempDir, stem: &str) -> (PathBuf, String) {
+        let marker = format!("{stem}_{}", dir.path().display()).replace(['/', '\\', '.'], "_");
+        let file = dir.path().join(format!("{stem}.py"));
+        let mut body = format!("def {marker}():\n    return 0\n");
+        for i in 0..24 {
+            body.push_str(&format!(
+                "def helper_{marker}_{i}():\n    x = {i}\n    return x\n"
+            ));
+        }
+        std::fs::write(&file, &body).unwrap();
+        (file, marker)
+    }
+
     /// One `edit`-mode request, optionally carrying the CTXPACK-1803
     /// disambiguators.
     fn edit_request(
@@ -6048,6 +6110,10 @@ mod pack_context_tests {
             !cold_body.contains("AKIAIOSFODNN7EXAMPLE"),
             "cold pack leaked plaintext credential"
         );
+        assert!(
+            cold["files"][0].get("body_cited").is_none(),
+            "cold miss must carry STREAM body, not a cite: {cold}"
+        );
 
         // Warm path: source_hash already matches masked digest — skip re-parse.
         {
@@ -6067,11 +6133,21 @@ mod pack_context_tests {
         ))
         .expect("warm comprehend pack");
 
-        let warm_body = warm["files"][0]["body"].as_str().unwrap();
-        assert_eq!(
-            warm_body, cold_body,
-            "warm hit must produce identical packed body"
-        );
+        // CTXPACK-4310: same-bytes 4303 hit cites the prior pack (no body).
+        // Near is not this path. Do not treat a missing body as a leak.
+        if warm["session_pack_reuse"] == "hit" {
+            assert_body_cited(&warm["files"][0], &cold["files"][0]);
+            assert_eq!(
+                warm["files"][0]["stream_tokens"], cold["files"][0]["stream_tokens"],
+                "cited stream size must stay honest: {warm}"
+            );
+        } else {
+            let warm_body = warm["files"][0]["body"].as_str().unwrap();
+            assert_eq!(
+                warm_body, cold_body,
+                "warm miss/near must still emit STREAM body"
+            );
+        }
         assert!(
             !warm.to_string().contains("AKIAIOSFODNN7EXAMPLE"),
             "warm pack leaked plaintext credential"
@@ -10106,7 +10182,20 @@ mod pack_context_tests {
             "4201 parse_count==1 on hit: {second}"
         );
         assert_eq!(second["digest_id"], first_digest, "{second}");
-        assert_eq!(second["files"][0]["body"], first["files"][0]["body"]);
+        assert_eq!(
+            second["schema_emitted"], false,
+            "hit must not re-emit schema prefix: {second}"
+        );
+        assert_eq!(
+            second["schema_ref"], "symbotree-stream-schema-v1",
+            "{second}"
+        );
+        assert_eq!(
+            second["stream_tokens"], first["stream_tokens"],
+            "cited stream size stays honest: {second}"
+        );
+        assert_body_cited(&second["files"][0], &first["files"][0]);
+        assert_body_present(&first["files"][0]);
         assert_eq!(second["first_tool"], "pack_context");
         assert!(second.get("would_refuse").is_some(), "{second}");
         if first.get("omitted_kinds_histogram").is_some() {
@@ -10146,6 +10235,7 @@ mod pack_context_tests {
         assert_eq!(touch["pack_serialize_count"], 1, "{touch}");
         assert_eq!(touch["parse_count"], 1, "{touch}");
         assert_ne!(touch["digest_id"], first_digest, "{touch}");
+        assert_body_present(&touch["files"][0]);
 
         let mut thr_req = base_request(vec![path], "comprehend", &cache, session);
         // 20 is not a CTXPACK-1904 fallback (60/40); a fallback store must not
@@ -10158,6 +10248,93 @@ mod pack_context_tests {
         );
         assert_eq!(cutoff["ok"], true, "4301 shadow still does not refuse");
         assert_eq!(cutoff["first_tool"], "pack_context");
+        assert_body_present(&cutoff["files"][0]);
+    }
+
+    /// CTXPACK-4310: hit cites by digest (no STREAM body); mixed batch omits
+    /// only the hit file; stream_tokens stay honest.
+    #[cfg(not(feature = "public-edge"))]
+    #[test]
+    fn ctxpack_4310_hit_omits_body_and_cites_digest() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let (file_a, _) = write_reuse_fixture(&dir, "cite_a");
+        let (file_b, _) = write_reuse_fixture(&dir, "cite_b");
+        let cache = dir.path().join("habit-4310.db");
+        let session = "ctxpack-4310-pack";
+        let path_a = file_a.to_string_lossy().into_owned();
+        let path_b = file_b.to_string_lossy().into_owned();
+
+        let first = pack_context(base_request(
+            vec![path_a.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("first pack");
+        assert_eq!(first["ok"], true, "{first}");
+        assert_eq!(first["session_pack_reuse"], "miss", "{first}");
+        assert_eq!(first["pack_serialize_count"], 1, "{first}");
+        assert_eq!(first["parse_count"], 1, "{first}");
+        assert_body_present(&first["files"][0]);
+        let first_digest = first["digest_id"].as_str().unwrap_or("").to_string();
+        assert_eq!(first_digest.len(), 64, "{first}");
+        let first_stream = first["stream_tokens"].clone();
+
+        let second = pack_context(base_request(
+            vec![path_a.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("second pack");
+        assert_eq!(second["ok"], true, "{second}");
+        assert_eq!(
+            second["session_pack_reuse"], "hit",
+            "same-bytes must cite, not replay: {second}"
+        );
+        assert_eq!(second["pack_serialize_count"], 1, "{second}");
+        assert_eq!(second["parse_count"], 1, "{second}");
+        assert_eq!(second["digest_id"], first_digest, "{second}");
+        assert_eq!(second["schema_emitted"], false, "{second}");
+        assert_eq!(
+            second["schema_ref"], "symbotree-stream-schema-v1",
+            "{second}"
+        );
+        assert_eq!(second["stream_tokens"], first_stream, "{second}");
+        assert_body_cited(&second["files"][0], &first["files"][0]);
+        let dumped = second.to_string();
+        assert!(
+            !dumped.contains("\"body\":"),
+            "hit must omit body key: {second}"
+        );
+        assert!(!dumped.contains("blake3"), "{second}");
+
+        let mixed = pack_context(base_request(
+            vec![path_a.clone(), path_b.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("mixed batch");
+        assert_eq!(mixed["ok"], true, "{mixed}");
+        assert_ne!(
+            mixed["session_pack_reuse"], "hit",
+            "mixed batch is not reuse_hit_all: {mixed}"
+        );
+        let files = mixed["files"].as_array().expect("files");
+        assert_eq!(files.len(), 2, "{mixed}");
+        let hit_file = files
+            .iter()
+            .find(|f| f["path"].as_str() == Some(path_a.as_str()))
+            .expect("path_a");
+        let miss_file = files
+            .iter()
+            .find(|f| f["path"].as_str() == Some(path_b.as_str()))
+            .expect("path_b");
+        assert_body_cited(hit_file, &first["files"][0]);
+        assert_body_present(miss_file);
     }
 
     /// CACHE-4402 + CACHE-4404: sibling reorder is exact miss + `near`.
@@ -10238,6 +10415,7 @@ mod pack_context_tests {
             "{reordered}"
         );
         assert_ne!(reordered["digest_id"], first_digest, "{reordered}");
+        assert_body_present(&reordered["files"][0]);
         let dumped = reordered.to_string();
         assert!(!dumped.contains("blake3"), "{reordered}");
         assert!(!dumped.contains("aes-gcm"), "{reordered}");
@@ -10253,6 +10431,7 @@ mod pack_context_tests {
             again["session_pack_reuse"], "hit",
             "4303 exact path must still hit: {again}"
         );
+        assert_body_cited(&again["files"][0], &reordered["files"][0]);
 
         let near_sig = crate::quotient::archetype_key(
             "",
