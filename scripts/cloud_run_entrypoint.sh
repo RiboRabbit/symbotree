@@ -39,9 +39,10 @@ fi
 export SYMBOTREE_SOCK="${SYMBOTREE_SOCK:-/tmp/symbotree.sock}"
 
 # Hosted public edge defaults to autonomy-edge (CLOUD-1604 / ADR D6).
-# Operators may override via SYMBOTREE_ALLOW_TOOLS, but must not set `all`
-# on the public URL. KERNEL-4203: the public-edge artifact compiles apply
-# out — even `SYMBOTREE_ALLOW_TOOLS=all` cannot enable execute_ast_surgery.
+# Operators may override via SYMBOTREE_ALLOW_TOOLS, but must not set the
+# public URL to the unrestricted allowlist token. KERNEL-4203: the
+# public-edge artifact compiles apply out — even that unrestricted token
+# cannot enable execute_ast_surgery.
 export SYMBOTREE_ALLOW_TOOLS="${SYMBOTREE_ALLOW_TOOLS:-autonomy-edge}"
 
 # Prefer env token when present (Secret Manager → env injection). Auto-generate

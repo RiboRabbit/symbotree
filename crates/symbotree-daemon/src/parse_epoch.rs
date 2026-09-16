@@ -25,10 +25,12 @@
 //! 4304 accumulates one session-scoped monotone integer
 //! (`would_have_raw_tokens`) of uncompressed coverage including dropped
 //! and refused raw. Ratios derived; never a prose lecture.
-//! Upgrade = CTXPACK-4305 use_pack_context_refuse (flag-off; ErrorId alias).
+//! 4305 `use_pack_context_refuse` is flag-off until 4301 fire-rate is known;
+//! when armed it aliases `capability_denied` (no 21st ErrorId).
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
@@ -79,6 +81,19 @@ pub const CTXPACK_4304_TICKET: &str = "CTXPACK-4304";
 /// Honesty: one monotone integer of uncompressed coverage including dropped.
 pub const CTXPACK_4304_CLAIM_BOUND: &str =
     "would_have_raw_tokens_one_monotone_integer_includes_dropped";
+
+/// CTXPACK-4305 / PARK-S1-4 catalog id.
+pub const CTXPACK_4305_TICKET: &str = "CTXPACK-4305";
+/// Honesty: flag-off until 4301 fire-rate is known; armed refuse aliases capability_denied.
+pub const CTXPACK_4305_CLAIM_BOUND: &str =
+    "use_pack_context_refuse_flag_off_aliases_capability_denied_no_21st_error_id";
+/// Production arming switch. Unset / 0 / false = shadow only (4301).
+pub const USE_PACK_CONTEXT_REFUSE_ENV: &str = "SYMBOTREE_USE_PACK_CONTEXT_REFUSE";
+
+thread_local! {
+    /// 0 = consult env (default off); 1 = force off; 2 = force on. Per-test.
+    static TEST_REFUSE_ARMED: Cell<u8> = const { Cell::new(0) };
+}
 
 const LEDGER_CAP: usize = 256;
 const PATH_CAP: usize = 256;
@@ -574,7 +589,7 @@ pub fn note_would_refuse(session: &str, fired: bool) {
     });
 }
 
-/// Catechism §498 predicate. Ticket 5 will refuse; ticket 1 only measures.
+/// Catechism §498 predicate. Ticket 5 refuses when armed; ticket 1 only measures.
 pub fn shadow_would_refuse_raw(
     language: Option<&str>,
     byte_len: u64,
@@ -585,6 +600,47 @@ pub fn shadow_would_refuse_raw(
         && byte_len > RAW_REFUSE_BYTE_FLOOR
         && !explicit_verbatim
         && pack_context_available
+}
+
+fn env_use_pack_context_refuse_armed() -> bool {
+    match std::env::var(USE_PACK_CONTEXT_REFUSE_ENV) {
+        Ok(v) => matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "on" | "yes"
+        ),
+        Err(_) => false,
+    }
+}
+
+/// CTXPACK-4305: default off. Env or test guard may arm extreme-tail refuse.
+pub fn use_pack_context_refuse_armed() -> bool {
+    match TEST_REFUSE_ARMED.with(Cell::get) {
+        1 => false,
+        2 => true,
+        _ => env_use_pack_context_refuse_armed(),
+    }
+}
+
+/// Holds the 4305 arming override on this thread so parallel soaks stay flag-off.
+pub struct UsePackContextRefuseArmedGuard {
+    prev: u8,
+}
+
+impl UsePackContextRefuseArmedGuard {
+    pub fn enter(armed: bool) -> Self {
+        let prev = TEST_REFUSE_ARMED.with(|cell| {
+            let prev = cell.get();
+            cell.set(if armed { 2 } else { 1 });
+            prev
+        });
+        Self { prev }
+    }
+}
+
+impl Drop for UsePackContextRefuseArmedGuard {
+    fn drop(&mut self) {
+        TEST_REFUSE_ARMED.with(|cell| cell.set(self.prev));
+    }
 }
 
 /// Packable iff the language is a recognized (non-unknown) Tree-sitter row.
@@ -1251,6 +1307,33 @@ mod tests {
         assert!(
             !payload.to_string().contains("CVE"),
             "no security-name claims: {payload}"
+        );
+    }
+
+    #[test]
+    fn ctxpack_4305_flag_off_by_default_and_armed_guard_toggles() {
+        assert!(
+            !use_pack_context_refuse_armed(),
+            "4305 must stay flag-off until 4301 fire-rate is known"
+        );
+        {
+            let _off = UsePackContextRefuseArmedGuard::enter(false);
+            assert!(!use_pack_context_refuse_armed());
+        }
+        {
+            let _on = UsePackContextRefuseArmedGuard::enter(true);
+            assert!(use_pack_context_refuse_armed());
+        }
+        assert!(
+            !use_pack_context_refuse_armed(),
+            "guard drop must restore default off"
+        );
+        assert_eq!(crate::structured_refuse::ERROR_ID_CAP, 20);
+        assert_eq!(crate::structured_refuse::ErrorId::ALL.len(), 20);
+        assert!(crate::structured_refuse::canonical_error_id("raw_too_large").is_none());
+        assert_eq!(
+            crate::structured_refuse::canonical_error_id("capability_denied"),
+            Some(crate::structured_refuse::ErrorId::CapabilityDenied)
         );
     }
 }

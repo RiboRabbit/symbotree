@@ -6,7 +6,7 @@
 
 **Tattoo reminder:** Bytes only at the splice, structure everywhere else.
 
-Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 `next_open` stays `CTXPACK-4305` until habit five finishes. This lot does not steal that queue.
+Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`CTXPACK-4305` closed). Global `next_open` is `CACHE-4402`. This lot does not steal KERNEL-42 or reopen Phase 53.
 
 ---
 

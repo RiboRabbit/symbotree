@@ -40,12 +40,7 @@ def test_next_open_ticket_graph():
     else:
         assert is_allowed_successor_next_open(selected.get("id"))
         sid = selected["id"]
-        assert (
-            sid.startswith("KERNEL-42")
-            or sid.startswith("CTXPACK-43")
-            or sid.startswith("CACHE-44")
-            or sid.startswith("CACHE-45")
-        )
+        assert sid.startswith(("KERNEL-42", "CTXPACK-43", "CACHE-44", "CACHE-45"))
     # Phase 47 alone has no open work after AGENT-3714 gate_pass.
     state = run_orchestrator(root=root, phase=47, dry_run=True)
     assert state.get("selected") is None

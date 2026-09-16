@@ -158,6 +158,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2603-root-child-freeze.md` | `CTXPACK-2603` | Freeze / LangGraph closeout — **implemented** |
 | `CTXPACK-4300-habit-five-epic.md` | `CTXPACK-4300` | Phase 53 Set 1 habit five (not CTXPACK-2700; Phase 52 closed) |
 | `CTXPACK-4301-first-tool-telemetry-notes.md` | `CTXPACK-4301` | PARK-S1-2 first-tool + shadow `would_refuse` — **implemented** |
+| `CTXPACK-4305-use-pack-context-refuse-notes.md` | `CTXPACK-4305` | PARK-S1-4 flag-off refuse aliasing `capability_denied` — **implemented** |
 
 ## 09 — Ephemeral private-plane MCP sessions (TINF)
 

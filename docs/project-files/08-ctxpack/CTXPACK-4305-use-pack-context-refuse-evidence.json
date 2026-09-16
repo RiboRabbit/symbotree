@@ -1,0 +1,50 @@
+{
+  "ticket": "CTXPACK-4305",
+  "epic": "CTXPACK-4300",
+  "status": "implemented",
+  "catechism_name": "use_pack_context_refuse",
+  "park_id": "PARK-S1-4",
+  "mcp_tools_new": 0,
+  "claim_bound": "use_pack_context_refuse_flag_off_aliases_capability_denied_no_21st_error_id",
+  "acceptance": {
+    "flag_off_illegal_raw_still_succeeds": true,
+    "armed_refuse_aliases_capability_denied": true,
+    "recovery_hint_exact_pack_context": true,
+    "no_raw_too_large_error_id": true,
+    "error_id_cap": 20,
+    "r1b_carve_out_not_refused": true,
+    "explicit_verbatim_not_refused": true,
+    "refused_raw_still_counts": true,
+    "kernel_4201_parse_count": 1,
+    "phase_52_next_open": null,
+    "phase_53_next_open": null,
+    "maturity_pin_rewritten": false,
+    "autonomy_edge_widened": false
+  },
+  "mechanism": {
+    "module": "crates/symbotree-daemon/src/structured_refuse.rs",
+    "flag": "SYMBOTREE_USE_PACK_CONTEXT_REFUSE",
+    "flag_default": "off",
+    "predicate": "packable AND byte_len > 8192 AND NOT explicit_verbatim AND pack_context_available",
+    "refuse_code": "capability_denied",
+    "hooks": [
+      "pack_context_comprehend",
+      "pack_context_edit"
+    ]
+  },
+  "ponytail": {
+    "ceiling": "reuse 4301 §498 predicate + 4203 capability_denied alias; no 21st ErrorId; public-edge unchanged",
+    "upgrade": "arm extreme-tail only after 4301 fire-rate is known"
+  },
+  "next": "CACHE-4402",
+  "verified": {
+    "lib_tests": [
+      "parse_epoch::tests::ctxpack_4305_flag_off_by_default_and_armed_guard_toggles",
+      "structured_refuse::tests::ctxpack_4305_aliases_capability_denied_exact_pack_next_call",
+      "structured_refuse::tests::ctxpack_4305_flag_off_maybe_is_none_armed_fires",
+      "platform::pack_context_tests::ctxpack_4305_flag_off_large_pack_still_ok",
+      "platform::pack_context_tests::ctxpack_4305_armed_large_packable_refuses_with_exact_pack_hint"
+    ],
+    "sigma_weights_load": 0
+  }
+}

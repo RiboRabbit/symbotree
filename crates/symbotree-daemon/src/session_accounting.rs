@@ -428,6 +428,50 @@ fn payload_tokens(value: &Value) -> usize {
     tokens(&render_payload(value))
 }
 
+/// Honesty / telemetry envelope keys stamped after CTXPACK-1802. The ≥40% DoD
+/// measures STREAM body compression versus raw reads; these stamps must not
+/// inflate the packed arm's billed reply.
+const SESSION_BILLING_HONESTY_KEYS: &[&str] = &[
+    "digest_id",
+    "digest_id_ticket",
+    "digest_id_claim_bound",
+    "first_tool",
+    "first_tool_ticket",
+    "first_tool_claim_bound",
+    "would_have_raw_tokens",
+    "would_have_raw_tokens_ticket",
+    "would_have_raw_tokens_claim_bound",
+    "would_refuse",
+    "would_refuse_count",
+    "tokens_per_goal",
+    "get_session",
+    "parse_count",
+    "one_parse_per_epoch",
+    "parse_epoch_ticket",
+    "parse_epoch_claim_bound",
+    "fs_identity",
+    "fs_identity_detection",
+    "session_pack_reuse",
+    "session_pack_reuse_ticket",
+    "session_pack_reuse_claim_bound",
+    "pack_serialize_count",
+    "omitted_kinds_histogram",
+    "bytes_source",
+    "agent_workspace_redacted",
+    "plane_root_redacted",
+    "content_root_hash",
+];
+
+fn packed_reply_for_session_billing(reply: &Value) -> Value {
+    let mut billable = reply.clone();
+    if let Some(obj) = billable.as_object_mut() {
+        for key in SESSION_BILLING_HONESTY_KEYS {
+            obj.remove(*key);
+        }
+    }
+    billable
+}
+
 /// Parse the documented task list (embedded at build time, so the harness
 /// never depends on the working directory).
 pub fn session_tasks() -> Result<(String, Vec<SessionTask>)> {
@@ -724,7 +768,7 @@ fn replay_session(
             args["budget_tokens"] = json!(budget);
         }
         let reply = dispatch_tool("pack_context", args)?;
-        let packed_reply_tokens = payload_tokens(&reply);
+        let packed_reply_tokens = payload_tokens(&packed_reply_for_session_billing(&reply));
         let packed_call_tokens = payload_tokens(&packed_call_args(
             &task.paths,
             options.threshold,

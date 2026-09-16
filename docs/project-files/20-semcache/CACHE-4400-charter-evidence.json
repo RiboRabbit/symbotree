@@ -1,5 +1,5 @@
 {
-  "claim_bound": "semcache_ok iff phase_52 empty and phase_53 next_open is CTXPACK-4305 and phase_54 has CACHE-4400 plus exactly five children and next_open(54) follows 4401\u21924402\u21924404\u21924403\u21924405 and successor prefix allows CACHE-44 and no aes-gcm and mcp_tools_new=0",
+  "claim_bound": "semcache_ok iff phase_52 empty and phase_53 next_open empty after CTXPACK-4305 and phase_54 has CACHE-4400 plus exactly five children and next_open(54) follows 4401\u21924402\u21924404\u21924403\u21924405 and global next_open is CACHE-4402 and successor prefix allows CACHE-44 and no aes-gcm and mcp_tools_new=0",
   "epic": "CACHE-4400",
   "error_id_cap": 20,
   "errors": [],
@@ -8,9 +8,9 @@
   ],
   "mcp_tools_new": 0,
   "next_open_52": null,
-  "next_open_53": "CTXPACK-4305",
+  "next_open_53": null,
   "next_open_54": "CACHE-4402",
-  "next_open_global": "CTXPACK-4305",
+  "next_open_global": "CACHE-4402",
   "ok": true,
   "pending_children": [
     "CACHE-4402",

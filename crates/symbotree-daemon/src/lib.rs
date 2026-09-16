@@ -104,8 +104,6 @@ pub use allowlist::{
     KERNEL_4203_TICKET,
 };
 
-#[cfg(not(feature = "public-edge"))]
-pub use platform::execute_ast_surgery;
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use delivery::{
     delivery_channel_tokens, mcp_instructions, memory_file, rule_ids, rule_sections,
@@ -118,21 +116,23 @@ pub use fs_identity::{
 };
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use parse_epoch::{
-    note_and_bind_for_apply, BoundPath, BoundPathError, KERNEL_4201_TICKET, KERNEL_4202_TICKET,
-    KERNEL_4202_APPLY_EPOCH,
+    note_and_bind_for_apply, BoundPath, BoundPathError, KERNEL_4201_TICKET,
+    KERNEL_4202_APPLY_EPOCH, KERNEL_4202_TICKET,
 };
+#[cfg(not(feature = "public-edge"))]
+pub use platform::execute_ast_surgery;
 pub use platform::{
     attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, drain_probe_telemetry,
     ingest_heal_queue, inject_usdt_markers, list_heal_queue, list_probe_targets,
     list_promote_status, list_stale_objects, list_telemetry_events, pack_context, query_ast_node,
-    run_closed_loop_tool, run_sast_scan, trace_object_staleness,
-    AttachBpftimeProbesRequest, AttachUsdtProbesRequest, DetachBpftimeProbesRequest,
-    DrainProbeTelemetryRequest, ExecuteAstSurgeryRequest, IngestHealQueueRequest,
-    InjectUsdtMarkersRequest, ListHealQueueRequest, ListProbeTargetsRequest,
-    ListPromoteStatusRequest, ListStaleObjectsRequest, ListTelemetryEventsRequest,
-    PackContextRequest, PlatformError, QueryAstNodeRequest, RunClosedLoopRequest,
-    RunSastScanRequest, TraceObjectStalenessRequest, DEFAULT_PACK_EDIT_DEPTH,
-    DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS, PACK_SCHEMA_PREFIX_REF,
+    run_closed_loop_tool, run_sast_scan, trace_object_staleness, AttachBpftimeProbesRequest,
+    AttachUsdtProbesRequest, DetachBpftimeProbesRequest, DrainProbeTelemetryRequest,
+    ExecuteAstSurgeryRequest, IngestHealQueueRequest, InjectUsdtMarkersRequest,
+    ListHealQueueRequest, ListProbeTargetsRequest, ListPromoteStatusRequest,
+    ListStaleObjectsRequest, ListTelemetryEventsRequest, PackContextRequest, PlatformError,
+    QueryAstNodeRequest, RunClosedLoopRequest, RunSastScanRequest, TraceObjectStalenessRequest,
+    DEFAULT_PACK_EDIT_DEPTH, DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS,
+    PACK_SCHEMA_PREFIX_REF,
 };
 pub use real_repo_baseline::{
     compare_to_baseline, load_baseline, repo_fit_ratio, run_real_repo_baseline,
