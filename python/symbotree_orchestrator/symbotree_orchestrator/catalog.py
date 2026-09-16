@@ -31,6 +31,8 @@ SUCCESSOR_NEXT_OPEN_PREFIXES: tuple[str, ...] = (
     "WORLD-400",
     "KERNEL-42",
     "CTXPACK-43",
+    "CACHE-44",
+    "CACHE-45",
 )
 
 

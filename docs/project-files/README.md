@@ -28,6 +28,7 @@ artifacts; they are grouped here by role and epic ID.
 | 18 | [`17-symbodoc/`](17-symbodoc/) | SymboDoc — documentation claim packing (**Phase 48** complete) + cite-span / pack journal (**Phase 49**, open) |
 | 19 | [`19-kernel/`](19-kernel/) | Ultimate Catechism Kernel — Phase 52 closed; habit five is Phase 53 (`CTXPACK-4300`) |
 | 19 | [`18-unify/`](18-unify/) | Unified Residual Push + control barriers (UNIFY-2400) — one \((\pi,r)\) operator for rank/roam/evict/soak |
+| 20 | [`20-semcache/`](20-semcache/) | Structural context retrieval — identity vs near-match (Phase 54, `CACHE-4400`) |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -395,3 +396,18 @@ Duplicates kept for provenance only; prefer the canonical files above.
 Habit five (Phase 53) lives under `08-ctxpack/CTXPACK-4300-*.md`. Phase 52 stays closed.
 
 Doctrine corpus: `08-ctxpack/CTXPACK-pack-first-catechism-3000.md`.
+
+## 20 — Structural context retrieval (Phase 54)
+
+| File | Epic / ticket | Content |
+|------|---------------|---------|
+| `CACHE-4400-structural-context-retrieval-epic.md` | `CACHE-4400` | Parent epic: two-key identity vs retrieval; tickets 4401–4405 |
+| `CACHE-4400-research-integration.md` | `CACHE-4400` | Gap matrix vs Tree-sitter / AES-GCM / LSH / embeddings note |
+| `CACHE-4400-parking-lot.md` | `CACHE-4400` | Refused LSH-as-key, AES-GCM, remote embed |
+| `CACHE-4401-identity-vs-retrieval-adr.md` | `CACHE-4401` | ADR D1–D8 (implemented) |
+| `CACHE-4402-order-insensitive-near-match.md` | `CACHE-4402` | Retrieval index (pending) |
+| `CACHE-4404-near-reuse-honesty.md` | `CACHE-4404` | `session_pack_reuse=near` (pending) |
+| `CACHE-4403-vault-wrap-session-pack.md` | `CACHE-4403` | Optional ChaCha20 wrap (pending) |
+| `CACHE-4405-embedding-ninth-park.md` | `CACHE-4405` | Vector search parked |
+| `CACHE-4500-gated-completion-epic.md` | `CACHE-4500` | Phase 55: skip-the-call, gated; Package A lock |
+| `CACHE-4501-ghost-completion-meter.md` | `CACHE-4501` | Would-be hit log; serve nothing |

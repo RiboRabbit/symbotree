@@ -28,7 +28,7 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Global next_open may be a product-asked successor (KERNEL-42 or CTXPACK-43).
+    # Global next_open may be a product-asked successor (KERNEL-42, CTXPACK-43, CACHE-44).
     # Empty selection → catalog_closure only when no successor is open.
     from symbotree_orchestrator.catalog import is_allowed_successor_next_open
 
@@ -40,7 +40,12 @@ def test_next_open_ticket_graph():
     else:
         assert is_allowed_successor_next_open(selected.get("id"))
         sid = selected["id"]
-        assert sid.startswith("KERNEL-42") or sid.startswith("CTXPACK-43")
+        assert (
+            sid.startswith("KERNEL-42")
+            or sid.startswith("CTXPACK-43")
+            or sid.startswith("CACHE-44")
+            or sid.startswith("CACHE-45")
+        )
     # Phase 47 alone has no open work after AGENT-3714 gate_pass.
     state = run_orchestrator(root=root, phase=47, dry_run=True)
     assert state.get("selected") is None

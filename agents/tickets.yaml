@@ -7381,3 +7381,188 @@ phases:
           CHARTERED. Flag-off until 4301 shadow fire-rate is known. Alias
           capability_denied (no 21st ErrorId). recovery_hint = exact pack_context.
         depends_on: [CTXPACK-4301, KERNEL-4204]
+
+  - id: 54
+    name: Structural context retrieval (identity vs near-match)
+    goal: >
+      Rebin an encrypted-blob / LSH / embedding proposal into cache+session:
+      freeze two-key identity vs retrieval, queue order-insensitive near-match
+      and honesty fields, optional ChaCha20 wrap of session-pack payloads, and
+      park vector search as a ninth module. Do not steal CTXPACK-4305.
+      mcp_tools_new=0. ErrorId cap=20. No AES-GCM. No kernel cipher on AstCache.
+    tickets:
+      - id: CACHE-4400
+        title: Structural context retrieval epic charter (Phase 54)
+        epic: CACHE-4400
+        priority: 259
+        status: implemented
+        paths:
+          [
+            docs/project-files/20-semcache/CACHE-4400-structural-context-retrieval-epic.md,
+            docs/project-files/20-semcache/CACHE-4400-research-integration.md,
+            docs/project-files/20-semcache/CACHE-4400-parking-lot.md,
+            docs/project-files/20-semcache/CACHE-4400-charter-evidence.json,
+            python/symbotree_orchestrator/symbotree_orchestrator/semcache_validate.py,
+            python/symbotree_orchestrator/tests/test_semcache_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/catalog.py,
+          ]
+        notes: >
+          IMPLEMENTED (charter). Phase 54 opened with exactly five children.
+          CACHE-4401 ADR implemented; 4402/4404/4403 pending; 4405 parked.
+          Global next_open stays CTXPACK-4305. successor prefix CACHE-44.
+          mcp_tools_new=0. ErrorId cap stays 20. No AES-GCM.
+        depends_on: [CTXPACK-4300, CACHE-202, CACHE-203]
+
+      - id: CACHE-4401
+        title: identity_vs_retrieval_adr (two-key law)
+        epic: CACHE-4400
+        priority: 260
+        status: implemented
+        paths:
+          [
+            docs/project-files/20-semcache/CACHE-4401-identity-vs-retrieval-adr.md,
+          ]
+        notes: >
+          IMPLEMENTED. ADR D1–D8: H_node+node_id identity; retrieval is a
+          separate type; reuse ChaCha20 vault; refuse AES-GCM and LSH-as-key.
+          Next: CACHE-4402 after CTXPACK-4305. mcp_tools_new=0.
+        depends_on: [CACHE-4400]
+
+      - id: CACHE-4402
+        title: order_insensitive_near_match (retrieval index, not identity)
+        epic: CACHE-4400
+        priority: 261
+        status: pending
+        paths:
+          [
+            docs/project-files/20-semcache/CACHE-4402-order-insensitive-near-match.md,
+          ]
+        notes: >
+          CHARTERED. Reuse COGARCH-3509 op-set signature as a retrieval index.
+          Never write into nodes.hash. Exact 4303 path unchanged.
+          mcp_tools_new=0.
+        depends_on: [CACHE-4401, CTXPACK-4305, COGARCH-3509]
+
+      - id: CACHE-4404
+        title: near_reuse_honesty (session_pack_reuse=near)
+        epic: CACHE-4400
+        priority: 262
+        status: pending
+        paths:
+          [
+            docs/project-files/20-semcache/CACHE-4404-near-reuse-honesty.md,
+          ]
+        notes: >
+          CHARTERED. Stamp near ≠ hit. Surgery still requires exact H_node+node_id.
+          mcp_tools_new=0.
+        depends_on: [CACHE-4402, CTXPACK-4303]
+
+      - id: CACHE-4403
+        title: vault_wrap_session_pack (ChaCha20, not AES-GCM)
+        epic: CACHE-4400
+        priority: 263
+        status: pending
+        paths:
+          [
+            docs/project-files/20-semcache/CACHE-4403-vault-wrap-session-pack.md,
+          ]
+        notes: >
+          CHARTERED. Optional wrap of session-pack payloads with SecretVault
+          cipher. Do not encrypt AstCache SQLite. No aes-gcm crate.
+          mcp_tools_new=0.
+        depends_on: [CACHE-4401, CACHE-203]
+
+      - id: CACHE-4405
+        title: embedding_ninth_park (vector search flag-off)
+        epic: CACHE-4400
+        priority: 264
+        status: pending
+        paths:
+          [
+            docs/project-files/20-semcache/CACHE-4405-embedding-ninth-park.md,
+          ]
+        notes: >
+          CHARTERED / PARKED. No embedding crates, no semantic_search MCP tool.
+          Unpark only on yellow KPI after 4402. mcp_tools_new=0.
+        depends_on: [CACHE-4401]
+
+  - id: 55
+    name: Gated completion cache (skip-the-call, Package A)
+    goal: >
+      Separate completion store with composite key, exact-only serve, after a
+      ghost meter proves hit rate. Never mix with STREAM packs. Never fuzzy
+      answers. mcp_tools_new=0. Do not steal CTXPACK-4305 or CACHE-4402.
+    tickets:
+      - id: CACHE-4500
+        title: Gated completion-cache epic charter (Phase 55)
+        epic: CACHE-4500
+        priority: 269
+        status: implemented
+        paths:
+          [
+            docs/project-files/20-semcache/CACHE-4500-gated-completion-epic.md,
+            docs/project-files/20-semcache/CACHE-4400-parking-lot.md,
+          ]
+        notes: >
+          IMPLEMENTED (charter). Package A locked. Completions deferred behind
+          CACHE-4501 ghost meter. successor prefix CACHE-45. mcp_tools_new=0.
+        depends_on: [CACHE-4400, CTXPACK-4305]
+
+      - id: CACHE-4501
+        title: ghost_completion_meter (log would-be hits; serve nothing)
+        epic: CACHE-4500
+        priority: 270
+        status: pending
+        paths:
+          [docs/project-files/20-semcache/CACHE-4501-ghost-completion-meter.md]
+        notes: >
+          CHARTERED. Compute composite keys; log would_hit_rate; serve nothing.
+          Promote 4502 only if evidence gate_pass=true. mcp_tools_new=0.
+        depends_on: [CACHE-4500, CTXPACK-4305]
+
+      - id: CACHE-4502
+        title: completion_store (separate table; ChaCha20+AAD)
+        epic: CACHE-4500
+        priority: 271
+        status: pending
+        paths:
+          [docs/project-files/20-semcache/CACHE-4502-completion-store.md]
+        notes: >
+          BLOCKED on 4501 gate_pass. Intent batches only; not STREAM rows.
+          mcp_tools_new=0.
+        depends_on: [CACHE-4501, CACHE-203]
+
+      - id: CACHE-4503
+        title: exact_only_serve (no fuzzy answers)
+        epic: CACHE-4500
+        priority: 272
+        status: pending
+        paths:
+          [docs/project-files/20-semcache/CACHE-4503-exact-only-serve.md]
+        notes: >
+          BLOCKED on 4502. Composite-key equality; violation disables feature.
+          mcp_tools_new=0.
+        depends_on: [CACHE-4502]
+
+      - id: CACHE-4504
+        title: byte_invalidation (out-of-band writes miss)
+        epic: CACHE-4500
+        priority: 273
+        status: pending
+        paths:
+          [docs/project-files/20-semcache/CACHE-4504-byte-invalidation.md]
+        notes: >
+          BLOCKED on 4502. New source_hash misses the code component of the key.
+          mcp_tools_new=0.
+        depends_on: [CACHE-4502]
+
+      - id: CACHE-4505
+        title: no_new_mcp_tool (replay via existing surgery path)
+        epic: CACHE-4500
+        priority: 274
+        status: pending
+        paths:
+          [docs/project-files/20-semcache/CACHE-4505-no-new-mcp-tool.md]
+        notes: >
+          BLOCKED on 4502. No retrieve_completion tool. mcp_tools_new=0.
+        depends_on: [CACHE-4502]
