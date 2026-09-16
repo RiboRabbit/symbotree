@@ -7288,8 +7288,8 @@ phases:
           ]
         notes: >
           IMPLEMENTED (charter). Phase 53 opened with exactly five habit children.
-          CTXPACK-4301, 4302, and 4303 implemented; 4304–4305 chartered
-          pending. Phase 52 next_open empty. Parking-lot §B–§E stay parked.
+          CTXPACK-4301, 4302, 4303, 4304, and 4305 implemented. Phase 52
+          next_open empty. Parking-lot §B–§E stay parked.
           successor prefix CTXPACK-43. mcp_tools_new=0. ErrorId cap stays 20.
         depends_on: [KERNEL-4203]
 
@@ -7372,14 +7372,19 @@ phases:
         title: use_pack_context_refuse (flag-off; ErrorId alias)
         epic: CTXPACK-4300
         priority: 258
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-4305-use-pack-context-refuse-notes.md,
+            docs/project-files/08-ctxpack/CTXPACK-4305-use-pack-context-refuse-evidence.json,
+            crates/symbotree-daemon/src/parse_epoch.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/structured_refuse.rs,
           ]
         notes: >
-          CHARTERED. Flag-off until 4301 shadow fire-rate is known. Alias
-          capability_denied (no 21st ErrorId). recovery_hint = exact pack_context.
+          IMPLEMENTED. Flag-off until 4301 shadow fire-rate is known. Alias
+          capability_denied (no 21st ErrorId). recovery_hint = exact pack_context
+          (path, threshold, schema). Q9 raw_too_large refused. mcp_tools_new=0.
         depends_on: [CTXPACK-4301, KERNEL-4204]
 
   - id: 54
@@ -7409,7 +7414,7 @@ phases:
         notes: >
           IMPLEMENTED (charter). Phase 54 opened with exactly five children.
           CACHE-4401 ADR implemented; 4402/4404/4403 pending; 4405 parked.
-          Global next_open stays CTXPACK-4305. successor prefix CACHE-44.
+          Global next_open is CACHE-4402 after CTXPACK-4305. successor prefix CACHE-44.
           mcp_tools_new=0. ErrorId cap stays 20. No AES-GCM.
         depends_on: [CTXPACK-4300, CACHE-202, CACHE-203]
 

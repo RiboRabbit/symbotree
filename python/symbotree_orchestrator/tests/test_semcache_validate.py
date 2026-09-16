@@ -32,8 +32,8 @@ def test_semcache_charter_gate():
     assert result["mcp_tools_new"] == 0
     assert result["error_id_cap"] == 20
     assert result["next_open_52"] is None
-    assert result["next_open_53"] == "CTXPACK-4305"
-    assert result["next_open_global"] == "CTXPACK-4305"
+    assert result["next_open_53"] is None
+    assert result["next_open_global"] == "CACHE-4402"
     assert result["next_open_54"] == "CACHE-4402"
     assert "CACHE-4401" in result["implemented_children"]
     assert set(result["pending_children"]).issubset(set(CHILD_TICKETS))
@@ -57,7 +57,7 @@ def test_phase_54_catalog_shape():
     assert nxt.id == "CACHE-4402"
     global_nxt = catalog.next_open()
     assert global_nxt is not None
-    assert global_nxt.id == "CTXPACK-4305"
+    assert global_nxt.id == "CACHE-4402"
     assert is_allowed_successor_next_open(global_nxt.id)
     assert is_allowed_successor_next_open("CACHE-4402")
     assert is_allowed_successor_next_open("CACHE-4405")
@@ -70,7 +70,7 @@ def test_phase_52_and_53_unstolen():
     assert kernel["ok"] is True, kernel["errors"]
     habit = verify_habit_five(root, ticket_id="CTXPACK-4300")
     assert habit["ok"] is True, habit["errors"]
-    assert habit["next_open_53"] == "CTXPACK-4305"
+    assert habit["next_open_53"] is None
     catalog = load_catalog(root)
     assert catalog.get("KERNEL-4206") is None
     assert catalog.get("CACHE-4406") is None

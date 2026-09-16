@@ -1,6 +1,6 @@
 # CTXPACK-4300 | Set 1 habit five (Phase 53)
 
-**Status:** arrived (charter) — CTXPACK-4301 / 4302 / 4303 / 4304 implemented; 4305 chartered pending  
+**Status:** arrived (charter) — CTXPACK-4301 / 4302 / 4303 / 4304 / 4305 implemented  
 **Epic id:** CTXPACK-4300  
 **Catalog phase:** 53  
 **Parent lineage:** CTXPACK-1800 → KERNEL-4200 (Phase 52 **closed**) → **this epic**  
@@ -26,7 +26,7 @@ Assumptions: first-tool / `would_refuse` is **shadow-only**; reuse (4303) keys o
 | QA* | Same-bytes miss must go red; histogram emitting a security name must go red; a 21st ErrorId must go red; public-edge widen must go red. |
 | Security | Shadow never refuses. Ticket 5 flag-off until 4301 fire-rate is known; alias `capability_denied`. |
 
-**PR split:** 4301–4304 landed; 4305 stays chartered. Upgrade path = Ponytail implement 4305.
+**PR split:** 4301–4305 landed. Phase 53 `next_open` empty.
 
 ---
 
@@ -59,4 +59,4 @@ KERNEL-4201 `parse_count==1`; KERNEL-4202 pathless / hostile path; KERNEL-4203 `
 
 ## 4. Ponytail note
 
-Phase 52 stays closed. Parking-lot §B–§E stay parked. ErrorId cap stays 20. 4305 stays chartered only.
+Phase 52 stays closed. Parking-lot §B–§E stay parked. ErrorId cap stays 20. 4305 is implemented (flag-off).

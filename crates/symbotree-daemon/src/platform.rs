@@ -94,8 +94,9 @@ use crate::parse_epoch::{
     BoundPath, CachedSessionPack, ParseEpochKey,
 };
 use crate::structured_refuse::{
-    apply_path_forbidden_refuse, is_source_path_miss, probe_binary_not_found_refuse,
-    probe_sources_absent_refuse, usdt_language_unsupported_refuse, usdt_source_not_found_refuse,
+    apply_path_forbidden_refuse, is_source_path_miss, maybe_use_pack_context_refuse,
+    probe_binary_not_found_refuse, probe_sources_absent_refuse, usdt_language_unsupported_refuse,
+    usdt_source_not_found_refuse,
 };
 #[cfg(not(feature = "public-edge"))]
 use crate::structured_refuse::{
@@ -882,7 +883,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
                 "unsupported language for path: {path}"
             )));
         }
-        // CTXPACK-4301: shadow only. Ticket 5 will refuse; we never flip `ok`.
+        // CTXPACK-4301: shadow always. CTXPACK-4305 refuses only when armed.
         note_would_refuse(
             session,
             shadow_would_refuse_raw(
@@ -892,6 +893,22 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
                 true,
             ),
         );
+        if let Some(mut refuse) = maybe_use_pack_context_refuse(
+            path,
+            Some(language.as_str()),
+            raw_source.len() as u64,
+            false,
+            true,
+            threshold,
+            PACK_SCHEMA_PREFIX_REF,
+        ) {
+            let raw_tokens = ApproxCl100kTokenizer.count(&raw_source) as u64;
+            if let Some(obj) = refuse.as_object_mut() {
+                obj.insert("raw_tokens".into(), json!(raw_tokens));
+            }
+            stamp_first_tool_telemetry(&mut refuse, session);
+            return Ok(refuse);
+        }
 
         let masked = mask_source(&raw_source);
         let masked_digest = NodeHash::from_bytes(masked.text.as_bytes());
@@ -1210,6 +1227,22 @@ fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
         ),
     );
     let edit_threshold = req.threshold.unwrap_or(DEFAULT_PACK_THRESHOLD_PERCENTILE);
+    if let Some(mut refuse) = maybe_use_pack_context_refuse(
+        path,
+        Some(language.as_str()),
+        raw_source.len() as u64,
+        explicit_verbatim,
+        true,
+        edit_threshold,
+        PACK_SCHEMA_PREFIX_REF,
+    ) {
+        let raw_tokens = ApproxCl100kTokenizer.count(&raw_source) as u64;
+        if let Some(obj) = refuse.as_object_mut() {
+            obj.insert("raw_tokens".into(), json!(raw_tokens));
+        }
+        stamp_first_tool_telemetry(&mut refuse, session);
+        return Ok(refuse);
+    }
     let edit_epoch = epoch_id(session, PACK_SCHEMA_PREFIX_REF, edit_threshold);
     let edit_key = ParseEpochKey::new(
         path,
@@ -5105,19 +5138,38 @@ mod pack_context_tests {
     }
 
     /// Drop-guard so KERNEL-4201 TempDir fixtures are not session-jailed.
-    struct UnsetWorkspaceSession(Option<String>);
+    /// Nested/parallel enters share a depth count so one Drop cannot restore
+    /// `SYMBOTREE_WORKSPACE_SESSION` while another soak still needs it unset.
+    static UNSET_SESSION_DEPTH: std::sync::atomic::AtomicUsize =
+        std::sync::atomic::AtomicUsize::new(0);
+    static UNSET_SESSION_SAVED: Mutex<Option<Option<String>>> = Mutex::new(None);
+
+    struct UnsetWorkspaceSession;
     impl UnsetWorkspaceSession {
         fn enter() -> Self {
-            let prev = std::env::var("SYMBOTREE_WORKSPACE_SESSION").ok();
-            std::env::remove_var("SYMBOTREE_WORKSPACE_SESSION");
-            Self(prev)
+            use std::sync::atomic::Ordering;
+            let mut saved = UNSET_SESSION_SAVED
+                .lock()
+                .unwrap_or_else(|p| p.into_inner());
+            if UNSET_SESSION_DEPTH.fetch_add(1, Ordering::SeqCst) == 0 {
+                *saved = Some(std::env::var("SYMBOTREE_WORKSPACE_SESSION").ok());
+                std::env::remove_var("SYMBOTREE_WORKSPACE_SESSION");
+            }
+            Self
         }
     }
     impl Drop for UnsetWorkspaceSession {
         fn drop(&mut self) {
-            match self.0.take() {
-                Some(v) => std::env::set_var("SYMBOTREE_WORKSPACE_SESSION", v),
-                None => std::env::remove_var("SYMBOTREE_WORKSPACE_SESSION"),
+            use std::sync::atomic::Ordering;
+            let prev = UNSET_SESSION_DEPTH.fetch_sub(1, Ordering::SeqCst);
+            if prev == 1 {
+                let mut saved = UNSET_SESSION_SAVED
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner());
+                match saved.take().flatten() {
+                    Some(v) => std::env::set_var("SYMBOTREE_WORKSPACE_SESSION", v),
+                    None => std::env::remove_var("SYMBOTREE_WORKSPACE_SESSION"),
+                }
             }
         }
     }
@@ -9938,6 +9990,118 @@ mod pack_context_tests {
                 .unwrap_or(""),
             "capability_denied",
             "4305 stays flag-off: {refused}"
+        );
+        assert_ne!(
+            refused
+                .get("refuse_code")
+                .and_then(|v| v.as_str())
+                .unwrap_or(""),
+            "capability_denied",
+            "4305 stays flag-off: {refused}"
+        );
+    }
+
+    #[test]
+    fn ctxpack_4305_flag_off_large_pack_still_ok() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let large = dir.path().join("large.py");
+        let mut body = String::from("def pad():\n");
+        while body.len() <= crate::parse_epoch::RAW_REFUSE_BYTE_FLOOR as usize {
+            body.push_str("    x = 1\n");
+        }
+        std::fs::write(&large, &body).unwrap();
+        let cache = dir.path().join("habit-4305-off.db");
+        let session = "ctxpack-4305-flag-off";
+        let reply = pack_context(base_request(
+            vec![large.to_string_lossy().into_owned()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("flag-off pack");
+        assert_eq!(
+            reply["ok"], true,
+            "flag-off illegal raw still succeeds: {reply}"
+        );
+        assert_eq!(reply["would_refuse"], true, "{reply}");
+        assert_ne!(
+            reply
+                .get("refuse_code")
+                .and_then(|v| v.as_str())
+                .unwrap_or(""),
+            "capability_denied",
+            "{reply}"
+        );
+        assert_eq!(crate::structured_refuse::ErrorId::ALL.len(), 20);
+        assert!(!crate::allowlist::AUTONOMY_EDGE_TOOLS.contains(&"pack_context"));
+    }
+
+    #[test]
+    fn ctxpack_4305_armed_large_packable_refuses_with_exact_pack_hint() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let _armed = crate::parse_epoch::UsePackContextRefuseArmedGuard::enter(true);
+        let dir = TempDir::new().unwrap();
+        let large = dir.path().join("large.py");
+        let mut body = String::from("def pad():\n");
+        while body.len() <= crate::parse_epoch::RAW_REFUSE_BYTE_FLOOR as usize {
+            body.push_str("    x = 1\n");
+        }
+        std::fs::write(&large, &body).unwrap();
+        let small = dir.path().join("small.py");
+        std::fs::write(&small, "def greet():\n    return 1\n").unwrap();
+        let cache = dir.path().join("habit-4305-on.db");
+        let session = "ctxpack-4305-armed";
+        let path = large.to_string_lossy().into_owned();
+        let refused = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("armed refuse is structured Ok");
+        assert_eq!(refused["ok"], false, "{refused}");
+        assert_eq!(refused["refuse_code"], "capability_denied", "{refused}");
+        assert_eq!(
+            refused["ticket"],
+            crate::parse_epoch::CTXPACK_4305_TICKET,
+            "{refused}"
+        );
+        assert_eq!(refused["canonical"], "capability_denied", "{refused}");
+        assert_eq!(
+            crate::structured_refuse::canonical_error_id("capability_denied"),
+            Some(crate::structured_refuse::ErrorId::CapabilityDenied)
+        );
+        assert!(crate::structured_refuse::canonical_error_id("raw_too_large").is_none());
+        let nc = &refused["recovery_hint"]["next_call"];
+        assert_eq!(nc["tool"], "pack_context", "{nc}");
+        assert_eq!(nc["arguments"]["path"], path, "{nc}");
+        assert_eq!(nc["arguments"]["mode"], "comprehend", "{nc}");
+        assert_eq!(
+            nc["arguments"]["threshold"],
+            crate::platform::DEFAULT_PACK_THRESHOLD_PERCENTILE
+        );
+        assert_eq!(nc["arguments"]["schema"], PACK_SCHEMA_PREFIX_REF);
+        assert!(
+            refused["would_have_raw_tokens"].as_u64().unwrap_or(0) >= 1,
+            "refused raw must still count: {refused}"
+        );
+        assert_eq!(crate::structured_refuse::ErrorId::ALL.len(), 20);
+
+        let small_reply = pack_context(base_request(
+            vec![small.to_string_lossy().into_owned()],
+            "comprehend",
+            &cache,
+            "ctxpack-4305-armed-small",
+        ))
+        .expect("R1b small file");
+        assert_eq!(small_reply["ok"], true, "R1b carve-out: {small_reply}");
+        assert_eq!(small_reply["would_refuse"], false, "{small_reply}");
+        assert_eq!(
+            small_reply["parse_count"], 1,
+            "KERNEL-4201 hang-off: {small_reply}"
         );
     }
 }

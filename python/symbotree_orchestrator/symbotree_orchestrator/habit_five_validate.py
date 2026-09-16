@@ -186,6 +186,26 @@ def verify_habit_five(
         if not evidence.is_file():
             errors.append("missing_4304_evidence")
 
+    if ticket_id == "CTXPACK-4305":
+        t4305 = phase_tickets.get("CTXPACK-4305")
+        if t4305 is None or t4305.needs_work:
+            errors.append("CTXPACK-4305_not_implemented")
+        evidence = (
+            root
+            / "docs/project-files/08-ctxpack/CTXPACK-4305-use-pack-context-refuse-evidence.json"
+        )
+        if not evidence.is_file():
+            errors.append("missing_4305_evidence")
+        refuse_src = root / "crates/symbotree-daemon/src/structured_refuse.rs"
+        if refuse_src.is_file():
+            rtxt = refuse_src.read_text(encoding="utf-8")
+            if "use_pack_context_refuse" not in rtxt:
+                errors.append("4305_missing_refuse_constructor")
+            if "raw_too_large" in rtxt and "Q9" not in rtxt:
+                # Wire must not grow a 21st id named raw_too_large.
+                if "ErrorId::RawTooLarge" in rtxt:
+                    errors.append("4305_invented_raw_too_large_error_id")
+
     ok = not errors
     return {
         "ok": ok,

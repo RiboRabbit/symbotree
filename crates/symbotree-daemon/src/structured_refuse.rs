@@ -642,7 +642,10 @@ pub fn public_bin_apply_refused() -> Value {
     extras.insert("write_pending".into(), json!(false));
     extras.insert("dry_run".into(), json!(true));
     extras.insert("public_bin_no_mutator".into(), json!(true));
-    extras.insert("canonical".into(), json!(ErrorId::CapabilityDenied.as_str()));
+    extras.insert(
+        "canonical".into(),
+        json!(ErrorId::CapabilityDenied.as_str()),
+    );
     tool_refuse(
         "execute_ast_surgery",
         ErrorId::CapabilityDenied.as_str(),
@@ -654,6 +657,68 @@ pub fn public_bin_apply_refused() -> Value {
         }),
         extras,
     )
+}
+
+/// CTXPACK-4305: raw of packable ∧ >8KB ∧ not R1b → `capability_denied`.
+///
+/// No 21st ErrorId. Q9 `raw_too_large_*` is refused. `recovery_hint.next_call`
+/// is the exact `pack_context` (path, threshold, schema). Flag-off until armed.
+pub fn use_pack_context_refuse(path: &str, threshold: f64, schema: &str) -> Value {
+    let mut extras = Map::new();
+    extras.insert(
+        "canonical".into(),
+        json!(ErrorId::CapabilityDenied.as_str()),
+    );
+    extras.insert("use_pack_context_refuse".into(), json!(true));
+    extras.insert(
+        "claim_bound_4305".into(),
+        json!(crate::parse_epoch::CTXPACK_4305_CLAIM_BOUND),
+    );
+    extras.insert("flag_armed".into(), json!(true));
+    extras.insert("error_id_cap".into(), json!(ERROR_ID_CAP));
+    tool_refuse(
+        "pack_context",
+        ErrorId::CapabilityDenied.as_str(),
+        crate::parse_epoch::CTXPACK_4305_TICKET,
+        "raw of packable source above 8KiB is refused; call pack_context (CTXPACK-4305 use_pack_context_refuse)",
+        json!({
+            "action": "pack_context",
+            "next_call": {
+                "tool": "pack_context",
+                "arguments": {
+                    "path": path,
+                    "mode": "comprehend",
+                    "threshold": threshold,
+                    "schema": schema
+                }
+            }
+        }),
+        extras,
+    )
+}
+
+/// Combine 4301 §498 predicate with the 4305 arming flag. None when flag-off.
+pub fn maybe_use_pack_context_refuse(
+    path: &str,
+    language: Option<&str>,
+    byte_len: u64,
+    explicit_verbatim: bool,
+    pack_context_available: bool,
+    threshold: f64,
+    schema: &str,
+) -> Option<Value> {
+    if !crate::parse_epoch::use_pack_context_refuse_armed() {
+        return None;
+    }
+    if !crate::parse_epoch::shadow_would_refuse_raw(
+        language,
+        byte_len,
+        explicit_verbatim,
+        pack_context_available,
+    ) {
+        return None;
+    }
+    Some(use_pack_context_refuse(path, threshold, schema))
 }
 
 /// KERNEL-4202: no BoundPath could be minted (empty epoch list or no selector).
@@ -1322,7 +1387,11 @@ mod tests {
             canonical_error_id(edge["refuse_code"].as_str().unwrap()),
             Some(ErrorId::CapabilityDenied)
         );
-        assert_eq!(ErrorId::ALL.len(), 20, "KERNEL-4203 must not grow the table");
+        assert_eq!(
+            ErrorId::ALL.len(),
+            20,
+            "KERNEL-4203 must not grow the table"
+        );
     }
 
     #[test]
@@ -1375,6 +1444,98 @@ mod tests {
         let refuse = require_digest_id(&blob).expect_err("session blob without id");
         assert_eq!(refuse["refuse_code"], "schema_mismatch");
         assert_eq!(refuse["reason"], "duplicate session blob without digest_id");
+        assert_eq!(ErrorId::ALL.len(), 20);
+    }
+
+    #[test]
+    fn ctxpack_4305_aliases_capability_denied_exact_pack_next_call() {
+        let v = use_pack_context_refuse(
+            "crates/symbotree-daemon/src/platform.rs",
+            80.0,
+            "symbotree-stream-schema-v1",
+        );
+        assert_eq!(v["ok"], false, "{v}");
+        assert_eq!(v["refuse_code"], "capability_denied", "{v}");
+        assert_eq!(v["ticket"], crate::parse_epoch::CTXPACK_4305_TICKET);
+        assert_eq!(v["canonical"], "capability_denied");
+        assert_eq!(v["use_pack_context_refuse"], true);
+        assert_eq!(v["error_id_cap"], 20);
+        assert_eq!(
+            canonical_error_id(v["refuse_code"].as_str().unwrap()),
+            Some(ErrorId::CapabilityDenied)
+        );
+        assert!(canonical_error_id("raw_too_large").is_none());
+        assert!(canonical_error_id("raw_too_large_packable").is_none());
+        assert_eq!(ErrorId::ALL.len(), 20);
+        let nc = &v["recovery_hint"]["next_call"];
+        assert_eq!(nc["tool"], "pack_context", "{nc}");
+        assert_eq!(
+            nc["arguments"]["path"],
+            "crates/symbotree-daemon/src/platform.rs"
+        );
+        assert_eq!(nc["arguments"]["mode"], "comprehend");
+        assert_eq!(nc["arguments"]["threshold"], 80.0);
+        assert_eq!(nc["arguments"]["schema"], "symbotree-stream-schema-v1");
+        assert!(nc.get("path").is_none(), "path lives in arguments: {nc}");
+    }
+
+    #[test]
+    fn ctxpack_4305_flag_off_maybe_is_none_armed_fires() {
+        assert!(
+            maybe_use_pack_context_refuse(
+                "large.py",
+                Some("python"),
+                crate::parse_epoch::RAW_REFUSE_BYTE_FLOOR + 1,
+                false,
+                true,
+                80.0,
+                "symbotree-stream-schema-v1",
+            )
+            .is_none(),
+            "flag-off must not refuse"
+        );
+        let _armed = crate::parse_epoch::UsePackContextRefuseArmedGuard::enter(true);
+        let fired = maybe_use_pack_context_refuse(
+            "large.py",
+            Some("python"),
+            crate::parse_epoch::RAW_REFUSE_BYTE_FLOOR + 1,
+            false,
+            true,
+            80.0,
+            "symbotree-stream-schema-v1",
+        )
+        .expect("armed §498 must refuse");
+        assert_eq!(fired["refuse_code"], "capability_denied");
+        assert_eq!(
+            fired["recovery_hint"]["next_call"]["arguments"]["path"],
+            "large.py"
+        );
+        assert!(
+            maybe_use_pack_context_refuse(
+                "small.py",
+                Some("python"),
+                crate::parse_epoch::RAW_REFUSE_BYTE_FLOOR,
+                false,
+                true,
+                80.0,
+                "symbotree-stream-schema-v1",
+            )
+            .is_none(),
+            "R1b carve-out must not refuse"
+        );
+        assert!(
+            maybe_use_pack_context_refuse(
+                "large.py",
+                Some("python"),
+                crate::parse_epoch::RAW_REFUSE_BYTE_FLOOR + 1,
+                true,
+                true,
+                80.0,
+                "symbotree-stream-schema-v1",
+            )
+            .is_none(),
+            "explicit verbatim oath must not refuse"
+        );
         assert_eq!(ErrorId::ALL.len(), 20);
     }
 }
