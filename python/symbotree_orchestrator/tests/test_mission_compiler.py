@@ -8,6 +8,7 @@ from pathlib import Path
 from symbotree_orchestrator.mission_compiler import (
     _FACE_PERSONA_FINGERPRINTS,
     _PLAYBOOKS,
+    LAND_HUB_FLOOR_TOKENS,
     LAND_ON_KNOWN_DELTA_J_FLOOR,
     LOVABILITY_MIN_RATE,
     MATURITY_SHA256_PIN,
@@ -744,6 +745,79 @@ def test_fluency_3731_negated_implement_does_not_steal():
 
     job_a = compile_mission("edit allowlist.rs::from_names")
     assert job_a["playbook_id"] == "locate_edit_known_symbol"
+
+
+def test_fluency_3732_explore_land_meets_hub_floor_or_skips_when_bound():
+    r = compile_mission("How are you using the symbotree")
+    assert r["ok"] is True
+    assert r["playbook_id"] == "explore_unknown_crate"
+    assert r["land_emitted"] is True
+    land = next(
+        c
+        for c in r["next_calls"]
+        if (c.get("arguments") or {}).get("mode") == "land"
+    )
+    budget = land["arguments"]["budget_tokens"]
+    assert budget >= LAND_HUB_FLOOR_TOKENS
+    assert budget != 3600
+    for c in r["next_calls"]:
+        if (c.get("arguments") or {}).get("mode") == "roam":
+            focus = ((c.get("arguments") or {}).get("focus") or [""])[0]
+            assert "source_FILE_not_directory" not in focus
+            assert not str(focus).startswith("<")
+            assert str(focus).endswith(".rs")
+
+    bound = compile_mission(
+        "explore atlas",
+        path="crates/symbotree-daemon/src/world.rs",
+        force_playbook="explore_unknown_crate",
+    )
+    assert bound["ok"] is True
+    assert bound["land_emitted"] is False
+    assert bound["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert bound["next_calls"][0]["arguments"]["path"] == (
+        "crates/symbotree-daemon/src/world.rs"
+    )
+
+    job_a = compile_mission("edit allowlist.rs::from_names")
+    assert job_a["land_emitted"] is False
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+
+
+def test_fluency_3732_zero_hub_land_does_not_roam_peg():
+    r = compile_mission(
+        "explain how the atlas works",
+        last_reply={
+            "tool": "pack_context",
+            "mode": "land",
+            "ok": True,
+            "world_id": "mission-3702",
+            "hubs": [],
+            "budget_tokens": 3600,
+        },
+    )
+    assert r["ok"] is False
+    assert r["refuse_code"] == "continuation_unavailable"
+    for c in r["next_calls"]:
+        focus = ((c.get("arguments") or {}).get("focus") or [""])[0]
+        assert "source_FILE_not_directory" not in str(focus)
+        assert not str(focus).startswith("<")
+
+    with_hub = compile_mission(
+        "explain how the atlas works",
+        last_reply={
+            "tool": "pack_context",
+            "mode": "land",
+            "ok": True,
+            "world_id": "mission-3702",
+            "hubs": [{"path": "crates/symbotree-cache/src/lib.rs"}],
+        },
+    )
+    assert with_hub["ok"] is True
+    assert with_hub["next_calls"][0]["arguments"]["mode"] == "roam"
+    assert with_hub["next_calls"][0]["arguments"]["focus"][0] == (
+        "crates/symbotree-cache/src/lib.rs"
+    )
 
 
 def test_fluency_3721_council_to_ponytail_continuation():
