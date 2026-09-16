@@ -6,7 +6,7 @@
 
 **Tattoo reminder:** Bytes only at the splice, structure everywhere else.
 
-Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`CTXPACK-4305` closed). Global `next_open` is `CACHE-4403` after 4402/4404. This lot does not steal KERNEL-42 or reopen Phase 53.
+Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`CTXPACK-4305` closed). CACHE-4403 closed as `not_applicable_in_memory`. CACHE-4405 stays parked (not `next_open`). Global `next_open` is `CACHE-4501`. This lot does not steal KERNEL-42, reopen Phase 53, or implement CACHE-4501.
 
 ---
 
@@ -17,8 +17,8 @@ Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`
 | — | identity_vs_retrieval_adr | CACHE-4401 | **implemented** (ADR) |
 | PARK-H-1 | order_insensitive_near_match | CACHE-4402 | **implemented** |
 | PARK-H-2 | near_reuse_honesty | CACHE-4404 | **implemented** |
-| PARK-C-447 | vault_wrap_session_pack | CACHE-4403 | pending (optional; §447 hang-off) |
-| PARK-E-1 | embedding_ninth_park | CACHE-4405 | chartered, parked (flag-off) |
+| PARK-C-447 | vault_wrap_session_pack | CACHE-4403 | **implemented** (`not_applicable_in_memory`; no spill) |
+| PARK-E-1 | embedding_ninth_park | CACHE-4405 | **parked** (flag-off; not `next_open`) |
 
 Ship order: 4401 → 4402 → 4404 → 4403 → 4405.
 

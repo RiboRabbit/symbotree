@@ -1,6 +1,6 @@
 # CACHE-4403 | vault_wrap_session_pack
 
-**Status:** chartered (pending)  
+**Status:** implemented (`not_applicable_in_memory`)  
 **Epic:** CACHE-4400  
 **Catechism name:** `vault_wrap_session_pack`  
 **Park id:** PARK-C-447  
@@ -29,13 +29,21 @@ If session-pack payloads are **persisted on disk** (today 4303 is process-local;
 | QA* | Round-trip; wrong key fails authentication; `Cargo.toml` greps have no `aes-gcm`. AstCache `.sqlite` bytes are not ChaCha frames. |
 | Systems Architect | Skip implementation if packs remain memory-only and the threat is “disk leftover.” Document skip in evidence JSON (`not_applicable_in_memory`). |
 
+## Decision (this close)
+
+CTXPACK-4303 `store_session_pack` / `lookup_session_pack` still live in a process-local `Mutex<HashMap<PackReuseKey, CachedSessionPack>>` (`LEDGER_CAP` 256) in `parse_epoch.rs`. There is no spill file, no mmap, and no write of pack bytes to AstCache `.sqlite`. The leftover-blob threat does not apply.
+
+Ponytail: do not encrypt RAM. Do not add an unused `SecretVault` wrap helper. Do not add `aes-gcm`. Domain-separated AAD `symbotree/session_pack/v1` + digest + cutoff + schema remains the arming contract **if** a future ticket introduces a spill file.
+
 ## Acceptance
 
 1. No AES-GCM dependency.  
 2. AST SQLite not kernel-encrypted.  
 3. If wrap ships: different key cannot read pack bytes; AAD mismatch fails.  
-4. `mcp_tools_new=0`. Flag-off allowed if 4303 never spills.
+4. `mcp_tools_new=0`. Flag-off allowed if 4303 never spills.  
+5. Evidence JSON records `not_applicable_in_memory: true`.  
+6. Catalog: `next_open(52/53)` empty; `next_open(54)` empty; CACHE-4405 stays **parked** (not `next_open`); global `next_open` is CACHE-4501 (not implemented here).
 
 ## Next
 
-CACHE-4405 remains parked. Do not “while we’re here” encrypt `nodes` rows.
+CACHE-4405 remains parked. Do not “while we’re here” encrypt `nodes` rows. Do not implement CACHE-4501 unless asked.
