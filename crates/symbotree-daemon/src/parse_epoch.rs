@@ -38,7 +38,8 @@
 //! `H(code_digest ‖ prompt_digest ‖ model_id ‖ policy_id)` with KERNEL-4205
 //! `digest_id` as the code component. It logs would-be hit/miss and serves
 //! nothing (`ghost_applied=0`). Never writes ciphertext. Never mixes with
-//! STREAM / `session_pack` / near-reuse tables.
+//! STREAM / `session_pack` / near-reuse tables. AGENT-3735 stamps
+//! `source: mock|live` (`SYMBOTREE_LIVE_MODEL=1` opt-in; unset is mock).
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -116,6 +117,12 @@ pub const CACHE_4501_PROMOTE_MIN_WOULD_HIT_RATE: f64 = 0.25;
 pub const GHOST_DEFAULT_MODEL_ID: &str = "private-plane";
 /// Private-plane default policy id for production surgery stamps.
 pub const GHOST_DEFAULT_POLICY_ID: &str = "private-plane";
+/// AGENT-3735: unit-test / MockBackend cohort (default).
+pub const GHOST_METER_SOURCE_MOCK: &str = "mock";
+/// AGENT-3735: opt-in live private-plane turns. Never the default evidence file.
+pub const GHOST_METER_SOURCE_LIVE: &str = "live";
+/// Fail-closed. Unset / 0 / false = mock. `1` / true / on / yes = live label only.
+pub const LIVE_MODEL_ENV: &str = "SYMBOTREE_LIVE_MODEL";
 
 /// CTXPACK-4303 / CACHE-4404 wire values. Exact reuse stays `hit`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,6 +159,8 @@ pub const USE_PACK_CONTEXT_REFUSE_ENV: &str = "SYMBOTREE_USE_PACK_CONTEXT_REFUSE
 thread_local! {
     /// 0 = consult env (default off); 1 = force off; 2 = force on. Per-test.
     static TEST_REFUSE_ARMED: Cell<u8> = const { Cell::new(0) };
+    /// 0 = consult `SYMBOTREE_LIVE_MODEL`; 1 = force mock; 2 = force live.
+    static TEST_LIVE_MODEL: Cell<u8> = const { Cell::new(0) };
 }
 
 const LEDGER_CAP: usize = 256;
@@ -1035,6 +1044,8 @@ pub struct GhostMeterSample {
     pub policy_id: String,
     pub applied: u32,
     pub key: String,
+    /// AGENT-3735: `mock` (default) or `live` (opt-in).
+    pub source: &'static str,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -1086,6 +1097,54 @@ pub fn observe_ghost_completion(
         policy_id: policy_id.to_string(),
         applied: 0,
         key,
+        source: ghost_meter_source(),
+    }
+}
+
+fn env_live_model() -> bool {
+    match std::env::var(LIVE_MODEL_ENV) {
+        Ok(v) => matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "on" | "yes"
+        ),
+        Err(_) => false,
+    }
+}
+
+/// AGENT-3735: default mock. `SYMBOTREE_LIVE_MODEL=1` labels live without serving.
+pub fn ghost_meter_source() -> &'static str {
+    match TEST_LIVE_MODEL.with(Cell::get) {
+        1 => GHOST_METER_SOURCE_MOCK,
+        2 => GHOST_METER_SOURCE_LIVE,
+        _ => {
+            if env_live_model() {
+                GHOST_METER_SOURCE_LIVE
+            } else {
+                GHOST_METER_SOURCE_MOCK
+            }
+        }
+    }
+}
+
+/// Holds the live-model label override on this thread so parallel soaks stay mock.
+pub struct GhostMeterSourceGuard {
+    prev: u8,
+}
+
+impl GhostMeterSourceGuard {
+    pub fn enter(live: bool) -> Self {
+        let prev = TEST_LIVE_MODEL.with(|cell| {
+            let prev = cell.get();
+            cell.set(if live { 2 } else { 1 });
+            prev
+        });
+        Self { prev }
+    }
+}
+
+impl Drop for GhostMeterSourceGuard {
+    fn drop(&mut self) {
+        TEST_LIVE_MODEL.with(|cell| cell.set(self.prev));
     }
 }
 
@@ -1108,6 +1167,7 @@ pub fn stamp_ghost_completion(payload: &mut Value, sample: &GhostMeterSample) {
                 "applied": 0,
                 "ticket": CACHE_4501_TICKET,
                 "claim_bound": CACHE_4501_CLAIM_BOUND,
+                "source": sample.source,
             }),
         );
         obj.insert("would_hit_rate".into(), json!(sample.would_hit_rate));
@@ -1120,6 +1180,7 @@ pub fn stamp_ghost_completion(payload: &mut Value, sample: &GhostMeterSample) {
             "ghost_completion_claim_bound".into(),
             json!(CACHE_4501_CLAIM_BOUND),
         );
+        obj.insert("ghost_completion_source".into(), json!(sample.source));
     }
 }
 
@@ -1693,6 +1754,7 @@ mod tests {
 
     #[test]
     fn cache_4501_ghost_meter_serves_nothing_and_gate_stays_closed() {
+        let _src = GhostMeterSourceGuard::enter(false);
         let model = unique_session("cache-4501-model");
         let policy = unique_session("cache-4501-policy");
         // KERNEL-4205 digest_ids from this private-plane session (query + pack).
@@ -1773,6 +1835,12 @@ mod tests {
         assert_eq!(payload["ghost_applied"], 0);
         assert_eq!(payload["ghost_completion"]["applied"], 0);
         assert_eq!(payload["ghost_completion"]["n"], sample.n);
+        assert_eq!(sample.source, GHOST_METER_SOURCE_MOCK);
+        assert_eq!(
+            payload["ghost_completion"]["source"],
+            GHOST_METER_SOURCE_MOCK
+        );
+        assert_eq!(payload["ghost_completion_source"], GHOST_METER_SOURCE_MOCK);
         assert_eq!(payload["ghost_completion_ticket"], CACHE_4501_TICKET);
         assert_eq!(
             payload["ghost_completion_claim_bound"],
@@ -1780,6 +1848,44 @@ mod tests {
         );
         assert_eq!(payload["model_id"], model);
         assert_eq!(payload["policy_id"], policy);
+        assert_eq!(crate::structured_refuse::ErrorId::ALL.len(), 20);
+    }
+
+    #[test]
+    fn agent_3735_unset_live_model_is_fail_closed_mock() {
+        let _mock = GhostMeterSourceGuard::enter(false);
+        assert_eq!(ghost_meter_source(), GHOST_METER_SOURCE_MOCK);
+        assert_eq!(LIVE_MODEL_ENV, "SYMBOTREE_LIVE_MODEL");
+        assert!(!ghost_gate_pass(26, 4.0 / 26.0));
+        assert_eq!(crate::structured_refuse::ErrorId::ALL.len(), 20);
+    }
+
+    #[test]
+    fn agent_3735_live_label_is_opt_in_and_does_not_rewrite_mock_n() {
+        let _live = GhostMeterSourceGuard::enter(true);
+        assert_eq!(ghost_meter_source(), GHOST_METER_SOURCE_LIVE);
+        let model = unique_session("agent-3735-live-model");
+        let policy = unique_session("agent-3735-live-policy");
+        let sample = observe_ghost_completion("code", "prompt", &model, &policy);
+        assert_eq!(sample.source, GHOST_METER_SOURCE_LIVE);
+        assert_eq!(sample.applied, 0);
+        let mut payload = json!({"ok": true, "applied": 1});
+        stamp_ghost_completion(&mut payload, &sample);
+        assert_eq!(
+            payload["ghost_completion"]["source"],
+            GHOST_METER_SOURCE_LIVE
+        );
+        assert_eq!(payload["ghost_completion_source"], GHOST_METER_SOURCE_LIVE);
+        assert_eq!(payload["ghost_applied"], 0);
+        assert_eq!(
+            payload["applied"], 1,
+            "ghost must not clobber surgery applied"
+        );
+        drop(_live);
+        let _mock = GhostMeterSourceGuard::enter(false);
+        assert_eq!(ghost_meter_source(), GHOST_METER_SOURCE_MOCK);
+        // Committed mock soak (n=26, hits=4) stays below the named floor.
+        assert!(!ghost_gate_pass(26, 4.0 / 26.0));
         assert_eq!(crate::structured_refuse::ErrorId::ALL.len(), 20);
     }
 

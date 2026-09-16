@@ -3,14 +3,16 @@
 Phase 52/53/54 stay closed. CACHE-4405 stays parked. CACHE-4501 is the
 ghost meter (serve nothing). CACHE-4502–4505 stay parked unless 4501
 evidence has gate_pass=true. No retrieve_completion tool. No AES-GCM.
+AGENT-3735: default evidence is source=mock; live is opt-in and a new file.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from symbotree_orchestrator.catalog import (
     is_allowed_successor_next_open,
@@ -34,6 +36,11 @@ PARKED_ON_STOP = ("CACHE-4502", "CACHE-4503", "CACHE-4504", "CACHE-4505")
 PROMOTE_MIN_N = 50
 PROMOTE_MIN_WOULD_HIT_RATE = 0.25
 CLAIM_BOUND = "ghost serves nothing"
+SOURCE_MOCK = "mock"
+SOURCE_LIVE = "live"
+LIVE_MODEL_ENV = "SYMBOTREE_LIVE_MODEL"
+MOCK_N = 26
+MOCK_HITS = 4
 
 REQUIRED_DOCS = (
     Path("docs/project-files/20-semcache/CACHE-4500-gated-completion-epic.md"),
@@ -46,6 +53,9 @@ REQUIRED_DOCS = (
 )
 EVIDENCE_4501 = Path(
     "docs/project-files/20-semcache/CACHE-4501-ghost-completion-meter-evidence.json"
+)
+LIVE_EVIDENCE_4501 = Path(
+    "docs/project-files/20-semcache/CACHE-4501-ghost-completion-meter-evidence-live.json"
 )
 PARSE_EPOCH = Path("crates/symbotree-daemon/src/parse_epoch.rs")
 MCP_RS = Path("crates/symbotree-daemon/src/mcp.rs")
@@ -71,6 +81,15 @@ def _repo_root(start: Path | None = None) -> Path:
         if (candidate / "agents" / "tickets.yaml").is_file():
             return candidate
     return cur
+
+
+def ghost_meter_source(environ: Mapping[str, str] | None = None) -> str:
+    """Fail-closed: unset / 0 / false → mock. `1` / true / on / yes → live label."""
+    env = os.environ if environ is None else environ
+    raw = str(env.get(LIVE_MODEL_ENV) or "").strip().lower()
+    if raw in ("1", "true", "on", "yes"):
+        return SOURCE_LIVE
+    return SOURCE_MOCK
 
 
 def _scan_banned_deps(root: Path) -> list[str]:
@@ -146,12 +165,22 @@ def verify_completion_cache(
         errors.append("missing_4501_evidence")
         gate_pass = False
         n = 0
+        hits = 0
         would_hit_rate = 0.0
+        source = None
     else:
         evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
         n = int(evidence.get("n") or 0)
         would_hit_rate = float(evidence.get("would_hit_rate") or 0.0)
         gate_pass = bool(evidence.get("gate_pass"))
+        hits = int(evidence.get("hits") or 0)
+        source = evidence.get("source")
+        if source not in (SOURCE_MOCK, SOURCE_LIVE):
+            errors.append("4501_source_must_be_mock_or_live")
+        if source != SOURCE_MOCK:
+            errors.append("4501_default_evidence_must_stay_source_mock")
+        if n != MOCK_N or hits != MOCK_HITS:
+            errors.append(f"4501_mock_soak_rewritten:n={n} hits={hits}")
         if evidence.get("claim_bound") != CLAIM_BOUND:
             errors.append("4501_claim_bound_mismatch")
         if evidence.get("ticket") != GHOST:
@@ -170,6 +199,16 @@ def verify_completion_cache(
             errors.append(
                 f"4501_gate_pass_mismatch:gate_pass={gate_pass} computed={computed}"
             )
+
+    live_path = root / LIVE_EVIDENCE_4501
+    if live_path.is_file():
+        live = json.loads(live_path.read_text(encoding="utf-8"))
+        if live.get("source") != SOURCE_LIVE:
+            errors.append("4501_live_evidence_must_be_source_live")
+        if live.get("ticket") != GHOST:
+            errors.append("4501_live_evidence_ticket_mismatch")
+        if live_path.resolve() == (root / EVIDENCE_4501).resolve():
+            errors.append("4501_live_evidence_must_be_a_new_file")
 
     for kid in PARKED_ON_STOP:
         t = catalog.get(kid)
@@ -201,8 +240,12 @@ def verify_completion_cache(
         for needle in (
             "fn observe_ghost_completion",
             "fn ghost_completion_key",
+            "fn ghost_meter_source",
             "CACHE_4501_CLAIM_BOUND",
             "ghost serves nothing",
+            "SYMBOTREE_LIVE_MODEL",
+            "GHOST_METER_SOURCE_MOCK",
+            "GHOST_METER_SOURCE_LIVE",
         ):
             if needle not in pe_txt:
                 errors.append(f"4501_parse_epoch_missing:{needle}")
@@ -251,8 +294,11 @@ def verify_completion_cache(
         "next_open_55": next_55,
         "next_open_global": global_id,
         "n": n,
+        "hits": hits,
         "would_hit_rate": would_hit_rate,
         "gate_pass": gate_pass,
+        "source": source,
+        "live_model_env": LIVE_MODEL_ENV,
         "claim_bound": CLAIM_BOUND,
         "mcp_tools_new": 0,
         "error_id_cap": 20,
