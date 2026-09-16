@@ -238,7 +238,9 @@ fn is_roam_or_evolve(c: &ToolCall) -> bool {
 }
 
 /// Bind a FILE path onto the first roam/evolve `focus=` (PEG residual, not a message).
-pub fn bind_peg_focus_on_calls(calls: &mut [ToolCall], file: &str) -> bool {
+/// AGENT-3732: explore ships land only, so if there is no roam slot yet, append
+/// roam(focus=source FILE). Never leave `<source_FILE_not_directory>`.
+pub fn bind_peg_focus_on_calls(calls: &mut Vec<ToolCall>, file: &str) -> bool {
     for c in calls.iter_mut() {
         if !is_roam_or_evolve(c) {
             continue;
@@ -253,7 +255,35 @@ pub fn bind_peg_focus_on_calls(calls: &mut [ToolCall], file: &str) -> bool {
         // Already a concrete FILE — leave it (do not append a transcript).
         return true;
     }
-    false
+    let has_land = calls.iter().any(|c| {
+        c.tool == "pack_context" && call_mode(c) == Some("land")
+    });
+    if !has_land {
+        return false;
+    }
+    let wid = calls
+        .iter()
+        .find_map(|c| {
+            if c.tool == "pack_context" && call_mode(c) == Some("land") {
+                c.arguments
+                    .get("world_id")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string)
+            } else {
+                None
+            }
+        })
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "mission-3702".into());
+    calls.push(ToolCall {
+        tool: "pack_context".into(),
+        arguments: json!({
+            "mode": "roam",
+            "world_id": wid,
+            "focus": [file],
+        }),
+    });
+    true
 }
 
 fn normalize_write_locus(path: &str) -> String {
