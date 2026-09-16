@@ -1,5 +1,7 @@
 # CACHE-4400 Parking Lot
 
+**Package A locked (2026-09-16):** outline store only; v1 still calls the model; surgery exact-only; Phase 54 = near-match reads + optional wrap; embeddings out. Skip-the-call is Phase 55 (`CACHE-4500`), gated on `CACHE-4501` ghost meter.
+
 **Rule:** parking has no dates and is not a roadmap. If an idea is not CACHE-4401..4405, it lives here or as a red grep.
 
 **Tattoo reminder:** Bytes only at the splice, structure everywhere else.
@@ -36,6 +38,7 @@ Ship order: 4401 → 4402 → 4404 → 4403 → 4405.
 
 ## C. Later / KPI-gated
 
+- Completion cache / skip-the-call → `CACHE-4500` (ghost meter first; never STREAM table)
 - Local stream-only embeddings (never source text) if 4402 near-miss rate is yellow for **semantic** (not structural) refactors  
 - mmap / second digest algorithm (KERNEL parking §C)  
 - Encrypt-at-rest of the whole AstCache file — still “probably not ever” per §447  

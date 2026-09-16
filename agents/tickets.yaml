@@ -7485,3 +7485,84 @@ phases:
           CHARTERED / PARKED. No embedding crates, no semantic_search MCP tool.
           Unpark only on yellow KPI after 4402. mcp_tools_new=0.
         depends_on: [CACHE-4401]
+
+  - id: 55
+    name: Gated completion cache (skip-the-call, Package A)
+    goal: >
+      Separate completion store with composite key, exact-only serve, after a
+      ghost meter proves hit rate. Never mix with STREAM packs. Never fuzzy
+      answers. mcp_tools_new=0. Do not steal CTXPACK-4305 or CACHE-4402.
+    tickets:
+      - id: CACHE-4500
+        title: Gated completion-cache epic charter (Phase 55)
+        epic: CACHE-4500
+        priority: 269
+        status: implemented
+        paths:
+          [
+            docs/project-files/20-semcache/CACHE-4500-gated-completion-epic.md,
+            docs/project-files/20-semcache/CACHE-4400-parking-lot.md,
+          ]
+        notes: >
+          IMPLEMENTED (charter). Package A locked. Completions deferred behind
+          CACHE-4501 ghost meter. successor prefix CACHE-45. mcp_tools_new=0.
+        depends_on: [CACHE-4400, CTXPACK-4305]
+
+      - id: CACHE-4501
+        title: ghost_completion_meter (log would-be hits; serve nothing)
+        epic: CACHE-4500
+        priority: 270
+        status: pending
+        paths:
+          [docs/project-files/20-semcache/CACHE-4501-ghost-completion-meter.md]
+        notes: >
+          CHARTERED. Compute composite keys; log would_hit_rate; serve nothing.
+          Promote 4502 only if evidence gate_pass=true. mcp_tools_new=0.
+        depends_on: [CACHE-4500, CTXPACK-4305]
+
+      - id: CACHE-4502
+        title: completion_store (separate table; ChaCha20+AAD)
+        epic: CACHE-4500
+        priority: 271
+        status: pending
+        paths:
+          [docs/project-files/20-semcache/CACHE-4502-completion-store.md]
+        notes: >
+          BLOCKED on 4501 gate_pass. Intent batches only; not STREAM rows.
+          mcp_tools_new=0.
+        depends_on: [CACHE-4501, CACHE-203]
+
+      - id: CACHE-4503
+        title: exact_only_serve (no fuzzy answers)
+        epic: CACHE-4500
+        priority: 272
+        status: pending
+        paths:
+          [docs/project-files/20-semcache/CACHE-4503-exact-only-serve.md]
+        notes: >
+          BLOCKED on 4502. Composite-key equality; violation disables feature.
+          mcp_tools_new=0.
+        depends_on: [CACHE-4502]
+
+      - id: CACHE-4504
+        title: byte_invalidation (out-of-band writes miss)
+        epic: CACHE-4500
+        priority: 273
+        status: pending
+        paths:
+          [docs/project-files/20-semcache/CACHE-4504-byte-invalidation.md]
+        notes: >
+          BLOCKED on 4502. New source_hash misses the code component of the key.
+          mcp_tools_new=0.
+        depends_on: [CACHE-4502]
+
+      - id: CACHE-4505
+        title: no_new_mcp_tool (replay via existing surgery path)
+        epic: CACHE-4500
+        priority: 274
+        status: pending
+        paths:
+          [docs/project-files/20-semcache/CACHE-4505-no-new-mcp-tool.md]
+        notes: >
+          BLOCKED on 4502. No retrieve_completion tool. mcp_tools_new=0.
+        depends_on: [CACHE-4502]

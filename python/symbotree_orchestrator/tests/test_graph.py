@@ -44,6 +44,7 @@ def test_next_open_ticket_graph():
             sid.startswith("KERNEL-42")
             or sid.startswith("CTXPACK-43")
             or sid.startswith("CACHE-44")
+            or sid.startswith("CACHE-45")
         )
     # Phase 47 alone has no open work after AGENT-3714 gate_pass.
     state = run_orchestrator(root=root, phase=47, dry_run=True)
