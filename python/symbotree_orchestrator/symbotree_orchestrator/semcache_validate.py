@@ -2,7 +2,8 @@
 
 Phase 52 KERNEL physics and Phase 53 habit five stay on their rails.
 Exactly five Phase-54 children. No AES-GCM. No new MCP tool.
-Successor prefix: CACHE-44. After CTXPACK-4305, global next_open is CACHE-4402.
+Successor prefix: CACHE-44. After CTXPACK-4305, global next_open follows
+remaining Phase-54 ship order (4402→4404→4403→4405). Do not steal CACHE-4501.
 """
 
 from __future__ import annotations
@@ -178,8 +179,10 @@ def verify_semcache(
     nxt = catalog.next_open()
     global_id = None if nxt is None else nxt.id
     if habit_five_closed:
-        if global_id != "CACHE-4402":
-            errors.append(f"next_open_global_must_be_CACHE-4402:{global_id}")
+        if global_id != got_next:
+            errors.append(
+                f"next_open_global_must_follow_54:{global_id}!={got_next}"
+            )
     elif global_id != "CTXPACK-4305":
         errors.append(f"next_open_global_stolen:{global_id}")
     if not is_allowed_successor_next_open(global_id):
@@ -217,8 +220,8 @@ def verify_semcache(
             "semcache_ok iff phase_52 empty and phase_53 next_open empty after "
             "CTXPACK-4305 and phase_54 has CACHE-4400 plus exactly five children "
             "and next_open(54) follows 4401→4402→4404→4403→4405 and global "
-            "next_open is CACHE-4402 and successor prefix allows CACHE-44 "
-            "and no aes-gcm and mcp_tools_new=0"
+            "next_open follows remaining 54 ship order and successor prefix "
+            "allows CACHE-44 and no aes-gcm and mcp_tools_new=0"
         ),
     }
 

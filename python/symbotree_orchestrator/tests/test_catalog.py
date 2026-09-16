@@ -341,11 +341,11 @@ def test_catalog_loads_phases():
     assert catalog.get("CACHE-4400").is_done is True
     assert catalog.get("CACHE-4401").is_done is True
     assert catalog.next_open(54) is not None
-    assert catalog.next_open(54).id == "CACHE-4402"
+    assert catalog.next_open(54).id == "CACHE-4403"
     assert catalog.get("CACHE-4500").is_done is True
     assert catalog.next_open(55) is not None
     assert catalog.next_open(55).id == "CACHE-4501"
-    assert catalog.next_open().id == "CACHE-4402"
+    assert catalog.next_open().id == "CACHE-4403"
     from symbotree_orchestrator.bref_fleet_gate import load0_gate
 
     gate = load0_gate()

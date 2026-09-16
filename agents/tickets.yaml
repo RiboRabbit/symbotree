@@ -7413,8 +7413,9 @@ phases:
           ]
         notes: >
           IMPLEMENTED (charter). Phase 54 opened with exactly five children.
-          CACHE-4401 ADR implemented; 4402/4404/4403 pending; 4405 parked.
-          Global next_open is CACHE-4402 after CTXPACK-4305. successor prefix CACHE-44.
+          CACHE-4401 ADR implemented; CACHE-4402 near-match + CACHE-4404
+          honesty implemented. 4403 pending; 4405 parked.
+          Global next_open is CACHE-4403. successor prefix CACHE-44.
           mcp_tools_new=0. ErrorId cap stays 20. No AES-GCM.
         depends_on: [CTXPACK-4300, CACHE-202, CACHE-203]
 
@@ -7437,28 +7438,37 @@ phases:
         title: order_insensitive_near_match (retrieval index, not identity)
         epic: CACHE-4400
         priority: 261
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/20-semcache/CACHE-4402-order-insensitive-near-match.md,
+            docs/project-files/20-semcache/CACHE-4402-order-insensitive-near-match-evidence.json,
+            crates/symbotree-daemon/src/parse_epoch.rs,
+            crates/symbotree-daemon/src/platform.rs,
           ]
         notes: >
-          CHARTERED. Reuse COGARCH-3509 op-set signature as a retrieval index.
-          Never write into nodes.hash. Exact 4303 path unchanged.
-          mcp_tools_new=0.
+          IMPLEMENTED. Retrieval sidecar keyed by COGARCH-3509 archetype_key
+          (op-set prefix) ‖ cutoff ‖ schema ‖ path → 4205 digest_id + root
+          H_node. Never writes nodes.hash. Exact 4303 digest‖cutoff‖schema
+          path unchanged. mcp_tools_new=0.
         depends_on: [CACHE-4401, CTXPACK-4305, COGARCH-3509]
 
       - id: CACHE-4404
         title: near_reuse_honesty (session_pack_reuse=near)
         epic: CACHE-4400
         priority: 262
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/20-semcache/CACHE-4404-near-reuse-honesty.md,
+            docs/project-files/20-semcache/CACHE-4404-near-reuse-honesty-evidence.json,
+            crates/symbotree-daemon/src/parse_epoch.rs,
+            crates/symbotree-daemon/src/platform.rs,
           ]
         notes: >
-          CHARTERED. Stamp near ≠ hit. Surgery still requires exact H_node+node_id.
+          IMPLEMENTED. session_pack_reuse=near on reorder (H_node miss, same
+          op-set). hit/miss unchanged. Surgery still requires exact
+          H_node+node_id; near signature is not a surgery address.
           mcp_tools_new=0.
         depends_on: [CACHE-4402, CTXPACK-4303]
 

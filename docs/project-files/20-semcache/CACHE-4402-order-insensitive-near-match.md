@@ -1,6 +1,6 @@
 # CACHE-4402 | order_insensitive_near_match
 
-**Status:** chartered (pending)  
+**Status:** implemented  
 **Epic:** CACHE-4400  
 **Catechism name:** `order_insensitive_near_match`  
 **Park id:** PARK-H-1  
@@ -44,4 +44,4 @@ When exact 4303 reuse misses because **sibling order** (or other ordered-but-Int
 
 ## Next
 
-CACHE-4404 `near_reuse_honesty` stamps the wire field. Do not ship 4402 without 4404 in the same or immediately following PR.
+CACHE-4404 `near_reuse_honesty` is implemented in the same PR. Next open is CACHE-4403 optional vault-wrap.

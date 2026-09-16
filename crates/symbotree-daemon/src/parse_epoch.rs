@@ -27,6 +27,9 @@
 //! and refused raw. Ratios derived; never a prose lecture.
 //! 4305 `use_pack_context_refuse` is flag-off until 4301 fire-rate is known;
 //! when armed it aliases `capability_denied` (no 21st ErrorId).
+//! CACHE-4402 hangs a retrieval sidecar off this ledger: COGARCH-3509
+//! `archetype_key` (op-set signature prefix) → digest_id. Never writes
+//! `nodes.hash`. CACHE-4404 stamps `session_pack_reuse=near` (not identity).
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -75,6 +78,35 @@ pub const CTXPACK_4303_TICKET: &str = "CTXPACK-4303";
 /// Honesty: same digest+cutoff+schema hits; touch / cutoff / schema miss.
 pub const CTXPACK_4303_CLAIM_BOUND: &str =
     "session_pack_reuse_hit_on_digest_cutoff_schema_miss_on_touch";
+
+/// CACHE-4402 / PARK-H-1 catalog id.
+pub const CACHE_4402_TICKET: &str = "CACHE-4402";
+/// Honesty: retrieval index is op-set signature, never `nodes.hash`.
+pub const CACHE_4402_CLAIM_BOUND: &str =
+    "order_insensitive_near_match_retrieval_index_not_nodes_hash";
+
+/// CACHE-4404 / PARK-H-2 catalog id.
+pub const CACHE_4404_TICKET: &str = "CACHE-4404";
+/// Honesty: near ≠ hit ≠ surgery address (exact H_node+node_id still required).
+pub const CACHE_4404_CLAIM_BOUND: &str = "near_neq_hit_neq_surgery_address";
+
+/// CTXPACK-4303 / CACHE-4404 wire values. Exact reuse stays `hit`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionPackReuseKind {
+    Hit,
+    Miss,
+    Near,
+}
+
+impl SessionPackReuseKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Hit => "hit",
+            Self::Miss => "miss",
+            Self::Near => "near",
+        }
+    }
+}
 
 /// CTXPACK-4304 / PARK-S1-5 catalog id.
 pub const CTXPACK_4304_TICKET: &str = "CTXPACK-4304";
@@ -825,31 +857,113 @@ pub fn pack_serialize_count(digest: &str, cutoff: f64, schema: &str) -> u32 {
         .unwrap_or(0)
 }
 
-/// Stamp CTXPACK-4303 honesty. Does not refuse; does not add an ErrorId.
-pub fn stamp_session_pack_reuse(payload: &mut Value, hit: bool, serialize_count: u32) {
+/// Stamp CTXPACK-4303 / CACHE-4404 honesty. Does not refuse; does not add an ErrorId.
+pub fn stamp_session_pack_reuse(
+    payload: &mut Value,
+    kind: SessionPackReuseKind,
+    serialize_count: u32,
+) {
     if let Some(obj) = payload.as_object_mut() {
-        obj.insert(
-            "session_pack_reuse".into(),
-            json!(if hit { "hit" } else { "miss" }),
-        );
+        obj.insert("session_pack_reuse".into(), json!(kind.as_str()));
         obj.insert("pack_serialize_count".into(), json!(serialize_count));
-        obj.insert(
-            "session_pack_reuse_ticket".into(),
-            json!(CTXPACK_4303_TICKET),
-        );
-        obj.insert(
-            "session_pack_reuse_claim_bound".into(),
-            json!(CTXPACK_4303_CLAIM_BOUND),
-        );
+        let (ticket, bound) = match kind {
+            SessionPackReuseKind::Near => (CACHE_4404_TICKET, CACHE_4404_CLAIM_BOUND),
+            SessionPackReuseKind::Hit | SessionPackReuseKind::Miss => {
+                (CTXPACK_4303_TICKET, CTXPACK_4303_CLAIM_BOUND)
+            }
+        };
+        obj.insert("session_pack_reuse_ticket".into(), json!(ticket));
+        obj.insert("session_pack_reuse_claim_bound".into(), json!(bound));
     }
+}
+
+/// CACHE-4402 retrieval key: 3509 op-set prefix ‖ cutoff ‖ schema ‖ path.
+/// Path isolates parallel tests; signature is never written to `nodes.hash`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct NearReuseKey {
+    signature: String,
+    cutoff_bits: u64,
+    schema: String,
+    path: String,
+}
+
+impl NearReuseKey {
+    fn new(signature: &str, cutoff: f64, schema: &str, path: &str) -> Self {
+        Self {
+            signature: signature.to_string(),
+            cutoff_bits: cutoff.to_bits(),
+            schema: schema.to_string(),
+            path: path.to_string(),
+        }
+    }
+}
+
+/// Retrieval candidate. `digest` is KERNEL-4205 content digest, not H_node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NearReuseCandidate {
+    pub digest: String,
+    pub root_h_node: String,
+}
+
+fn near_reuse_ledger() -> &'static Mutex<HashMap<NearReuseKey, NearReuseCandidate>> {
+    static LEDGER: OnceLock<Mutex<HashMap<NearReuseKey, NearReuseCandidate>>> = OnceLock::new();
+    LEDGER.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn with_near_reuse<R>(
+    signature: &str,
+    cutoff: f64,
+    schema: &str,
+    path: &str,
+    f: impl FnOnce(&mut HashMap<NearReuseKey, NearReuseCandidate>, NearReuseKey) -> R,
+) -> R {
+    let key = NearReuseKey::new(signature, cutoff, schema, path);
+    let mut g = near_reuse_ledger()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if g.len() >= LEDGER_CAP && !g.contains_key(&key) {
+        g.clear();
+    }
+    f(&mut g, key)
+}
+
+/// Lookup a retrieval neighbor. Never a surgery address.
+pub fn lookup_near_session_pack(
+    signature: &str,
+    cutoff: f64,
+    schema: &str,
+    path: &str,
+) -> Option<NearReuseCandidate> {
+    with_near_reuse(signature, cutoff, schema, path, |g, key| {
+        g.get(&key).cloned()
+    })
+}
+
+/// First writer wins. Later packs of the same signature/path keep the original
+/// digest_id so reorder retrieval stays stable. Does not touch `nodes.hash`.
+pub fn store_near_session_pack(
+    signature: &str,
+    cutoff: f64,
+    schema: &str,
+    path: &str,
+    digest: &str,
+    root_h_node: &str,
+) {
+    with_near_reuse(signature, cutoff, schema, path, |g, key| {
+        g.entry(key).or_insert(NearReuseCandidate {
+            digest: digest.to_string(),
+            root_h_node: root_h_node.to_string(),
+        });
+    });
 }
 
 /// Test isolation: drop the BoundPath epoch path set.
 ///
 /// Ponytail: do **not** clear parse / get_session / first_tool / pack-reuse
-/// maps. Parallel 4201/4205/4301/4303 tests share this process; a full wipe
-/// drops in-flight `parse_count` and reuse hits. Those maps isolate on
-/// unique keys. Upgrade = per-test ledger if a weekly KPI goes yellow.
+/// / near-reuse maps. Parallel 4201/4205/4301/4303/4402 tests share this
+/// process; a full wipe drops in-flight `parse_count` and reuse hits. Those
+/// maps isolate on unique keys. Upgrade = per-test ledger if a weekly KPI
+/// goes yellow.
 pub fn reset_parse_epoch_ledger() {
     // No-op. Callers remain for 4201/4202 soaks; maps isolate on unique keys.
 }
@@ -1245,13 +1359,57 @@ mod tests {
             "original triple must still hit"
         );
         let mut payload = json!({"ok": true});
-        stamp_session_pack_reuse(&mut payload, true, 1);
+        stamp_session_pack_reuse(&mut payload, SessionPackReuseKind::Hit, 1);
         assert_eq!(payload["session_pack_reuse"], "hit");
         assert_eq!(payload["pack_serialize_count"], 1);
         assert_eq!(payload["session_pack_reuse_ticket"], CTXPACK_4303_TICKET);
         let mut miss = json!({"ok": true});
-        stamp_session_pack_reuse(&mut miss, false, 1);
+        stamp_session_pack_reuse(&mut miss, SessionPackReuseKind::Miss, 1);
         assert_eq!(miss["session_pack_reuse"], "miss");
+    }
+
+    #[test]
+    fn cache_4402_near_index_is_signature_not_nodes_hash() {
+        let path = format!("samples/near/{}.py", unique_session("cache-4402"));
+        let schema = "symbotree-stream-schema-v1";
+        let body_ab = "func\nblock\nreturn\n";
+        let body_ba = "return\nblock\nfunc\n";
+        let sig_ab = crate::quotient::archetype_key("", body_ab);
+        let sig_ba = crate::quotient::archetype_key("", body_ba);
+        assert_eq!(sig_ab, sig_ba, "3509 op-set is order-insensitive");
+        assert_eq!(sig_ab.len(), crate::quotient::ARCHETYPE_PREFIX_LEN);
+        let digest_a = unique_session("near-digest-a");
+        let digest_b = unique_session("near-digest-b");
+        assert_ne!(digest_a, digest_b);
+        store_near_session_pack(&sig_ab, 80.0, schema, &path, &digest_a, "h-node-a");
+        store_near_session_pack(&sig_ba, 80.0, schema, &path, &digest_b, "h-node-b");
+        let hit = lookup_near_session_pack(&sig_ab, 80.0, schema, &path).expect("near candidate");
+        assert_eq!(hit.digest, digest_a, "first writer wins; not identity");
+        assert_eq!(hit.root_h_node, "h-node-a");
+        assert_ne!(hit.digest, "h-node-a", "digest_id is not H_node");
+        let other_path = format!("samples/near/{}.py", unique_session("cache-4402-other"));
+        assert!(
+            lookup_near_session_pack(&sig_ab, 80.0, schema, &other_path).is_none(),
+            "path isolates parallel tests"
+        );
+        assert!(
+            lookup_near_session_pack(&sig_ab, 40.0, schema, &path).is_none(),
+            "cutoff change must not retrieve"
+        );
+    }
+
+    #[test]
+    fn cache_4404_stamp_near_is_not_hit() {
+        let mut payload = json!({"ok": true});
+        stamp_session_pack_reuse(&mut payload, SessionPackReuseKind::Near, 1);
+        assert_eq!(payload["session_pack_reuse"], "near");
+        assert_ne!(payload["session_pack_reuse"], "hit");
+        assert_eq!(payload["session_pack_reuse_ticket"], CACHE_4404_TICKET);
+        assert_eq!(
+            payload["session_pack_reuse_claim_bound"],
+            CACHE_4404_CLAIM_BOUND
+        );
+        assert_eq!(payload["pack_serialize_count"], 1);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # CACHE-4404 | near_reuse_honesty
 
-**Status:** chartered (pending)  
+**Status:** implemented  
 **Epic:** CACHE-4400  
 **Catechism name:** `near_reuse_honesty`  
 **Park id:** PARK-H-2  
@@ -38,4 +38,4 @@ Make near-match **visible and non-substitutable**. Exact reuse keeps `session_pa
 
 ## Next
 
-CACHE-4403 optional vault-wrap. 4404 may merge with 4402 if the stamp is smaller than a second PR; catalog order still 4402 then 4404.
+CACHE-4403 optional vault-wrap. Catalog `next_open(54)` is CACHE-4403.

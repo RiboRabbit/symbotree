@@ -87,11 +87,12 @@ use thiserror::Error;
 #[cfg(not(feature = "public-edge"))]
 use crate::parse_epoch::{all_epoch_paths, contract_surgery};
 use crate::parse_epoch::{
-    contract_pack, contract_query, epoch_id, epoch_id_query, lookup_session_pack,
-    merge_omitted_kind_counts, note_epoch_path, note_first_tool, note_would_refuse, parse_count,
-    record_parse, shadow_would_refuse_raw, stamp_digest_id, stamp_first_tool_telemetry,
-    stamp_omitted_kinds_histogram, stamp_parse_epoch, stamp_session_pack_reuse, store_session_pack,
-    BoundPath, CachedSessionPack, ParseEpochKey,
+    contract_pack, contract_query, epoch_id, epoch_id_query, lookup_near_session_pack,
+    lookup_session_pack, merge_omitted_kind_counts, note_epoch_path, note_first_tool,
+    note_would_refuse, parse_count, record_parse, shadow_would_refuse_raw, stamp_digest_id,
+    stamp_first_tool_telemetry, stamp_omitted_kinds_histogram, stamp_parse_epoch,
+    stamp_session_pack_reuse, store_near_session_pack, store_session_pack, BoundPath,
+    CachedSessionPack, ParseEpochKey, SessionPackReuseKind,
 };
 use crate::structured_refuse::{
     apply_path_forbidden_refuse, is_source_path_miss, maybe_use_pack_context_refuse,
@@ -743,6 +744,8 @@ pub(crate) struct PackedFile {
     pub(crate) omitted_kind_counts: HashMap<String, u32>,
     /// CTXPACK-4303: true when this pack reused a digest‖cutoff‖schema memo.
     pub(crate) pack_reuse_hit: bool,
+    /// CACHE-4402/4404: exact miss with an op-set neighbor (not identity).
+    pub(crate) pack_reuse_near: bool,
     /// CTXPACK-4303: STREAM rank/serialize count for this reuse key.
     pub(crate) pack_serialize_count: u32,
 }
@@ -785,6 +788,7 @@ pub(crate) fn pack_file_at_threshold(
                 anchor_count: hit.anchor_count,
                 omitted_kind_counts: hit.omitted_kind_counts,
                 pack_reuse_hit: true,
+                pack_reuse_near: false,
                 pack_serialize_count: hit.serialize_count,
             });
         }
@@ -830,6 +834,37 @@ pub(crate) fn pack_file_at_threshold(
             serialize_count: 0,
         },
     );
+    // CACHE-4402: retrieval sidecar beside 4303. Exact key unchanged.
+    // 3509 archetype_key (prefix of structural_signature) — not nodes.hash.
+    let mut pack_reuse_near = false;
+    if allow_session_pack_reuse {
+        let signature = crate::quotient::archetype_key("", &body);
+        let root_h_node = cache
+            .root_hash(path)
+            .ok()
+            .flatten()
+            .map(|h| h.0)
+            .unwrap_or_default();
+        if let Some(cand) =
+            lookup_near_session_pack(&signature, threshold, PACK_SCHEMA_PREFIX_REF, path)
+        {
+            if !cand.root_h_node.is_empty()
+                && !root_h_node.is_empty()
+                && cand.root_h_node != root_h_node
+                && cand.digest != digest
+            {
+                pack_reuse_near = true;
+            }
+        }
+        store_near_session_pack(
+            &signature,
+            threshold,
+            PACK_SCHEMA_PREFIX_REF,
+            path,
+            &digest,
+            &root_h_node,
+        );
+    }
     Ok(PackedFile {
         language,
         stream_tokens,
@@ -841,6 +876,7 @@ pub(crate) fn pack_file_at_threshold(
         anchor_count,
         omitted_kind_counts,
         pack_reuse_hit: false,
+        pack_reuse_near,
         pack_serialize_count: serialize_count,
     })
 }
@@ -889,6 +925,8 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     let mut omitted_kind_counts: HashMap<String, u32> = HashMap::new();
     let mut first_source_digest = String::new();
     let mut reuse_hit_all = true;
+    let mut reuse_near_any = false;
+    let mut reuse_cold_miss = false;
     let mut reuse_serialize_max = 0u32;
 
     // CTXPACK-2102: one AstCache per request; warm-skip parse/upsert when the
@@ -1010,6 +1048,11 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         raw_tokens_total = raw_tokens_total.saturating_add(raw_tokens);
         stream_tokens_total = stream_tokens_total.saturating_add(packed.stream_tokens);
         reuse_hit_all &= packed.pack_reuse_hit;
+        if packed.pack_reuse_near {
+            reuse_near_any = true;
+        } else if !packed.pack_reuse_hit {
+            reuse_cold_miss = true;
+        }
         reuse_serialize_max = reuse_serialize_max.max(packed.pack_serialize_count);
         merge_omitted_kind_counts(&mut omitted_kind_counts, packed.omitted_kind_counts);
 
@@ -1109,7 +1152,17 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         threshold,
         PACK_SCHEMA_PREFIX_REF,
     );
-    stamp_session_pack_reuse(&mut payload, reuse_hit_all, reuse_serialize_max);
+    stamp_session_pack_reuse(
+        &mut payload,
+        if reuse_hit_all {
+            SessionPackReuseKind::Hit
+        } else if reuse_near_any && !reuse_cold_miss {
+            SessionPackReuseKind::Near
+        } else {
+            SessionPackReuseKind::Miss
+        },
+        reuse_serialize_max,
+    );
     Ok(payload)
 }
 
@@ -9926,6 +9979,169 @@ mod pack_context_tests {
         );
         assert_eq!(cutoff["ok"], true, "4301 shadow still does not refuse");
         assert_eq!(cutoff["first_tool"], "pack_context");
+    }
+
+    /// CACHE-4402 + CACHE-4404: sibling reorder is exact miss + `near`.
+    /// 4303 same-bytes still `hit`. Surgery with a near signature / stale
+    /// file-root hash refuses (existing bound-path / not-found), never splices.
+    #[cfg(not(feature = "public-edge"))]
+    #[test]
+    fn cache_4402_4404_reorder_is_near_not_hit_surgery_refuses_stale_root() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let marker = format!("near_{}", dir.path().display()).replace(['/', '\\', '.'], "_");
+        let file = dir.path().join("reorder.py");
+        let mut helpers = String::new();
+        for i in 0..24 {
+            helpers.push_str(&format!(
+                "def helper_{marker}_{i}():\n    x = {i}\n    return x\n"
+            ));
+        }
+        let alpha = format!("def alpha_{marker}():\n    return 1\n");
+        let beta = format!("def beta_{marker}():\n    return 2\n");
+        let body_ab = format!("{alpha}{beta}{helpers}");
+        std::fs::write(&file, &body_ab).unwrap();
+        let cache = dir.path().join("cache-4402.db");
+        let session = "cache-4402-reorder";
+        let path = file.to_string_lossy().into_owned();
+
+        let first = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("first pack");
+        assert_eq!(first["ok"], true, "{first}");
+        assert_eq!(first["session_pack_reuse"], "miss", "{first}");
+        let first_digest = first["digest_id"].as_str().unwrap_or("").to_string();
+        let first_root = first["root_hash"].as_str().unwrap_or("").to_string();
+        let q = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some(format!("alpha_{marker}")),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("query alpha");
+        assert_eq!(q["ok"], true, "{q}");
+        let observed_root = q["root_hash"].as_str().unwrap_or("").to_string();
+        if first_root.is_empty() {
+            assert!(!observed_root.is_empty(), "need a file-root H_node: {q}");
+        }
+        let stale_root = if first_root.is_empty() {
+            observed_root.clone()
+        } else {
+            first_root.clone()
+        };
+
+        let body_ba = format!("{beta}{alpha}{helpers}");
+        std::fs::write(&file, &body_ba).unwrap();
+        let reordered = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("reorder pack");
+        assert_eq!(reordered["ok"], true, "{reordered}");
+        assert_ne!(
+            reordered["session_pack_reuse"], "hit",
+            "reorder must not be identity hit: {reordered}"
+        );
+        assert_eq!(
+            reordered["session_pack_reuse"], "near",
+            "reorder soak must stamp near: {reordered}"
+        );
+        assert_eq!(
+            reordered["session_pack_reuse_ticket"], "CACHE-4404",
+            "{reordered}"
+        );
+        assert_ne!(reordered["digest_id"], first_digest, "{reordered}");
+        let dumped = reordered.to_string();
+        assert!(!dumped.contains("blake3"), "{reordered}");
+        assert!(!dumped.contains("aes-gcm"), "{reordered}");
+
+        let again = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("exact after reorder");
+        assert_eq!(
+            again["session_pack_reuse"], "hit",
+            "4303 exact path must still hit: {again}"
+        );
+
+        let near_sig = crate::quotient::archetype_key(
+            "",
+            reordered["files"][0]["body"].as_str().unwrap_or(""),
+        );
+        let surgery = execute_ast_surgery(ExecuteAstSurgeryRequest {
+            bound_path: None,
+            node_id: None,
+            hash: Some(near_sig.clone()),
+            intent_json: None,
+            target_name: format!("alpha_{marker}"),
+            replacement_kind: "parameterized_query".into(),
+            smt_gate: false,
+            compile: false,
+            cache: Some(cache.to_string_lossy().into_owned()),
+            dry_run: true,
+            apply: false,
+            world_id: None,
+            agent_id: None,
+            caller_tenant_world: None,
+            root: None,
+            splice_ir: None,
+            media_patch: None,
+            working_set_cost: None,
+            budget_tokens: None,
+            force_verify_fail: false,
+            force_verify_timeout: false,
+        })
+        .expect("near signature as hash must structured-refuse");
+        assert_eq!(surgery["ok"], false, "{surgery}");
+        let code = surgery["refuse_code"].as_str().unwrap_or("");
+        assert!(
+            code == "bound_path_unresolved"
+                || code == "surgery_target_not_found"
+                || code == "stale_hash"
+                || code == "capability_denied",
+            "near signature must not silently apply: {surgery}"
+        );
+        assert_eq!(surgery["applied"], 0, "{surgery}");
+
+        let stale = execute_ast_surgery(ExecuteAstSurgeryRequest {
+            bound_path: None,
+            node_id: None,
+            hash: Some(stale_root),
+            intent_json: None,
+            target_name: format!("alpha_{marker}"),
+            replacement_kind: "parameterized_query".into(),
+            smt_gate: false,
+            compile: false,
+            cache: Some(cache.to_string_lossy().into_owned()),
+            dry_run: true,
+            apply: false,
+            world_id: None,
+            agent_id: None,
+            caller_tenant_world: None,
+            root: None,
+            splice_ir: None,
+            media_patch: None,
+            working_set_cost: None,
+            budget_tokens: None,
+            force_verify_fail: false,
+            force_verify_timeout: false,
+        })
+        .expect("stale file-root hash must structured-refuse");
+        assert_eq!(stale["ok"], false, "{stale}");
+        assert_eq!(stale["applied"], 0, "{stale}");
+        let dumped_s = stale.to_string();
+        assert!(!dumped_s.contains("\"applied\":1"), "{stale}");
     }
 
     /// CTXPACK-4304: one monotone integer of uncompressed coverage including

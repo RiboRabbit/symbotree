@@ -406,8 +406,8 @@ Doctrine corpus: `08-ctxpack/CTXPACK-pack-first-catechism-3000.md`.
 | `CACHE-4400-research-integration.md` | `CACHE-4400` | Gap matrix vs Tree-sitter / AES-GCM / LSH / embeddings note |
 | `CACHE-4400-parking-lot.md` | `CACHE-4400` | Refused LSH-as-key, AES-GCM, remote embed |
 | `CACHE-4401-identity-vs-retrieval-adr.md` | `CACHE-4401` | ADR D1–D8 (implemented) |
-| `CACHE-4402-order-insensitive-near-match.md` | `CACHE-4402` | Retrieval index (pending) |
-| `CACHE-4404-near-reuse-honesty.md` | `CACHE-4404` | `session_pack_reuse=near` (pending) |
+| `CACHE-4402-order-insensitive-near-match.md` | `CACHE-4402` | Retrieval index (implemented) |
+| `CACHE-4404-near-reuse-honesty.md` | `CACHE-4404` | `session_pack_reuse=near` (implemented) |
 | `CACHE-4403-vault-wrap-session-pack.md` | `CACHE-4403` | Optional ChaCha20 wrap (pending) |
 | `CACHE-4405-embedding-ninth-park.md` | `CACHE-4405` | Vector search parked |
 | `CACHE-4500-gated-completion-epic.md` | `CACHE-4500` | Phase 55: skip-the-call, gated; Package A lock |
