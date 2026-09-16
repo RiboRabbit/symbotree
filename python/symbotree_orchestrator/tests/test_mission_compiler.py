@@ -8,6 +8,8 @@ from pathlib import Path
 from symbotree_orchestrator.mission_compiler import (
     _FACE_PERSONA_FINGERPRINTS,
     _PLAYBOOKS,
+    COMPREHEND_PACK_J,
+    COMPREHEND_R1B_J,
     LAND_HUB_FLOOR_TOKENS,
     LAND_ON_KNOWN_DELTA_J_FLOOR,
     LOVABILITY_MIN_RATE,
@@ -604,7 +606,10 @@ def test_fluency_3721_product_term_lexicon_binds_file():
     assert pack["next_calls"][0]["arguments"]["path"] == platform
     toolset = compile_mission("how does the toolset work")
     assert toolset["playbook_id"] == "comprehend_known_file"
-    assert toolset["next_calls"][0]["arguments"]["path"] == (
+    assert toolset["j_estimate"] == COMPREHEND_R1B_J
+    assert toolset["next_calls"] == []
+    assert toolset["recovery_hint"]["action"] == "r1b_cheap_first"
+    assert toolset["recovery_hint"]["path"] == (
         "crates/symbotree-toolset/src/lib.rs"
     )
     assert toolset["prompt_ir"]["lexicon_term"] == "toolset"
@@ -818,6 +823,78 @@ def test_fluency_3732_zero_hub_land_does_not_roam_peg():
     assert with_hub["next_calls"][0]["arguments"]["focus"][0] == (
         "crates/symbotree-cache/src/lib.rs"
     )
+
+
+def test_fluency_3733_r1b_cheap_first_small_file_does_not_pack():
+    small = "crates/symbotree-engine/src/constrained/mod.rs"
+    r = compile_mission(f"how does {small} work")
+    assert r["ok"] is True
+    assert r["playbook_id"] == "comprehend_known_file"
+    assert r["j_estimate"] == COMPREHEND_R1B_J
+    assert r["j_estimate"] != COMPREHEND_PACK_J
+    assert r["next_calls"] == []
+    assert r["recovery_hint"]["action"] == "r1b_cheap_first"
+    assert r["recovery_hint"]["path"] == small
+    move = r["face"]["next_move_plain"]
+    assert "Raw-read" in move and small in move
+    assert "pack_context mode=comprehend" not in move
+    assert r["land_emitted"] is False
+    assert r["mcp_tools_new"] == 0
+    assert "CTXPACK-1802 R1b" in (r.get("stop_when") or "")
+
+
+def test_fluency_3733_second_file_follow_up_large_still_pack():
+    small = "crates/symbotree-engine/src/constrained/mod.rs"
+    other = "crates/symbotree-quant/src/lib.rs"
+    large = "crates/symbotree-daemon/src/mission_compiler.rs"
+
+    big = compile_mission(f"how does {large} work")
+    assert big["playbook_id"] == "comprehend_known_file"
+    assert big["j_estimate"] == COMPREHEND_PACK_J
+    assert big["next_calls"][0]["tool"] == "pack_context"
+    assert big["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert big["next_calls"][0]["arguments"]["path"] == large
+    assert big["recovery_hint"]["action"] != "r1b_cheap_first"
+
+    two = compile_mission(f"how does {small} and {other} work")
+    assert two["playbook_id"] == "comprehend_known_file"
+    assert two["j_estimate"] == COMPREHEND_PACK_J
+    assert two["next_calls"][0]["tool"] == "pack_context"
+    assert two["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert two["recovery_hint"]["action"] != "r1b_cheap_first"
+
+    first = compile_mission(f"how does {small} work")
+    assert first["recovery_hint"]["action"] == "r1b_cheap_first"
+    follow = compile_mission(
+        f"how does {small} work",
+        last_reply=first,
+    )
+    assert follow["ok"] is True
+    assert any(
+        c["tool"] == "pack_context"
+        and (c.get("arguments") or {}).get("mode") == "comprehend"
+        for c in follow["next_calls"]
+    )
+    assert follow["recovery_hint"]["action"] != "r1b_cheap_first"
+
+    job_a = compile_mission("edit allowlist.rs::from_names")
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+    assert job_a["land_emitted"] is False
+
+
+def test_fluency_3733_schema_prefix_bytes_unchanged():
+    here = Path(__file__).resolve()
+    bench = None
+    for p in [here, *here.parents]:
+        cand = p / "crates" / "symbotree-stream" / "src" / "benchmark.rs"
+        if cand.is_file():
+            bench = cand
+            break
+    assert bench is not None
+    text = bench.read_text(encoding="utf-8")
+    assert "This prefix is intentionally identical across every request" in text
+    assert "<<<STREAM_BODY>>>" in text
+    assert "CACHE_LINE_080" in text
 
 
 def test_fluency_3721_council_to_ponytail_continuation():
