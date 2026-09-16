@@ -515,6 +515,31 @@ fn enrich_locus_row(
     row
 }
 
+/// WORLD-4011: honesty counts + compact op[calls]/op[imports] on landed replies.
+const CROSS_FILE_EDGE_EMIT_CAP: usize = 32;
+
+fn attach_cross_file_edge_honesty(
+    payload: &mut Value,
+    cache_path: Option<&str>,
+    include_inferred: bool,
+) {
+    let mut cache = match crate::platform::open_cache(cache_path) {
+        Ok(c) => c,
+        Err(_) => return,
+    };
+    let honesty = cache.resolve_cross_file_edges().unwrap_or_default();
+    let edges = cache.asg_edges().unwrap_or_default();
+    let markers = symbotree_cache::compact_cross_file_markers(
+        &edges,
+        include_inferred,
+        CROSS_FILE_EDGE_EMIT_CAP,
+    );
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("edge_honesty".into(), honesty.to_json());
+        obj.insert("cross_file_edges".into(), markers);
+    }
+}
+
 /// Compact κ + σ honesty for travel/probe budget discipline (no full Φ dump).
 fn enrich_locus_row_compact(
     mut row: Value,
@@ -1828,10 +1853,11 @@ fn ensure_cached(
     let masked = mask_source(raw_source);
     let masked_digest = NodeHash::from_bytes(masked.text.as_bytes());
     if cache.source_hash(path)?.as_ref() != Some(&masked_digest) {
+        let ident_src = masked.text.clone();
         let parsed = parse_masked_source(path, masked, language)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
         cache
-            .upsert_parse(&parsed)
+            .upsert_parse_with_ident_source(&parsed, &ident_src)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
     }
     Ok(())
@@ -3276,6 +3302,7 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             );
         }
     }
+    attach_cross_file_edge_honesty(&mut payload, req.cache.as_deref(), req.world_id.is_some());
     Ok(payload)
 }
 
@@ -3801,7 +3828,7 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
 
 #[allow(clippy::too_many_arguments)]
 fn finish_travel_payload(
-    _req: &PackContextRequest,
+    req: &PackContextRequest,
     world_id_owned: String,
     budget: usize,
     reply_cap: usize,
@@ -3962,6 +3989,7 @@ fn finish_travel_payload(
         hubs.truncate(1);
         payload = build(&hubs, &h_s);
     }
+    attach_cross_file_edge_honesty(&mut payload, req.cache.as_deref(), req.world_id.is_some());
     Ok(payload)
 }
 
@@ -4375,6 +4403,7 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
             .on_turn(offered, retained, reply_cap, evicted, base_threshold, false);
         attach_homeostasis(&mut payload, &state.homeostasis);
     }
+    attach_cross_file_edge_honesty(&mut payload, req.cache.as_deref(), req.world_id.is_some());
     Ok(payload)
 }
 
@@ -5797,6 +5826,92 @@ mod tests {
         assert_eq!(
             err["recovery_hint"]["action"],
             "retry_roam_with_source_file"
+        );
+    }
+
+    #[test]
+    fn world_4011_attach_edge_honesty_from_populated_cache() {
+        use crate::allowlist::AUTONOMY_EDGE_TOOLS;
+        use symbotree_cache::AstCache;
+        use symbotree_parser::parse_source;
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"query_graph"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"god_nodes"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"pack_context"));
+
+        let cache_dir = tempdir().unwrap();
+        let cache_path = cache_dir.path().join("world-4011.db");
+        {
+            let mut cache = AstCache::open(cache_path.to_str().unwrap()).unwrap();
+            let files = [
+                (
+                    "samples/world-4011/a.rs",
+                    include_str!("../../../samples/world-4011/a.rs"),
+                ),
+                (
+                    "samples/world-4011/b.rs",
+                    include_str!("../../../samples/world-4011/b.rs"),
+                ),
+                (
+                    "samples/world-4011/c.rs",
+                    include_str!("../../../samples/world-4011/c.rs"),
+                ),
+            ];
+            for (path, src) in files {
+                let parsed = parse_source(path, src, Language::Rust).unwrap();
+                cache.upsert_parse_with_ident_source(&parsed, src).unwrap();
+            }
+        }
+        let mut roam = json!({"ok": true, "mode": "roam", "context_loss": false});
+        attach_cross_file_edge_honesty(&mut roam, cache_path.to_str(), true);
+        let honesty = &roam["edge_honesty"];
+        assert!(
+            honesty["extracted_n"].as_u64().unwrap_or(0) >= 1,
+            "extracted_n: {roam}"
+        );
+        assert!(
+            honesty["inferred_n"].as_u64().unwrap_or(0) >= 1,
+            "inferred_n: {roam}"
+        );
+        assert!(
+            honesty["ambiguous_n"].as_u64().unwrap_or(0) >= 1,
+            "ambiguous_n: {roam}"
+        );
+        let markers = roam["cross_file_edges"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            markers.iter().any(|m| m["confidence"] == "EXTRACTED"),
+            "EXTRACTED markers: {roam}"
+        );
+        assert!(
+            markers.iter().any(|m| m["confidence"] == "INFERRED"),
+            "landed INFERRED markers: {roam}"
+        );
+        assert!(
+            markers.iter().all(|m| m["confidence"] != "AMBIGUOUS"),
+            "AMBIGUOUS hop leaked: {markers:?}"
+        );
+
+        let mut quest = json!({"ok": true, "mode": "quest"});
+        attach_cross_file_edge_honesty(&mut quest, cache_path.to_str(), true);
+        assert!(quest.get("edge_honesty").is_some());
+        let mut travel = json!({"ok": true, "mode": "travel"});
+        attach_cross_file_edge_honesty(&mut travel, cache_path.to_str(), true);
+        assert!(travel.get("edge_honesty").is_some());
+
+        let mut unlanded = json!({"ok": true, "mode": "roam"});
+        attach_cross_file_edge_honesty(&mut unlanded, cache_path.to_str(), false);
+        let unlanded_markers = unlanded["cross_file_edges"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            unlanded_markers
+                .iter()
+                .all(|m| m["confidence"] != "INFERRED"),
+            "without world_id, INFERRED must not emit: {unlanded_markers:?}"
         );
     }
 
