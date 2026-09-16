@@ -1,6 +1,6 @@
 # AGENT-3733 | r1b_cheap_first_signal
 
-**Status:** pending  
+**Status:** arrived  
 **Epic:** AGENT-3730  
 **mcp_tools_new:** 0  
 **Depends on:** AGENT-3731
