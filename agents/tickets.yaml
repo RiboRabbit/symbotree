@@ -7416,7 +7416,8 @@ phases:
           CACHE-4401 ADR implemented; CACHE-4402 near-match + CACHE-4404
           honesty implemented; CACHE-4403 closed as not_applicable_in_memory
           (4303 packs stay process-local HashMap; no spill). CACHE-4405 stays
-          parked (not next_open). Global next_open is CACHE-4501. successor
+          parked (not next_open). CACHE-4501 ghost meter implemented with
+          gate_pass=false (Phase 55 stop at the meter). successor
           prefix CACHE-44 / CACHE-45. mcp_tools_new=0. ErrorId cap stays 20.
           No AES-GCM.
         depends_on: [CTXPACK-4300, CACHE-202, CACHE-203]
@@ -7526,31 +7527,43 @@ phases:
             docs/project-files/20-semcache/CACHE-4400-parking-lot.md,
           ]
         notes: >
-          IMPLEMENTED (charter). Package A locked. Completions deferred behind
-          CACHE-4501 ghost meter. successor prefix CACHE-45. mcp_tools_new=0.
+          IMPLEMENTED (charter). Package A locked. CACHE-4501 ghost meter
+          shipped with gate_pass=false; 4502–4505 parked (stop at meter is
+          success). successor prefix CACHE-45. mcp_tools_new=0.
         depends_on: [CACHE-4400, CTXPACK-4305]
 
       - id: CACHE-4501
         title: ghost_completion_meter (log would-be hits; serve nothing)
         epic: CACHE-4500
         priority: 270
-        status: pending
+        status: implemented
         paths:
-          [docs/project-files/20-semcache/CACHE-4501-ghost-completion-meter.md]
+          [
+            docs/project-files/20-semcache/CACHE-4501-ghost-completion-meter.md,
+            docs/project-files/20-semcache/CACHE-4501-ghost-completion-meter-evidence.json,
+            docs/project-files/20-semcache/CACHE-4501-local-ci-report.md,
+            crates/symbotree-daemon/src/parse_epoch.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/completion_cache_validate.py,
+          ]
         notes: >
-          CHARTERED. Compute composite keys; log would_hit_rate; serve nothing.
-          Promote 4502 only if evidence gate_pass=true. mcp_tools_new=0.
+          IMPLEMENTED. Composite key H(code_digest ‖ prompt_digest ‖ model_id
+          ‖ policy_id); KERNEL-4205 digest_id is the code component. Logs
+          would-be hit/miss; serves nothing (ghost_applied=0). Evidence
+          gate_pass=false; named promote floor n>=50 and would_hit_rate>=0.25.
+          mcp_tools_new=0.
         depends_on: [CACHE-4500, CTXPACK-4305]
 
       - id: CACHE-4502
         title: completion_store (separate table; ChaCha20+AAD)
         epic: CACHE-4500
         priority: 271
-        status: pending
+        status: parked
         paths:
           [docs/project-files/20-semcache/CACHE-4502-completion-store.md]
         notes: >
-          BLOCKED on 4501 gate_pass. Intent batches only; not STREAM rows.
+          PARKED. Blocked on 4501 gate_pass=false. Stop at the meter is
+          success. Unpark only if gate_pass=true AND the user asks.
           mcp_tools_new=0.
         depends_on: [CACHE-4501, CACHE-203]
 
@@ -7558,33 +7571,31 @@ phases:
         title: exact_only_serve (no fuzzy answers)
         epic: CACHE-4500
         priority: 272
-        status: pending
+        status: parked
         paths:
           [docs/project-files/20-semcache/CACHE-4503-exact-only-serve.md]
         notes: >
-          BLOCKED on 4502. Composite-key equality; violation disables feature.
-          mcp_tools_new=0.
+          PARKED pending 4502. Not next_open. mcp_tools_new=0.
         depends_on: [CACHE-4502]
 
       - id: CACHE-4504
         title: byte_invalidation (out-of-band writes miss)
         epic: CACHE-4500
         priority: 273
-        status: pending
+        status: parked
         paths:
           [docs/project-files/20-semcache/CACHE-4504-byte-invalidation.md]
         notes: >
-          BLOCKED on 4502. New source_hash misses the code component of the key.
-          mcp_tools_new=0.
+          PARKED pending 4502. Not next_open. mcp_tools_new=0.
         depends_on: [CACHE-4502]
 
       - id: CACHE-4505
         title: no_new_mcp_tool (replay via existing surgery path)
         epic: CACHE-4500
         priority: 274
-        status: pending
+        status: parked
         paths:
           [docs/project-files/20-semcache/CACHE-4505-no-new-mcp-tool.md]
         notes: >
-          BLOCKED on 4502. No retrieve_completion tool. mcp_tools_new=0.
+          PARKED pending 4502. No retrieve_completion tool. mcp_tools_new=0.
         depends_on: [CACHE-4502]

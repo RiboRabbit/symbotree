@@ -6,7 +6,7 @@
 
 **Tattoo reminder:** Bytes only at the splice, structure everywhere else.
 
-Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`CTXPACK-4305` closed). CACHE-4403 closed as `not_applicable_in_memory`. CACHE-4405 stays parked (not `next_open`). Global `next_open` is `CACHE-4501`. This lot does not steal KERNEL-42, reopen Phase 53, or implement CACHE-4501.
+Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`CTXPACK-4305` closed). CACHE-4403 closed as `not_applicable_in_memory`. CACHE-4405 stays parked (not `next_open`). CACHE-4501 ghost meter shipped with `gate_pass=false`; 4502–4505 parked (stop at the meter). This lot does not steal KERNEL-42, reopen Phase 53, unpark embeddings, or implement CACHE-4502.
 
 ---
 
@@ -28,7 +28,7 @@ Ship order: 4401 → 4402 → 4404 → 4403 → 4405.
 
 - LSH / MinHash / SimHash as `H_node` or SQLite primary key  
 - `aes-gcm` / `aes_gcm` in first-party `Cargo.toml` / crate deps  
-- New MCP tool names: `retrieve_blob`, `semantic_search`, `fuzzy_cache`, `embed_context`  
+- New MCP tool names: `retrieve_blob`, `semantic_search`, `fuzzy_cache`, `embed_context`, `retrieve_completion`  
 - Kernel cipher over `.symbotree` AST SQLite (catechism §447)  
 - Remote embedding HTTP / cloud vector hosts  
 - `SYMBOTREE_ALLOW_TOOLS=all` on public; `pack_context` on `autonomy-edge`  

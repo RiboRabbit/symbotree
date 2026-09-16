@@ -1,6 +1,6 @@
 # CACHE-4502 | completion_store
 
-**Status:** chartered (pending) — **blocked on CACHE-4501 gate_pass**  
+**Status:** chartered (**parked**) — **blocked on CACHE-4501 gate_pass=false**  
 **Epic:** CACHE-4500  
 **Catechism name:** `completion_store`  
 **mcp_tools_new:** 0  

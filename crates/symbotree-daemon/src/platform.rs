@@ -85,7 +85,10 @@ use symbotree_stream::{
 use thiserror::Error;
 
 #[cfg(not(feature = "public-edge"))]
-use crate::parse_epoch::{all_epoch_paths, contract_surgery};
+use crate::parse_epoch::{
+    all_epoch_paths, contract_surgery, stamp_ghost_completion_from_digest,
+    surgery_ghost_prompt_digest,
+};
 use crate::parse_epoch::{
     contract_pack, contract_query, epoch_id, epoch_id_query, lookup_near_session_pack,
     lookup_session_pack, merge_omitted_kind_counts, note_epoch_path, note_first_tool,
@@ -2481,7 +2484,14 @@ fn execute_media_adapter_rail(opts: MediaAdapterRailOpts<'_>) -> Result<Value, P
             let mut vreq = VerifyBundleRequest::media(path, &modified, report.verified);
             vreq.force_fail = force_verify_fail;
             vreq.force_timeout = force_verify_timeout;
-            stamp_with_verify_gate(&mut value, path, &modified, dry_run, vreq)?;
+            stamp_with_verify_gate(
+                &mut value,
+                path,
+                &modified,
+                dry_run,
+                vreq,
+                &surgery_ghost_prompt_digest("media_adapter", MEDIA_ADAPTER_KIND, None, None),
+            )?;
             // Re-read honesty: dry_run / Verify-fail must keep applied=0.
             if dry_run || value.get("verify_passed").and_then(|v| v.as_bool()) == Some(false) {
                 if let Some(obj) = value.as_object_mut() {
@@ -2577,7 +2587,14 @@ fn execute_greenfield_inject(opts: GreenfieldApplyOpts<'_>) -> Result<Value, Pla
     let mut vreq = VerifyBundleRequest::greenfield(opts.path, &report.source);
     vreq.force_fail = opts.force_verify_fail;
     vreq.force_timeout = opts.force_verify_timeout;
-    stamp_with_verify_gate(&mut value, opts.path, &report.source, opts.dry_run, vreq)?;
+    stamp_with_verify_gate(
+        &mut value,
+        opts.path,
+        &report.source,
+        opts.dry_run,
+        vreq,
+        &surgery_ghost_prompt_digest(opts.target_name, opts.replacement_kind, None, None),
+    )?;
 
     let persisted = value
         .get("persisted")
@@ -3090,7 +3107,19 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                     vreq.force_timeout = req.force_verify_timeout;
                     // Splice already ran SMT; compile optional via req.compile.
                     vreq.run_compile = req.compile;
-                    stamp_with_verify_gate(&mut value, &path, &modified, dry_run, vreq)?;
+                    stamp_with_verify_gate(
+                        &mut value,
+                        &path,
+                        &modified,
+                        dry_run,
+                        vreq,
+                        &surgery_ghost_prompt_digest(
+                            &req.target_name,
+                            &req.replacement_kind,
+                            req.hash.as_deref(),
+                            req.node_id,
+                        ),
+                    )?;
                 }
             } else if let Some(obj) = value.as_object_mut() {
                 obj.insert("applied".into(), json!(0));
@@ -3143,7 +3172,19 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                 vreq.force_fail = req.force_verify_fail;
                 vreq.force_timeout = req.force_verify_timeout;
                 vreq.run_compile = req.compile;
-                stamp_with_verify_gate(&mut value, &path, &modified, dry_run, vreq)?;
+                stamp_with_verify_gate(
+                    &mut value,
+                    &path,
+                    &modified,
+                    dry_run,
+                    vreq,
+                    &surgery_ghost_prompt_digest(
+                        &req.target_name,
+                        &req.replacement_kind,
+                        req.hash.as_deref(),
+                        req.node_id,
+                    ),
+                )?;
             }
         } else if let Some(obj) = value.as_object_mut() {
             obj.insert("applied".into(), json!(0));
@@ -3320,7 +3361,19 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             vreq.force_fail = req.force_verify_fail;
             vreq.force_timeout = req.force_verify_timeout;
             vreq.run_compile = req.compile && !decoded.compile.as_ref().is_some_and(|c| c.success);
-            stamp_with_verify_gate(&mut value, &path, &decoded.modified_source, dry_run, vreq)?;
+            stamp_with_verify_gate(
+                &mut value,
+                &path,
+                &decoded.modified_source,
+                dry_run,
+                vreq,
+                &surgery_ghost_prompt_digest(
+                    &req.target_name,
+                    &req.replacement_kind,
+                    req.hash.as_deref(),
+                    req.node_id,
+                ),
+            )?;
             attach_world_4002_engram(
                 &mut value,
                 &root,
@@ -3375,6 +3428,7 @@ fn stamp_with_verify_gate(
     modified_source: &str,
     dry_run: bool,
     verify_req: VerifyBundleRequest<'_>,
+    ghost_prompt_digest: &str,
 ) -> Result<(), PlatformError> {
     let surgery_key = ParseEpochKey::new(
         path,
@@ -3384,6 +3438,7 @@ fn stamp_with_verify_gate(
         "",
     );
     stamp_digest_id(value, &surgery_key);
+    stamp_ghost_completion_from_digest(value, ghost_prompt_digest);
     let report = run_verify_bundle(&verify_req);
     if let Some(obj) = value.as_object_mut() {
         attach_verify_honesty(obj, &report);
@@ -8809,6 +8864,81 @@ mod pack_context_tests {
             reply["planned"].as_u64().unwrap_or(0) >= 1,
             "planned≥1: {reply}"
         );
+    }
+
+    /// CACHE-4501: ghost meter stamps would-be hit/miss and never applies.
+    #[cfg(not(feature = "public-edge"))]
+    #[test]
+    fn cache_4501_ghost_meter_stamps_and_serves_nothing() {
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let root = workspace_root();
+        let path = root
+            .join("samples/intent/raw_sql.c")
+            .to_string_lossy()
+            .into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache-4501-raw-sql.db");
+        let req = ExecuteAstSurgeryRequest {
+            bound_path: Some(bind_observed_path(&path)),
+            node_id: None,
+            hash: None,
+            intent_json: None,
+            target_name: "RawSQLExecution".into(),
+            replacement_kind: "parameterized_query".into(),
+            smt_gate: false,
+            compile: false,
+            cache: Some(cache.to_string_lossy().into_owned()),
+            dry_run: true,
+            apply: false,
+            world_id: None,
+            agent_id: None,
+            caller_tenant_world: None,
+            root: None,
+            splice_ir: None,
+            media_patch: None,
+            working_set_cost: None,
+            budget_tokens: None,
+            force_verify_fail: false,
+            force_verify_timeout: false,
+        };
+        let first = execute_ast_surgery(req.clone()).expect("ghost first turn");
+        assert_eq!(first["ok"], true, "{first}");
+        assert_eq!(first["applied"], 0, "{first}");
+        assert_eq!(first["ghost_applied"], 0, "{first}");
+        assert_eq!(first["ghost_completion"]["applied"], 0, "{first}");
+        assert_eq!(first["ghost_completion_ticket"], "CACHE-4501", "{first}");
+        assert_eq!(
+            first["ghost_completion_claim_bound"], "ghost serves nothing",
+            "{first}"
+        );
+        assert_eq!(first["model_id"], "private-plane", "{first}");
+        assert_eq!(first["policy_id"], "private-plane", "{first}");
+        assert_eq!(
+            first["digest_id"].as_str().unwrap_or("").len(),
+            64,
+            "{first}"
+        );
+        let n1 = first["n"].as_u64().unwrap_or(0);
+        assert!(n1 >= 1, "n must count the first turn: {first}");
+        let dumped = first.to_string();
+        assert!(!dumped.contains("retrieve_completion"), "{first}");
+        assert!(!dumped.contains("aes-gcm"), "{first}");
+
+        let mut second_req = req;
+        second_req.bound_path = Some(bind_observed_path(&path));
+        let second = execute_ast_surgery(second_req).expect("ghost second turn");
+        assert_eq!(second["ok"], true, "{second}");
+        assert_eq!(second["applied"], 0, "{second}");
+        assert_eq!(second["ghost_applied"], 0, "{second}");
+        assert_eq!(
+            second["ghost_completion"]["would_hit"], true,
+            "same code+prompt+model+policy must would-hit: {second}"
+        );
+        assert!(
+            second["n"].as_u64().unwrap_or(0) > n1,
+            "n must increase: first={n1} second={second}"
+        );
+        assert_eq!(crate::structured_refuse::ErrorId::ALL.len(), 20);
     }
 
     /// LIVE-0010 honesty retained for pairs outside K_core (AGENT-3704 absorbed

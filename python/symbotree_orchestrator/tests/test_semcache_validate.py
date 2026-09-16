@@ -42,7 +42,7 @@ def test_semcache_charter_gate():
     expected_next = next((tid for tid in SHIP_ORDER if tid in pending), None)
     assert result["next_open_54"] == expected_next
     assert result["next_open_54"] is None
-    assert result["next_open_global"] == "CACHE-4501"
+    assert result["next_open_global"] is None
     assert "CACHE-4405" not in result["pending_children"]
 
 
@@ -64,9 +64,8 @@ def test_phase_54_catalog_shape():
     assert catalog.next_open(52) is None
     assert catalog.next_open(PHASE) is None
     global_nxt = catalog.next_open()
-    assert global_nxt is not None
-    assert global_nxt.id == "CACHE-4501"
-    assert is_allowed_successor_next_open(global_nxt.id)
+    assert global_nxt is None
+    assert is_allowed_successor_next_open(None if global_nxt is None else global_nxt.id)
     assert is_allowed_successor_next_open("CACHE-4402")
     assert is_allowed_successor_next_open("CACHE-4405")
     assert is_allowed_successor_next_open("CACHE-4501")
@@ -110,7 +109,7 @@ def test_semcache_4403_implemented_gate():
     parked = load_catalog(root).get("CACHE-4405")
     assert parked is not None and parked.is_parked
     ghost = load_catalog(root).get("CACHE-4501")
-    assert ghost is not None and ghost.needs_work
+    assert ghost is not None and ghost.is_done
 
 
 def test_semcache_4404_implemented_gate():

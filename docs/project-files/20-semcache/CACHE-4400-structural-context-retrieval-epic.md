@@ -95,7 +95,7 @@ Net: the note describes a system Symbotree already is, plus two fallbacks that w
 Catalog: `agents/tickets.yaml` Phase 54.  
 Successor prefix: `CACHE-44` in `catalog.py` `SUCCESSOR_NEXT_OPEN_PREFIXES`.  
 Validate node: `semcache_validate.py`.  
-Orchestrator: global `next_open` is `CACHE-4501` after 4403; CACHE-4405 stays parked.
+Orchestrator: after 4403, global `next_open` was `CACHE-4501`; 4501 shipped with `gate_pass=false` (stop at the meter). CACHE-4405 stays parked.
 
 No new MCP tool. Private plane only.
 
