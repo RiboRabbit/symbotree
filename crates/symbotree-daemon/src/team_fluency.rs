@@ -255,9 +255,9 @@ pub fn bind_peg_focus_on_calls(calls: &mut Vec<ToolCall>, file: &str) -> bool {
         // Already a concrete FILE — leave it (do not append a transcript).
         return true;
     }
-    let has_land = calls.iter().any(|c| {
-        c.tool == "pack_context" && call_mode(c) == Some("land")
-    });
+    let has_land = calls
+        .iter()
+        .any(|c| c.tool == "pack_context" && call_mode(c) == Some("land"));
     if !has_land {
         return false;
     }
@@ -670,7 +670,7 @@ pub fn mixed_fixture_goals(
         goals.push(TeamAgentGoal {
             agent_id: id(3),
             goal: MissionGoal {
-                goal: "how does crates/symbotree-engine/src/lib.rs work".into(),
+                goal: "how does crates/symbotree-engine/src/smt/gatekeep.rs work".into(),
                 world_id: wid.clone(),
                 ..Default::default()
             },

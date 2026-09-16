@@ -5676,11 +5676,7 @@ mod tests {
         );
         assert!(!reply.land_emitted);
         assert_eq!(reply.mcp_tools_new, 0);
-        assert!(reply
-            .stop_when
-            .as_deref()
-            .unwrap_or("")
-            .contains("CTXPACK-1802 R1b"));
+        assert!(reply.stop_when.unwrap_or("").contains("CTXPACK-1802 R1b"));
     }
 
     #[test]
