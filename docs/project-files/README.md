@@ -24,7 +24,7 @@ artifacts; they are grouped here by role and epic ID.
 | 14 | [`13-platopt/`](13-platopt/) | MCP-strict continuous platform self-heal & optimize (**Phase 25**) |
 | 15 | [`14-world/`](14-world/) | Living World Field — evolve `pack_context` (**Phase 27**); WORLD-3600 multi-agent; WORLD-4000 BREF (Phase 51) |
 | 16 | [`15-cognitive/`](15-cognitive/) | Cognitive Architect — living-brain architecture mapping onto WORLD/ENGINE |
-| 17 | [`16-agent-fluency/`](16-agent-fluency/) | Ultimate Agent Fluency — mission + actuation + verify (**Phase 47**) |
+| 17 | [`16-agent-fluency/`](16-agent-fluency/) | Ultimate Agent Fluency — mission + actuation + verify (**Phase 47**); operator-complete Fluency (**Phase 56**, `AGENT-3730`) |
 | 18 | [`17-symbodoc/`](17-symbodoc/) | SymboDoc — documentation claim packing (**Phase 48** complete) + cite-span / pack journal (**Phase 49**, open) |
 | 19 | [`19-kernel/`](19-kernel/) | Ultimate Catechism Kernel — Phase 52 closed; habit five is Phase 53 (`CTXPACK-4300`) |
 | 19 | [`18-unify/`](18-unify/) | Unified Residual Push + control barriers (UNIFY-2400) — one \((\pi,r)\) operator for rank/roam/evict/soak |
@@ -70,7 +70,8 @@ artifacts; they are grouped here by role and epic ID.
 ### Post–fluency (Phase 48)
 
 48. **SymboDoc documentation claim packing** — claim-addressed docs context (modes on `pack_context`); session accounting dual of CTXPACK; private plane only. **Complete** (`next_open(48)=None`).
-49. **Cite-span honesty + pack-reply journal** — claim-bounded docs cite (`pack_docs_cite`) + session ring of 8 (`since=turn:N`); no new MCP tool/mode
+49. **Cite-span honesty + pack-reply journal** — claim-bounded docs cite (`pack_docs_cite`) + session ring of 8 (`since=turn:N`); no new MCP tool/mode. **Complete** (`next_open(49)=None`).
+56. **Operator-complete Fluency** — negated-implement steal, land budget floor, R1b cheap-first, Cloud Agent pack harbor, live-model soak labels (`AGENT-3730`). **Open** (`next_open(56)=AGENT-3731`). CACHE-4502 stays parked.
 
 ## 02 — Foundation & DevX
 
@@ -307,6 +308,8 @@ artifacts; they are grouped here by role and epic ID.
 | File | Epic / ticket | Content |
 |------|---------------|---------|
 | `AGENT-3700-ultimate-fluency-epic.md` | `AGENT-3700` | Parent epic: mission/actuation/verify; F1–F14; tickets 3701–3714 |
+| `AGENT-3730-operator-complete-epic.md` | `AGENT-3730` | Phase 56 operator-complete Fluency; next_open=AGENT-3731 |
+| `AGENT-3730-parking-lot.md` | `AGENT-3730` | Q5/Q7 refuses; CACHE-4502 stays parked |
 | `AGENT-3700-agent-prompt-pack.md` | `AGENT-3700` | Ready-to-copy agent prompt |
 | `AGENT-3701-ultimate-fluency-adr.md` | `AGENT-3701` | ADR + gap matrix + \(J\) freeze |
 | `AGENT-3701-ultimate-fluency-evidence.json` | `AGENT-3701` | Charter baselines / portfolio \(\mathbb{E}[\Gamma]\) |

@@ -7599,3 +7599,110 @@ phases:
         notes: >
           PARKED pending 4502. No retrieve_completion tool. mcp_tools_new=0.
         depends_on: [CACHE-4502]
+
+  - id: 56
+    name: Operator-complete Fluency (intent, harbor, cheap-first)
+    goal: >
+      Close the operator gaps above a catalog-complete kernel: Fluency must
+      not steal Design/Read via negated "implement"; land must yield a hub or
+      skip to a file; R1b cheap-first is a compiler signal; Cloud Agents get
+      pack_context without a second daemon; live-model soak labels stay honest.
+      Do not unpark CACHE-4502. mcp_tools_new=0. No public autonomy-edge widen.
+      Product ask 2026-09-16 (operator-complete council).
+    tickets:
+      - id: AGENT-3730
+        title: Operator-complete Fluency epic charter (Phase 56)
+        epic: AGENT-3730
+        priority: 275
+        status: implemented
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3730-operator-complete-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3730-parking-lot.md,
+            docs/project-files/16-agent-fluency/AGENT-3730-charter-evidence.json,
+            python/symbotree_orchestrator/symbotree_orchestrator/fluency_ops_validate.py,
+            python/symbotree_orchestrator/tests/test_fluency_ops_validate.py,
+          ]
+        notes: >
+          IMPLEMENTED (charter). Phase 56 opened with exactly five children.
+          Ship order 3731→3732→3733→3734→3735. CACHE-4502–4505 stay parked.
+          CACHE-4405 stays parked. Q5 (L5 human merge) and Q7 (subset schema)
+          are parking-lot refuses, not tickets. mcp_tools_new=0. ErrorId cap 20.
+        depends_on: [AGENT-3702, AGENT-3720, CACHE-4501]
+
+      - id: AGENT-3731
+        title: negated_implement_does_not_steal (Design/Read beat Ponytail)
+        epic: AGENT-3730
+        priority: 276
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3731-negated-implement-steal.md,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+          ]
+        notes: >
+          PENDING. PromptIR: "do not implement" / Design / Read must not select
+          ponytail_implement. Precedence table + golden goals. No new playbook.
+          mcp_tools_new=0. Next after charter.
+        depends_on: [AGENT-3730]
+
+      - id: AGENT-3732
+        title: land_budget_floor (measured min hubs, never directory PEG)
+        epic: AGENT-3730
+        priority: 277
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3732-land-budget-floor.md,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+          ]
+        notes: >
+          PENDING. Explore land default budget_tokens must meet measured hub
+          floor (schema headroom + body) or skip land when no file is bound.
+          WORLD-4005 PEG stays a source FILE. mcp_tools_new=0.
+        depends_on: [AGENT-3731]
+
+      - id: AGENT-3733
+        title: r1b_cheap_first_signal (single small file may raw-read)
+        epic: AGENT-3730
+        priority: 278
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3733-r1b-cheap-first.md,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+          ]
+        notes: >
+          PENDING. Compiler signal: raw_tokens<2300 AND one-file one-turn →
+          not a pack-first mandate. Else pack. mcp_tools_new=0.
+        depends_on: [AGENT-3731]
+
+      - id: AGENT-3734
+        title: cloud_agent_pack_harbor (sock up, no second daemon)
+        epic: AGENT-3730
+        priority: 279
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3734-cloud-agent-pack-harbor.md,
+            AGENTS.md,
+          ]
+        notes: >
+          PENDING. Environment contract so Cloud Agents have pack_context on
+          .symbotree/mcp.sock without probing in-prompt tokens and without
+          widening public autonomy-edge. mcp_tools_new=0.
+        depends_on: [AGENT-3730]
+
+      - id: AGENT-3735
+        title: live_model_soak_label (mock vs live evidence, not CACHE-4502)
+        epic: AGENT-3730
+        priority: 280
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3735-live-model-soak-label.md,
+          ]
+        notes: >
+          PENDING. Opt-in live turns stamp evidence source mock|live. Do not
+          unpark CACHE-4502. Mock stays default. mcp_tools_new=0.
+        depends_on: [AGENT-3730, CACHE-4501]

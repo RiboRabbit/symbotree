@@ -211,7 +211,8 @@ def test_catalog_loads_phases():
     # Phase 47 Ultimate Agent Fluency closed on AGENT-3714 gate_pass.
     assert catalog.next_open(47) is None
     nxt = catalog.next_open()
-    assert nxt is None or not str(nxt.id).startswith("AGENT-37")
+    if nxt is not None and str(nxt.id).startswith("AGENT-37"):
+        assert str(nxt.id).startswith("AGENT-373"), nxt.id
     assert catalog.get("AGENT-3701").status == "implemented"
     assert catalog.get("AGENT-3702").status == "implemented"
     assert catalog.get("AGENT-3703").status == "implemented"
@@ -350,7 +351,12 @@ def test_catalog_loads_phases():
     assert catalog.get("CACHE-4504").is_parked is True
     assert catalog.get("CACHE-4505").is_parked is True
     assert catalog.next_open(55) is None
-    assert catalog.next_open() is None
+    assert catalog.next_open(56) is not None
+    assert catalog.next_open(56).id == "AGENT-3731"
+    assert catalog.next_open().id == "AGENT-3731"
+    assert catalog.get("AGENT-3730").is_done is True
+    assert catalog.get("AGENT-3731").needs_work is True
+    assert is_allowed_successor_next_open("AGENT-3731")
     from symbotree_orchestrator.bref_fleet_gate import load0_gate
 
     gate = load0_gate()
