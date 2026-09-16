@@ -44,6 +44,10 @@ Ponytail: do not encrypt RAM. Do not add an unused `SecretVault` wrap helper. Do
 5. Evidence JSON records `not_applicable_in_memory: true`.  
 6. Catalog: `next_open(52/53)` empty; `next_open(54)` empty; CACHE-4405 stays **parked** (not `next_open`); global `next_open` is CACHE-4501 (not implemented here).
 
+## Local CI (2026-09-16, session unset)
+
+CircleCI-parity on this machine: bootstrap ×2, ruff, pytest unit 717/3 skipped/18 deselected, `cargo fmt --all --check`, clippy `-D warnings` (`SIGMA_WEIGHTS_LOAD=0`), `cargo test --workspace` (daemon lib 562), KERNEL-4203 public-edge (5 tests + `nm==0`), differential SAST vs `origin/main` (`finding_count=0 blocking=0`), MCP `run_sast_scan` `failures=0` `mcp_tools_new=0`. Public `autonomy-edge` allowlist diff vs main is empty. Cloud CI was not dispatched.
+
 ## Next
 
 CACHE-4405 remains parked. Do not “while we’re here” encrypt `nodes` rows. Do not implement CACHE-4501 unless asked.

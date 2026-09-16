@@ -47,9 +47,21 @@
     ],
     "sigma_weights_load": 0,
     "local_ci": {
-      "when": null,
+      "when": "2026-09-16T08:34:37Z",
       "branch": "cursor/cache-4403-vault-wrap-session-pack-909f",
-      "bootstrap_x2": "pending",
+      "implementation_tip": "7613fcc",
+      "bootstrap_x2": "pass",
+      "ruff": "pass",
+      "pytest_unit": "717 passed, 3 skipped, 18 deselected",
+      "cargo_fmt": "pass",
+      "clippy_d_warnings": "pass",
+      "cargo_test_workspace": "pass",
+      "daemon_lib": "562 passed",
+      "kernel_4201_4205": "pass",
+      "kernel_4203_public_edge": "pass (5 tests + nm mutator count 0)",
+      "differential_sast": "finding_count=0 blocking=0 failed=0",
+      "mcp_run_sast_scan": "failures=0 mcp_tools_new=0",
+      "allowlist_diff_vs_main_lines": 0,
       "cloud_ci_dispatched": false
     }
   }

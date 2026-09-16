@@ -7484,6 +7484,7 @@ phases:
           [
             docs/project-files/20-semcache/CACHE-4403-vault-wrap-session-pack.md,
             docs/project-files/20-semcache/CACHE-4403-vault-wrap-session-pack-evidence.json,
+            docs/project-files/20-semcache/CACHE-4403-local-ci-report.md,
             crates/symbotree-daemon/src/parse_epoch.rs,
           ]
         notes: >
