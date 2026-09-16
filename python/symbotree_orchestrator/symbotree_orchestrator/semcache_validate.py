@@ -262,9 +262,15 @@ def verify_semcache(
                         f"next_open_global_must_be_CACHE-4502_on_gate_pass:{global_id}"
                     )
             else:
-                if global_id is not None:
+                if global_id is not None and str(global_id).startswith("CACHE-45"):
                     errors.append(
-                        f"next_open_global_must_be_empty_after_4501_stop:{global_id}"
+                        f"next_open_global_must_not_unpark_4502:{global_id}"
+                    )
+                elif global_id is not None and not is_allowed_successor_next_open(
+                    global_id
+                ):
+                    errors.append(
+                        f"next_open_global_must_be_empty_or_successor_after_4501_stop:{global_id}"
                     )
                 if t4502 is not None and not t4502.is_parked:
                     errors.append("CACHE-4502_must_stay_parked_when_gate_pass_false")
@@ -309,8 +315,9 @@ def verify_semcache(
             "and 4401/4402/4404/4403 are implemented and CACHE-4405 stays parked "
             "and next_open(54) is empty after 4403 and global next_open is "
             "CACHE-4501 while that ticket needs work, else CACHE-4502 on "
-            "gate_pass or empty stop at the meter, and successor prefix allows "
-            "CACHE-44/CACHE-45 and no aes-gcm and mcp_tools_new=0"
+            "gate_pass or empty-or-AGENT-37 successor after meter stop, and "
+            "successor prefix allows CACHE-44/CACHE-45/AGENT-37 and no aes-gcm "
+            "and mcp_tools_new=0"
         ),
     }
 

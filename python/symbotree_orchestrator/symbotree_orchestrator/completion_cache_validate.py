@@ -190,8 +190,10 @@ def verify_completion_cache(
     else:
         if next_55 is not None:
             errors.append(f"next_open_55_must_be_empty_at_meter_stop:{next_55}")
-        if global_id is not None:
-            errors.append(f"next_open_global_must_be_empty_at_meter_stop:{global_id}")
+        if global_id is not None and str(global_id).startswith("CACHE-45"):
+            errors.append(f"next_open_global_must_not_unpark_4502:{global_id}")
+        elif global_id is not None and not is_allowed_successor_next_open(global_id):
+            errors.append(f"next_open_global_must_be_empty_or_successor_at_meter_stop:{global_id}")
 
     pe = root / PARSE_EPOCH
     if pe.is_file():

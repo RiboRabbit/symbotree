@@ -12,7 +12,7 @@ load_catalog → select_next → plan_ticket → execute_ticket → … → veri
 ```
 
 When `select_next` finds no ACTIVE ticket, the async `catalog_closure` node
-confirms `catalog.next_open() is None`, EPIC-000 priority order (47 tickets),
+confirms the EPIC-000 subset is closed, EPIC-000 priority order (47 tickets),
 and critical invariant path presence. Apply-mode additionally fans a
 representative CI-1004 / SETUP-004 dispatch smoke batch without blocking the
 event loop.
