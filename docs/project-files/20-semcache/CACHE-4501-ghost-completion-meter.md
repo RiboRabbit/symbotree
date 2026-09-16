@@ -26,13 +26,14 @@ Compute `H(code_digest ‖ prompt_digest ‖ model_id ‖ policy_id)` on real pr
 
 | Field | Value |
 |-------|-------|
+| `source` | `mock` (default; AGENT-3735) |
 | `n` | 26 |
 | hits | 4 |
 | `would_hit_rate` | 4/26 ≈ 0.1538 |
 | `model_id` / `policy_id` | unique soak ids |
 | `applied` from this path | 0 |
 
-20 unique first-seens plus two keys observed three times each. Code component uses KERNEL-4205 `digest_id` values from a live private-plane pack/query pair.
+20 unique first-seens plus two keys observed three times each. Code component uses KERNEL-4205 `digest_id` values from a live private-plane pack/query pair. This cohort is **mock-labeled**. Opt-in live turns (`SYMBOTREE_LIVE_MODEL=1`) stamp `source: live` on a **new** evidence file and must not overwrite these n/hits.
 
 ## Named promote threshold
 
@@ -49,7 +50,7 @@ CircleCI-parity on this machine: bootstrap ×2, ruff, pytest unit 725/18 deselec
 
 ## Acceptance
 
-1. Evidence JSON with `n`, `would_hit_rate`, claim_bound “ghost serves nothing”.  
+1. Evidence JSON with `n`, `would_hit_rate`, `source: mock|live`, claim_bound “ghost serves nothing”. Default file stays `source: mock`.  
 2. Named promote threshold **and** explicit `gate_pass=false` (stop).  
 3. No new MCP tool. KERNEL-4201..4205 soaks green.  
 4. Completions are not stored in the STREAM pack table.

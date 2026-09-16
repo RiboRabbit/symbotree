@@ -40,10 +40,12 @@ def test_completion_cache_charter_gate():
     assert result["next_open_53"] is None
     assert result["next_open_54"] is None
     assert result["next_open_55"] is None
-    assert result["next_open_global"] == "AGENT-3735"
+    assert result["next_open_global"] is None
     assert result["gate_pass"] is False
     assert result["claim_bound"] == CLAIM_BOUND
+    assert result["source"] == "mock"
     assert result["n"] == 26
+    assert result["hits"] == 4
     assert result["would_hit_rate"] < PROMOTE_MIN_WOULD_HIT_RATE
     assert result["n"] < PROMOTE_MIN_N
 
@@ -64,7 +66,7 @@ def test_phase_55_catalog_shape():
     assert catalog.next_open(53) is None
     assert catalog.next_open(54) is None
     assert catalog.next_open(PHASE) is None
-    assert catalog.next_open().id == "AGENT-3735"
+    assert catalog.next_open() is None
     assert catalog.get("CACHE-4405").is_parked
     assert is_allowed_successor_next_open("CACHE-4501")
     assert is_allowed_successor_next_open("CACHE-4502")
@@ -91,6 +93,7 @@ def test_completion_4501_implemented_gate():
     t = load_catalog(root).get("CACHE-4501")
     assert t is not None and t.is_done
     assert result["gate_pass"] is False
+    assert result["source"] == "mock"
 
 
 def test_completion_cache_evidence_roundtrip():

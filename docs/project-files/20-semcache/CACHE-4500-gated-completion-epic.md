@@ -73,7 +73,7 @@ On every real model turn that produced an intent batch:
 
 - Compute the composite key (do not need to persist ciphertext yet).
 - Record `would_hit` if that key was seen this process/session/disk log.
-- Stamp `would_hit_rate`, `n`, model_id, policy_id.
+- Stamp `would_hit_rate`, `n`, model_id, policy_id, and AGENT-3735 `source: mock|live` (mock default).
 - **Serve nothing.** `applied=0` from this path.
 
 Promote 4502 only if the committed JSON says the rate is worth a store. If not, Phase 55 stops at the meter. That is a success: you learned skip-the-call is not justified.
