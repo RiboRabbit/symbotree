@@ -1,0 +1,220 @@
+"""CACHE-4400 structural-context-retrieval validate — Phase 54 (LOAD=0).
+
+Phase 52 KERNEL physics and Phase 53 habit five stay on their rails.
+Exactly five Phase-54 children. No AES-GCM. No new MCP tool.
+Successor prefix: CACHE-44. Global next_open stays CTXPACK-4305 until habit five closes.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from symbotree_orchestrator.catalog import (
+    is_allowed_successor_next_open,
+    load_catalog,
+)
+
+EPIC = "CACHE-4400"
+PHASE = 54
+KERNEL_PHASE = 52
+HABIT_PHASE = 53
+CHILD_TICKETS = (
+    "CACHE-4401",
+    "CACHE-4402",
+    "CACHE-4404",
+    "CACHE-4403",
+    "CACHE-4405",
+)
+SHIP_ORDER = CHILD_TICKETS
+IMPLEMENTED_AT_CHARTER = ("CACHE-4401",)
+
+REQUIRED_DOCS = (
+    Path("docs/project-files/20-semcache/CACHE-4400-structural-context-retrieval-epic.md"),
+    Path("docs/project-files/20-semcache/CACHE-4400-research-integration.md"),
+    Path("docs/project-files/20-semcache/CACHE-4400-parking-lot.md"),
+    Path("docs/project-files/20-semcache/CACHE-4401-identity-vs-retrieval-adr.md"),
+    Path("docs/project-files/20-semcache/CACHE-4402-order-insensitive-near-match.md"),
+    Path("docs/project-files/20-semcache/CACHE-4404-near-reuse-honesty.md"),
+    Path("docs/project-files/20-semcache/CACHE-4403-vault-wrap-session-pack.md"),
+    Path("docs/project-files/20-semcache/CACHE-4405-embedding-ninth-park.md"),
+    Path("docs/project-files/19-kernel/KERNEL-4200-parking-lot.md"),
+)
+
+CATECHISM_NAMES = (
+    "identity_vs_retrieval_adr",
+    "order_insensitive_near_match",
+    "near_reuse_honesty",
+    "vault_wrap_session_pack",
+    "embedding_ninth_park",
+)
+
+BANNED_DEP_PATTERNS = (
+    r"\baes-gcm\b",
+    r"\baes_gcm\b",
+    r"\bsqlite-vec\b",
+    r"\busearch\b",
+)
+BANNED_TOOL_NAMES = (
+    "retrieve_blob",
+    "semantic_search",
+    "fuzzy_cache",
+    "embed_context",
+)
+FIRST_PARTY_MANIFEST_GLOBS = (
+    "Cargo.toml",
+    "crates/*/Cargo.toml",
+)
+
+
+def _repo_root(start: Path | None = None) -> Path:
+    cur = (start or Path.cwd()).resolve()
+    for candidate in [cur, *cur.parents]:
+        if (candidate / "agents" / "tickets.yaml").is_file():
+            return candidate
+    return cur
+
+
+def _scan_banned_deps(root: Path) -> list[str]:
+    hits: list[str] = []
+    combined = re.compile("|".join(BANNED_DEP_PATTERNS))
+    for glob in FIRST_PARTY_MANIFEST_GLOBS:
+        for path in root.glob(glob):
+            text = path.read_text(encoding="utf-8")
+            if combined.search(text):
+                hits.append(path.as_posix())
+    return hits
+
+
+def verify_semcache(
+    root: Path | None = None,
+    *,
+    ticket_id: str | None = None,
+) -> dict[str, Any]:
+    root = _repo_root(root)
+    errors: list[str] = []
+
+    if ticket_id and ticket_id not in {EPIC, *CHILD_TICKETS}:
+        return {
+            "ok": False,
+            "epic": EPIC,
+            "errors": [f"unexpected_ticket:{ticket_id}"],
+        }
+
+    missing = [p.as_posix() for p in REQUIRED_DOCS if not (root / p).is_file()]
+    if missing:
+        errors.append(f"missing_docs:{missing}")
+
+    epic_path = root / REQUIRED_DOCS[0]
+    epic_txt = epic_path.read_text(encoding="utf-8") if epic_path.is_file() else ""
+    for name in CATECHISM_NAMES:
+        if name not in epic_txt:
+            errors.append(f"epic_missing_catechism_name:{name}")
+    if "mcp_tools_new" not in epic_txt:
+        errors.append("epic_missing_mcp_tools_new")
+
+    parking = root / Path("docs/project-files/19-kernel/KERNEL-4200-parking-lot.md")
+    if parking.is_file():
+        park_txt = parking.read_text(encoding="utf-8")
+        if "CACHE-4400" not in park_txt:
+            errors.append("kernel_parking_missing_phase_54_pointer")
+
+    catalog = load_catalog(root)
+    nxt52 = catalog.next_open(KERNEL_PHASE)
+    if nxt52 is not None:
+        errors.append(f"next_open_52_not_empty:{nxt52.id}")
+
+    nxt53 = catalog.next_open(HABIT_PHASE)
+    if nxt53 is None or nxt53.id != "CTXPACK-4305":
+        errors.append(
+            f"next_open_53_must_stay_CTXPACK-4305:{None if nxt53 is None else nxt53.id}"
+        )
+
+    phase_tickets = {t.id: t for t in catalog.by_phase(PHASE)}
+    if EPIC not in phase_tickets:
+        errors.append("catalog_missing_CACHE-4400")
+    elif not phase_tickets[EPIC].is_done:
+        errors.append(f"charter_not_implemented:{phase_tickets[EPIC].status}")
+
+    for cid in CHILD_TICKETS:
+        if cid not in phase_tickets:
+            errors.append(f"catalog_missing_{cid}")
+
+    kids = [t.id for t in catalog.by_phase(PHASE) if t.id != EPIC]
+    extra = sorted(set(kids) - set(CHILD_TICKETS))
+    if extra:
+        errors.append(f"sixth_or_unknown_child:{extra}")
+    if len(kids) > 5:
+        errors.append(f"more_than_five_children:{kids}")
+    if len(kids) < 5:
+        errors.append(f"fewer_than_five_children:{kids}")
+
+    for tid in IMPLEMENTED_AT_CHARTER:
+        t = phase_tickets.get(tid)
+        if t is None or t.needs_work:
+            errors.append(f"{tid}_not_implemented")
+
+    pending_kids = [
+        t.id for t in catalog.by_phase(PHASE) if t.id != EPIC and t.needs_work
+    ]
+    implemented_kids = [
+        t.id for t in catalog.by_phase(PHASE) if t.id != EPIC and t.is_done
+    ]
+    expected_next = next((tid for tid in SHIP_ORDER if tid in pending_kids), None)
+    nxt54 = catalog.next_open(PHASE)
+    got_next = None if nxt54 is None else nxt54.id
+    if got_next != expected_next:
+        errors.append(f"next_open_54:{got_next}!=expected:{expected_next}")
+
+    nxt = catalog.next_open()
+    global_id = None if nxt is None else nxt.id
+    if global_id != "CTXPACK-4305":
+        errors.append(f"next_open_global_stolen:{global_id}")
+    if not is_allowed_successor_next_open(global_id):
+        errors.append(f"successor_prefix_rejected:{global_id}")
+    if not is_allowed_successor_next_open("CACHE-4402"):
+        errors.append("successor_prefix_missing_CACHE-44")
+
+    dep_hits = _scan_banned_deps(root)
+    if dep_hits:
+        errors.append(f"banned_dep_manifest:{dep_hits}")
+
+    allowlist = root / "crates/symbotree-daemon/src/allowlist.rs"
+    if allowlist.is_file():
+        allow_txt = allowlist.read_text(encoding="utf-8")
+        for name in BANNED_TOOL_NAMES:
+            if name in allow_txt:
+                errors.append(f"banned_mcp_tool:{name}")
+
+    ok = not errors
+    return {
+        "ok": ok,
+        "epic": EPIC,
+        "phase": PHASE,
+        "ticket_id": ticket_id or EPIC,
+        "next_open_52": None if nxt52 is None else nxt52.id,
+        "next_open_53": None if nxt53 is None else nxt53.id,
+        "next_open_54": got_next,
+        "next_open_global": global_id,
+        "pending_children": pending_kids,
+        "implemented_children": implemented_kids,
+        "mcp_tools_new": 0,
+        "error_id_cap": 20,
+        "errors": errors,
+        "claim_bound": (
+            "semcache_ok iff phase_52 empty and phase_53 next_open is CTXPACK-4305 "
+            "and phase_54 has CACHE-4400 plus exactly five children and "
+            "next_open(54) follows 4401→4402→4404→4403→4405 and successor "
+            "prefix allows CACHE-44 and no aes-gcm and mcp_tools_new=0"
+        ),
+    }
+
+
+def write_semcache_evidence(root: Path | None = None) -> Path:
+    root = _repo_root(root)
+    result = verify_semcache(root, ticket_id=EPIC)
+    out = root / "docs/project-files/20-semcache/CACHE-4400-charter-evidence.json"
+    out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return out

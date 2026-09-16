@@ -64,3 +64,9 @@ certify, novel-in-private, per-file locks, span retention, Dijkstra, LSP client 
 1. KPI yellow or red in weekly JSON  
 2. Architect names ≤5 tickets for a new phase  
 3. Everything else stays parked — no “while we’re here”
+
+---
+
+## G. Phase 54 pointer (not a sixth KERNEL child)
+
+Catechism §447 (kernel cipher) and hash-fragility / LSH / embedding ideas from an external blob-store note are **rebinned** as Phase 54 `CACHE-4400` (`docs/project-files/20-semcache/`). That epic does not reopen Phase 52 or 53, does not add ErrorId 21, and does not encrypt the AST SQLite file. Global `next_open` stays `CTXPACK-4305` until habit five closes.
