@@ -84,3 +84,4 @@ def test_cache_4502_stays_parked():
     assert catalog.get("CACHE-4505").is_parked
     assert catalog.get("CACHE-4405").is_parked
     assert catalog.next_open(55) is None
+    assert load_catalog(ROOT).get("AGENT-3735").is_done

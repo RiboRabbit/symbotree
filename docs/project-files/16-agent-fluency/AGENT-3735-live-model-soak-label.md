@@ -1,6 +1,6 @@
 # AGENT-3735 | live_model_soak_label
 
-**Status:** pending  
+**Status:** arrived  
 **Epic:** AGENT-3730  
 **mcp_tools_new:** 0  
 **Depends on:** AGENT-3730, CACHE-4501
