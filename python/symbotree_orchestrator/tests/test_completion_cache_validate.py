@@ -40,7 +40,7 @@ def test_completion_cache_charter_gate():
     assert result["next_open_53"] is None
     assert result["next_open_54"] is None
     assert result["next_open_55"] is None
-    assert result["next_open_global"] == "AGENT-3734"
+    assert result["next_open_global"] == "AGENT-3735"
     assert result["gate_pass"] is False
     assert result["claim_bound"] == CLAIM_BOUND
     assert result["n"] == 26
@@ -64,7 +64,7 @@ def test_phase_55_catalog_shape():
     assert catalog.next_open(53) is None
     assert catalog.next_open(54) is None
     assert catalog.next_open(PHASE) is None
-    assert catalog.next_open().id == "AGENT-3734"
+    assert catalog.next_open().id == "AGENT-3735"
     assert catalog.get("CACHE-4405").is_parked
     assert is_allowed_successor_next_open("CACHE-4501")
     assert is_allowed_successor_next_open("CACHE-4502")

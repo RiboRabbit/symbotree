@@ -14,7 +14,7 @@ Phase 47 Fluency stays closed (`next_open(47)=None`). Phase 52–55 stay closed.
 | AGENT-3731 | negated_implement_does_not_steal | **implemented** |
 | AGENT-3732 | land_budget_floor | **implemented** |
 | AGENT-3733 | r1b_cheap_first_signal | **implemented** |
-| AGENT-3734 | cloud_agent_pack_harbor | pending |
+| AGENT-3734 | cloud_agent_pack_harbor | **implemented** |
 | AGENT-3735 | live_model_soak_label | pending |
 
 Ship order: 3731 → 3732 → 3733 → 3734 → 3735.
