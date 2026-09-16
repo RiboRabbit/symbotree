@@ -35,6 +35,22 @@
       "parse_epoch::tests::cache_4404_stamp_near_is_not_hit",
       "platform::pack_context_tests::cache_4402_4404_reorder_is_near_not_hit_surgery_refuses_stale_root"
     ],
-    "sigma_weights_load": 0
+    "sigma_weights_load": 0,
+    "local_ci": {
+      "when": "2026-09-16T07:40:55Z",
+      "branch": "cursor/cache-4402-near-match-honesty-56f3",
+      "implementation_tip": "3b18725",
+      "bootstrap_x2": "pass",
+      "ruff": "pass",
+      "pytest_unit": "719 passed, 18 deselected",
+      "cargo_fmt": "pass",
+      "clippy_d_warnings": "pass",
+      "cargo_test_workspace": "pass",
+      "kernel_4203_public_edge": "pass (5 tests + nm mutator count 0)",
+      "differential_sast": "finding_count=0 blocking=0 failed=0",
+      "mcp_run_sast_scan": "failures=0 mcp_tools_new=0",
+      "allowlist_diff_vs_main_lines": 0,
+      "cloud_ci_dispatched": false
+    }
   }
 }

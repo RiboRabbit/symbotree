@@ -7443,6 +7443,7 @@ phases:
           [
             docs/project-files/20-semcache/CACHE-4402-order-insensitive-near-match.md,
             docs/project-files/20-semcache/CACHE-4402-order-insensitive-near-match-evidence.json,
+            docs/project-files/20-semcache/CACHE-4402-4404-local-ci-report.md,
             crates/symbotree-daemon/src/parse_epoch.rs,
             crates/symbotree-daemon/src/platform.rs,
           ]
