@@ -31,10 +31,17 @@ See [`CLOUD-1608-environment-install.md`](./CLOUD-1608-environment-install.md).
 Personal / team Cursor environments should set **install** to:
 
 ```bash
-bash scripts/ensure_symbotreed.sh
+bash scripts/cursor_cloud_install.sh
 ```
 
-Leave **start** empty (bridge autostarts). Do **not** commit
+and **start** to:
+
+```bash
+bash scripts/cursor_cloud_start.sh
+```
+
+Start bakes `.symbotree/mcp.sock` (AGENT-3734). Do **not** leave start empty
+(Cloud Agents never load the stdio MCP config). Do **not** commit
 `.cursor/environment.json` (overrides personal/team env — CTXPACK-1802).
 
 Locate order after install:
