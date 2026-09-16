@@ -238,11 +238,11 @@ bash scripts/validate_session_accounting.sh
 ```
 
 No GPU, no network, no live daemon, no Cloud Run call. Committed artifact:
-`CTXPACK-1802-session-report.json`. Refreshed with AGENT-3734 harbor R2
-(already-up soak, probe is fail-closed fallback): headline
-`session_reduction_ratio` is **42.99%** (still ≥40%; `break_even_turn`
-remains 4). Schema prefix stays **1,941**. Channel tokens are now mdc 1,405 /
-instructions 1,295 / memory_file **1,483** (billed).
+`CTXPACK-1802-session-report.json`. Refreshed after CTXPACK-4310 (R4c cite
+rule plus session_pack_cite body omit on hit): headline
+`session_reduction_ratio` is **44.97%** (still ≥40%; `break_even_turn`
+remains 4). Schema prefix stays **1,941**. Channel tokens are now mdc 1,529 /
+instructions 1,414 / memory_file **1,607** (billed).
 
 | Metric | Baseline | Packed | Reduction |
 |--------|---------:|-------:|----------:|
@@ -263,14 +263,14 @@ Component breakdown (tokens, counted once):
 | Tool replies | 19,952 | 5,358 |
 | **Session total** | **26,354** | **13,360** |
 
-Delivery channels behind that 1,483-token rules premium (CTXPACK-2001; every
+Delivery channels behind that 1,607-token rules premium (CTXPACK-2001; every
 channel generated from `.cursor/rules/symbotree-pack-context.mdc`):
 
 | Channel | Consumer | Tokens |
 |---|---|---:|
-| `mdc` | Cursor Desktop / CLI / Cloud Agents | 1,405 |
-| `instructions` | Gemini CLI and any client reading `InitializeResult.instructions` | 1,295 |
-| `memory_file` | Claude Code / any client with a memory file | **1,483** (billed) |
+| `mdc` | Cursor Desktop / CLI / Cloud Agents | 1,529 |
+| `instructions` | Gemini CLI and any client reading `InitializeResult.instructions` | 1,414 |
+| `memory_file` | Claude Code / any client with a memory file | **1,607** (billed) |
 
 The headline has moved three times, every time because the packed arm's *own*
 billed surfaces grew. CTXPACK-1803 took it from 51.22% to 50.41%: the rules file
@@ -326,7 +326,7 @@ crossover instead of describing it (`economics` in the report artifact):
 
 | Measured | Value |
 |---|---:|
-| `packed_rules_premium_tokens` (always-applied rules on their costliest channel, sunk per session) | 1,483 |
+| `packed_rules_premium_tokens` (always-applied rules on their costliest channel, sunk per session) | 1,607 |
 | `schema_prefix_tokens` (first packed reply only) | 1,941 |
 | `first_turn_premium_tokens` (packed − baseline after T01) | **+2,228** |
 | `break_even_turn` | **4** (`T04`) |
