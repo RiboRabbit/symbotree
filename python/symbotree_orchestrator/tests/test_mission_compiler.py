@@ -701,6 +701,51 @@ def test_fluency_3721_council_design_does_not_steal():
     assert mut_kind["playbook_id"] == "mutate_via_template"
 
 
+def test_fluency_3731_negated_implement_does_not_steal():
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    council = compile_mission(
+        "how should we architect the next fluency rail; do not implement"
+    )
+    assert council["playbook_id"] == "council_design"
+    assert council["j_estimate"] == 90.0
+    assert council["prompt_ir"]["mode"] == "Design"
+    assert council["prompt_ir"]["ponytail"] is False
+    assert council["next_calls"][0]["arguments"]["path"] == compiler
+    assert all(c["tool"] != "execute_ast_surgery" for c in council["next_calls"])
+
+    never = compile_mission(
+        "how should we architect the next fluency rail, never implement"
+    )
+    assert never["playbook_id"] == "council_design"
+    assert never["prompt_ir"]["ponytail"] is False
+
+    dont = compile_mission(
+        "how should we architect the next fluency rail, don't implement"
+    )
+    assert dont["playbook_id"] == "council_design"
+    assert dont["prompt_ir"]["ponytail"] is False
+
+    read = compile_mission("what are the benefits of pack_context; do not implement")
+    assert read["playbook_id"] == "comprehend_known_file"
+    assert read["prompt_ir"]["mode"] == "Read"
+    assert read["playbook_id"] != "ponytail_implement"
+
+    unbound = compile_mission(
+        "how should we architect the next frobnicator rail; do not implement"
+    )
+    assert unbound["playbook_id"] == "explore_unknown_crate"
+
+    explicit = compile_mission("implement the fluency rail")
+    assert explicit["playbook_id"] == "ponytail_implement"
+    assert explicit["j_estimate"] == 240.0
+
+    yagni = compile_mission("yagni shortest working diff; do not implement")
+    assert yagni["playbook_id"] == "ponytail_implement"
+
+    job_a = compile_mission("edit allowlist.rs::from_names")
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+
+
 def test_fluency_3721_council_to_ponytail_continuation():
     compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
     council_call = {

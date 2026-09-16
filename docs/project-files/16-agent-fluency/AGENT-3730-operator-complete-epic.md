@@ -50,4 +50,4 @@ Skip-the-call (`CACHE-4502`) stays parked. This epic does not reopen Package A.
 
 ## 3. Next
 
-`next_open(56)` = AGENT-3731. Implement one ticket per goal. Do not batch Mut into this charter.
+`next_open(56)` = AGENT-3732. AGENT-3731 arrived. Implement one ticket per goal.

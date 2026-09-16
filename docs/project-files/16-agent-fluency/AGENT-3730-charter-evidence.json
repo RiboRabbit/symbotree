@@ -8,11 +8,10 @@
   "next_open_53": null,
   "next_open_54": null,
   "next_open_55": null,
-  "next_open_56": "AGENT-3731",
-  "next_open_global": "AGENT-3731",
+  "next_open_56": "AGENT-3732",
+  "next_open_global": "AGENT-3732",
   "ok": true,
   "pending_children": [
-    "AGENT-3731",
     "AGENT-3732",
     "AGENT-3733",
     "AGENT-3734",

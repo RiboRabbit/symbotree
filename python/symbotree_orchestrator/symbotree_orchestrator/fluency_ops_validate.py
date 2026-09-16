@@ -1,7 +1,7 @@
 """AGENT-3730 Phase 56 operator-complete Fluency validate (LOAD=0).
 
 Phase 52/53/54/55 stay closed. CACHE-4405 and CACHE-4502–4505 stay parked.
-Global next_open is AGENT-3731 until that ticket ships. No new MCP tool.
+Global next_open is AGENT-3732 until that ticket ships. No new MCP tool.
 """
 
 from __future__ import annotations

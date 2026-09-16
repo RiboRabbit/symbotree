@@ -11,7 +11,7 @@ Phase 47 Fluency stays closed (`next_open(47)=None`). Phase 52–55 stay closed.
 | Id | Name | Status |
 |----|------|--------|
 | AGENT-3730 | charter | **implemented** |
-| AGENT-3731 | negated_implement_does_not_steal | pending |
+| AGENT-3731 | negated_implement_does_not_steal | **implemented** |
 | AGENT-3732 | land_budget_floor | pending |
 | AGENT-3733 | r1b_cheap_first_signal | pending |
 | AGENT-3734 | cloud_agent_pack_harbor | pending |
