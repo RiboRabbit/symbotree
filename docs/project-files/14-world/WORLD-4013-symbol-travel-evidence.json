@@ -1,0 +1,59 @@
+{
+  "ticket": "WORLD-4013",
+  "kind": "implementation",
+  "date": "2026-09-17",
+  "mcp_tools_new": 0,
+  "new_pack_context_mode": false,
+  "autonomy_edge_tools_byte_stable": true,
+  "autonomy_edge_tools_len": 8,
+  "maturity_sha256_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+  "fluency": {
+    "playbook_id": "ponytail_implement",
+    "j_hat": 240.0,
+    "select_complexity": "O(|P|), |P|<=32",
+    "land_emitted": false,
+    "reuse_query": {
+      "path": "crates/symbotree-daemon/src/world.rs",
+      "name": "pack_context_travel",
+      "node_id": 35661,
+      "hash": "59f8c72895990300fae4838014ec79fd2754f6eac691a1f93a9fdd1f0d6cffb2"
+    },
+    "reuse_pack": {
+      "path": "crates/symbotree-daemon/src/world.rs",
+      "mode": "comprehend",
+      "digest_id": "ee223984c32a592325d711e46258261ff0325a5671ddd9db0e43d3201e90a36f",
+      "context_loss": false
+    }
+  },
+  "gate_0": {
+    "world_4011_rebased_onto": "5cd5101703f5139f7a69b92bd7f4b921556cd484",
+    "implementation_tip": "f71cb6f9119755b2af9e3fe0457a3b688028e0c0",
+    "pr_413": "merged into stale prompt-pack branch; cannot retarget",
+    "pr_414": "https://github.com/RiboRabbit/symbotree/pull/414",
+    "tests_green": true
+  },
+  "behavior": {
+    "symbol_endpoints": "from/to/dest/focus path::name via query_ast_node (cache ident fallback)",
+    "extracted_hop": "samples/world-4011/a.rs::caller → b.rs::foo",
+    "inferred_hop": "a.rs::bar → b.rs::unique_n after land; allows_surgery_bind=false",
+    "ambiguous": "collision() named_miss; hops empty",
+    "miss": "a.rs::no_such_symbol named_miss comprehend; never a fake path",
+    "token_budget": 2000,
+    "clamped": false,
+    "full_dest_dump": false,
+    "continent_dijkstra": "unchanged WORLD-3303; session-plane land cannot re-measure KPI here"
+  },
+  "tests": {
+    "world_4013_travel_a_rs_caller_to_b_rs_foo_extracted": "ok",
+    "world_4013_travel_unique_n_inferred_after_land_never_surgery": "ok",
+    "world_4013_collision_is_ambiguous_named_miss": "ok",
+    "world_4013_missed_name_named_miss_comprehend_not_fake_path": "ok",
+    "world_4013_quest_symbol_seed_extracted_token_budget": "ok",
+    "world_4011_cross_file_extracted_inferred_ambiguous": "ok",
+    "world_4011_attach_edge_honesty_from_populated_cache": "ok",
+    "kernel_4203_autonomy_edge_list_byte_stable": "ok",
+    "pack_context_schema_documents_comprehend_and_edit_contract": "ok",
+    "catalog_size_within_bound": "ok"
+  },
+  "vendor_graphify_ecc": false
+}

@@ -746,7 +746,7 @@ AGENT-3708 schedules unseen-hub soak via focus token `soak_force_unseen` on roam
                             edit: verbatim bytes for exactly one H_node subtree. \
                             land: budgeted L0–L1 continent atlas + hubs (WORLD-3302). \
                             roam: Approx-PPR horizon patch under residual B (WORLD-3302). \
-                            travel: hierarchical least-cost path on Cargo/bridge meta-graph (WORLD-3303). \
+                            travel: hierarchical least-cost path on Cargo/bridge meta-graph (WORLD-3303); WORLD-4013 also binds path::name symbol endpoints via query_ast_node onto EXTRACTED/INFERRED edges (no new mode). \
                             probe: k-hop corridor around a travel path; never full dest dump (WORLD-3303). \
                             quest: scored atlas/horizon under context C with κ/Φ/α/σ (WORLD-3304). \
                             evolve: CACHE structural Δ patch + Merkle H(S) ratchet; never full re-land (WORLD-3305). \
@@ -814,11 +814,11 @@ AGENT-3708 schedules unseen-hub soak via focus token `soak_force_unseen` on roam
                     },
                     "from": {
                         "type": "string",
-                        "description": "WORLD-3303: travel/probe source continent id (or crates/... path / short alias)"
+                        "description": "WORLD-3303/4013: travel/probe source continent id (or crates/... path / short alias), or a path::name symbol resolved by query_ast_node onto EXTRACTED (INFERRED after land) ASG edges. 0 or N>1 hits → AGENT-3718 named_miss comprehend, never a dangling hop."
                     },
                     "to": {
                         "type": "string",
-                        "description": "WORLD-3303: travel/probe destination continent id"
+                        "description": "WORLD-3303/4013: travel/probe destination continent id, or a path::name symbol (same resolution as `from`)"
                     },
                     "dest": {
                         "type": "string",

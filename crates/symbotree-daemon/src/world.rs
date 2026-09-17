@@ -13,6 +13,8 @@
 //! WORLD-3303 adds hierarchical travel on the Cargo continent meta-graph
 //! (Dijkstra/A* with `fast`|`safe`|`hunt` policy) and k-hop corridor probe —
 //! waypoints + dest hubs, never a full destination-continent dump.
+//! WORLD-4013 binds `from`/`to` path::name symbols through `query_ast_node`
+//! onto EXTRACTED (INFERRED after land) cross-file edges inside that corridor.
 //!
 //! WORLD-3304 attaches deterministic ontology κ/Φ/α + contextual σ(v|C) on
 //! every land/roam/travel/probe locus and adds `mode=quest` tinting.
@@ -61,8 +63,9 @@ use crate::ontology::{
 };
 use crate::peg::{attach_peg, run_peg, PegRequest};
 use crate::platform::{
-    open_cache, pack_file_at_threshold, schema_prefix_will_emit, PackContextRequest, PlatformError,
-    DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS,
+    open_cache, pack_file_at_threshold, query_ast_node, schema_prefix_will_emit,
+    PackContextRequest, PlatformError, QueryAstNodeRequest, DEFAULT_PACK_THRESHOLD_PERCENTILE,
+    DEFAULT_RESPONSE_BUDGET_TOKENS,
 };
 #[cfg(test)]
 use crate::quotient::greedy_cover;
@@ -85,7 +88,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
-use std::collections::{BTreeSet, BinaryHeap, HashMap, HashSet};
+use std::collections::{BTreeSet, BinaryHeap, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -122,6 +125,11 @@ const HUB_BODY_PREVIEW_LINES: usize = 12;
 const TRAVEL_HUB_PREVIEW_LINES: usize = 2;
 /// Max dest hubs echoed on a travel reply (compact waypoint discipline).
 const TRAVEL_DEST_HUB_CAP: usize = 1;
+/// WORLD-4013: inner traversal cap so symbol travel/quest stop *before* the
+/// dispatch clamp (`clamped=false` is the common case; WORLD-4010 §3.3).
+const SYMBOL_TOKEN_BUDGET: usize = 2_000;
+/// Graphify-shaped depth cap for symbol shortest_path / quest walk.
+const SYMBOL_DEFAULT_MAX_HOPS: u32 = 6;
 /// Max corridor loci echoed on a probe reply.
 const PROBE_LOCUS_CAP: usize = 6;
 /// Default probe corridor radius (k-hop).
@@ -3667,7 +3675,742 @@ fn k_hop_corridor(graph: &MetaGraph, path: &[String], k: u32) -> Vec<String> {
     out
 }
 
+#[derive(Debug, Clone)]
+struct SymbolEndpoint {
+    raw: String,
+    path: String,
+    name: String,
+    node_id: u64,
+    hash: String,
+}
+
+fn source_ext_endpoint(raw: &str) -> bool {
+    let lower = raw.to_ascii_lowercase();
+    [
+        ".rs", ".go", ".py", ".js", ".ts", ".tsx", ".jsx", ".c", ".h", ".cc", ".cpp", ".java",
+        ".kt", ".rb", ".php",
+    ]
+    .iter()
+    .any(|ext| lower.ends_with(ext) || lower.contains(&format!("{ext}::")))
+}
+
+fn raw_looks_like_symbol(raw: &str) -> bool {
+    let t = raw.trim();
+    t.contains("::") || source_ext_endpoint(t)
+}
+
+fn parse_symbol_path_name(raw: &str) -> (Option<String>, String) {
+    let t = raw.trim();
+    if let Some((path, name)) = t.rsplit_once("::") {
+        let path = path.trim();
+        let name = name.trim();
+        if !path.is_empty() && !name.is_empty() {
+            return (Some(path.to_string()), name.to_string());
+        }
+    }
+    (None, t.to_string())
+}
+
+fn is_continent_endpoint(id: &str, graph: &MetaGraph) -> bool {
+    graph.adj.contains_key(id) || graph.cargo_continents.contains(id)
+}
+
+fn travel_wants_symbol_endpoints(
+    req: &PackContextRequest,
+    from: &str,
+    to: &str,
+    graph: &MetaGraph,
+) -> bool {
+    for raw in req
+        .from
+        .iter()
+        .chain(req.to.iter())
+        .chain(req.dest.iter())
+        .chain(req.focus.iter())
+        .chain(req.paths.iter())
+    {
+        if raw_looks_like_symbol(raw) {
+            return true;
+        }
+    }
+    !is_continent_endpoint(from, graph) || !is_continent_endpoint(to, graph)
+}
+
+fn symbol_token_budget(req: &PackContextRequest, reply_cap: usize) -> usize {
+    let inner = req
+        .budget_tokens
+        .unwrap_or(SYMBOL_TOKEN_BUDGET)
+        .min(SYMBOL_TOKEN_BUDGET);
+    inner.min(reply_cap).max(64)
+}
+
+fn symbol_max_hops(req: &PackContextRequest) -> usize {
+    req.k.unwrap_or(SYMBOL_DEFAULT_MAX_HOPS) as usize
+}
+
+fn query_symbol_on_path(
+    path: &str,
+    name: &str,
+    cache: Option<&str>,
+) -> Result<Value, PlatformError> {
+    query_ast_node(QueryAstNodeRequest {
+        path: path.to_string(),
+        hash: None,
+        node_id: None,
+        name: Some(name.to_string()),
+        cache: cache.map(str::to_string),
+    })
+}
+
+fn ident_hits_in_cache(
+    cache: &symbotree_cache::AstCache,
+    name: &str,
+) -> Result<Vec<(String, u64, String)>, PlatformError> {
+    let mut hits = Vec::new();
+    for path in cache
+        .cached_file_paths()
+        .map_err(|err| PlatformError::msg(err.to_string()))?
+    {
+        if let Some(node) = cache
+            .node_by_ident(&path, name)
+            .map_err(|err| PlatformError::msg(err.to_string()))?
+        {
+            hits.push((path, node.node_id, node.hash.0));
+        }
+    }
+    Ok(hits)
+}
+
+enum SymbolResolve {
+    Hit(SymbolEndpoint),
+    Miss {
+        path: Option<String>,
+        name: String,
+        match_count: usize,
+        ambiguous: bool,
+    },
+}
+
+fn resolve_one_symbol(raw: &str, cache_path: Option<&str>) -> Result<SymbolResolve, PlatformError> {
+    let (path, name) = parse_symbol_path_name(raw);
+    if name.is_empty() {
+        return Ok(SymbolResolve::Miss {
+            path,
+            name,
+            match_count: 0,
+            ambiguous: false,
+        });
+    }
+    if let Some(ref p) = path {
+        match query_symbol_on_path(p, &name, cache_path) {
+            Ok(reply) => {
+                let match_count = reply["match_count"].as_u64().unwrap_or(0) as usize;
+                let matches = reply["matches"].as_array().cloned().unwrap_or_default();
+                if match_count == 1 {
+                    if let Some(m) = matches.first() {
+                        return Ok(SymbolResolve::Hit(SymbolEndpoint {
+                            raw: raw.to_string(),
+                            path: p.clone(),
+                            name: name.clone(),
+                            node_id: m["node_id"].as_u64().unwrap_or(0),
+                            hash: m["hash"].as_str().unwrap_or("").to_string(),
+                        }));
+                    }
+                }
+                return Ok(SymbolResolve::Miss {
+                    path: Some(p.clone()),
+                    name,
+                    match_count,
+                    ambiguous: match_count > 1,
+                });
+            }
+            Err(_) => {
+                // Session-plane samples/** cannot re-read; ident index is the
+                // same query_ast_node named lookup (KERNEL-4201, already parsed).
+                let cache = open_cache(cache_path)?;
+                if let Some(node) = cache
+                    .node_by_ident(p, &name)
+                    .map_err(|err| PlatformError::msg(err.to_string()))?
+                {
+                    return Ok(SymbolResolve::Hit(SymbolEndpoint {
+                        raw: raw.to_string(),
+                        path: p.clone(),
+                        name,
+                        node_id: node.node_id,
+                        hash: node.hash.0,
+                    }));
+                }
+                return Ok(SymbolResolve::Miss {
+                    path: Some(p.clone()),
+                    name,
+                    match_count: 0,
+                    ambiguous: false,
+                });
+            }
+        }
+    }
+    let cache = open_cache(cache_path)?;
+    let hits = ident_hits_in_cache(&cache, &name)?;
+    match hits.len() {
+        1 => {
+            let (p, node_id, hash) = hits.into_iter().next().expect("len==1");
+            let reply = query_symbol_on_path(&p, &name, cache_path)?;
+            let node_id = reply["matches"]
+                .as_array()
+                .and_then(|m| m.first())
+                .and_then(|m| m["node_id"].as_u64())
+                .unwrap_or(node_id);
+            let hash = reply["matches"]
+                .as_array()
+                .and_then(|m| m.first())
+                .and_then(|m| m["hash"].as_str())
+                .unwrap_or(hash.as_str())
+                .to_string();
+            Ok(SymbolResolve::Hit(SymbolEndpoint {
+                raw: raw.to_string(),
+                path: p,
+                name,
+                node_id,
+                hash,
+            }))
+        }
+        n => Ok(SymbolResolve::Miss {
+            path: hits.first().map(|(p, _, _)| p.clone()),
+            name,
+            match_count: n,
+            ambiguous: n > 1,
+        }),
+    }
+}
+
+fn named_miss_comprehend_file(
+    req: &PackContextRequest,
+    path: &str,
+) -> Option<(usize, String, String)> {
+    let mut cache = open_cache(req.cache.as_deref()).ok()?;
+    let threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
+    let tokenizer = ApproxCl100kTokenizer;
+    pack_hub(&mut cache, Path::new(path), threshold, &tokenizer).ok()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn symbol_named_miss_payload(
+    req: &PackContextRequest,
+    mode: &str,
+    world_id: &str,
+    raw: &str,
+    path: Option<&str>,
+    name: &str,
+    match_count: usize,
+    ambiguous: bool,
+    token_budget: usize,
+) -> Value {
+    let mut files = Vec::new();
+    if let Some(p) = path {
+        let packed = named_miss_comprehend_file(req, p);
+        files.push(json!({
+            "path": p,
+            "mode": "comprehend",
+            "stream_tokens": packed.as_ref().map(|t| t.0).unwrap_or(0),
+            "body": packed
+                .as_ref()
+                .map(|t| preview_travel_body(&t.1))
+                .unwrap_or_default(),
+            "h_node": packed.as_ref().map(|t| t.2.clone()).unwrap_or_default(),
+        }));
+    }
+    let continuation = json!({
+        "tool": "pack_context",
+        "arguments": {
+            "mode": "comprehend",
+            "path": path.unwrap_or(""),
+        },
+        "note": "AGENT-3718 named_miss: 0 or N>1 query_ast_node hits are not a travel hop; comprehend the file. Never bind surgery to INFERRED/AMBIGUOUS."
+    });
+    json!({
+        "ok": true,
+        "tool": "pack_context",
+        "mode": mode,
+        "world_id": world_id,
+        "not_found": match_count == 0,
+        "match_count": match_count,
+        "name": name,
+        "raw": raw,
+        "path": path,
+        "ambiguous": ambiguous,
+        "continuation_kind": "named_miss",
+        "refuse_code": "not_found",
+        "error_id": "not_found",
+        "ticket": "AGENT-3718",
+        "claim_bound": "named_miss_comprehend_file_never_dangling_inferred_hop",
+        "mcp_tools_new": 0,
+        "hops": [],
+        "symbol_hops": [],
+        "full_dest_dump": false,
+        "clamped": false,
+        "context_loss": false,
+        "token_budget": token_budget,
+        "files": files,
+        "world_commit_written": false,
+        "recovery_hint": {
+            "action": "named_miss_comprehend",
+            "next_call": continuation,
+        },
+    })
+}
+
+#[derive(Debug, Clone)]
+struct SymbolHop {
+    confidence: String,
+    edge_type: String,
+    from_path: String,
+    from_node_id: u64,
+    from_hash: String,
+    to_path: String,
+    to_node_id: u64,
+    to_hash: String,
+}
+
+fn hop_to_marker(h: &SymbolHop) -> Value {
+    json!({
+        "op": format!("op[{}]", h.edge_type),
+        "confidence": h.confidence,
+        "from": {
+            "path": h.from_path,
+            "node_id": h.from_node_id,
+            "hash": h.from_hash,
+        },
+        "to": {
+            "path": h.to_path,
+            "node_id": h.to_node_id,
+            "hash": h.to_hash,
+        },
+        "allows_surgery_bind": h.confidence == "EXTRACTED",
+    })
+}
+
+fn same_file(a: &str, b: &str) -> bool {
+    Path::new(a) == Path::new(b) || a.ends_with(b) || b.ends_with(a)
+}
+
+fn edge_from_endpoint(edge: &symbotree_cache::CachedAsgEdge, ep: &SymbolEndpoint) -> bool {
+    same_file(&edge.from_path, &ep.path)
+}
+
+fn edge_to_endpoint(edge: &symbotree_cache::CachedAsgEdge, ep: &SymbolEndpoint) -> bool {
+    same_file(&edge.to_path, &ep.path) && edge.to_node_id == ep.node_id
+}
+
+fn symbol_shortest_path(
+    edges: &[symbotree_cache::CachedAsgEdge],
+    from: &SymbolEndpoint,
+    to: &SymbolEndpoint,
+    include_inferred: bool,
+    policy: TravelPolicy,
+    max_hops: usize,
+) -> Option<Vec<SymbolHop>> {
+    let traversable: Vec<&symbotree_cache::CachedAsgEdge> = edges
+        .iter()
+        .filter(|e| e.is_traversable(include_inferred))
+        .collect();
+    if let Some(e) = traversable
+        .iter()
+        .find(|e| edge_from_endpoint(e, from) && edge_to_endpoint(e, to))
+    {
+        return Some(vec![SymbolHop {
+            confidence: e.confidence.clone(),
+            edge_type: e.edge_type.clone(),
+            from_path: e.from_path.clone(),
+            from_node_id: e.from_node_id,
+            from_hash: e.from_hash.clone(),
+            to_path: e.to_path.clone(),
+            to_node_id: e.to_node_id,
+            to_hash: e.to_hash.clone(),
+        }]);
+    }
+
+    let mut parent: HashMap<String, (String, SymbolHop)> = HashMap::new();
+    let mut seen = HashSet::new();
+    seen.insert(from.path.clone());
+    let mut bfs: VecDeque<(String, usize)> = VecDeque::new();
+    let mut dfs: Vec<(String, usize)> = Vec::new();
+    match policy {
+        TravelPolicy::Hunt => dfs.push((from.path.clone(), 0)),
+        TravelPolicy::Fast | TravelPolicy::Safe => bfs.push_back((from.path.clone(), 0)),
+    }
+
+    let mut found_path: Option<String> = None;
+    loop {
+        let cur = match policy {
+            TravelPolicy::Hunt => dfs.pop(),
+            TravelPolicy::Fast | TravelPolicy::Safe => bfs.pop_front(),
+        };
+        let Some((path, depth)) = cur else {
+            break;
+        };
+        if depth >= max_hops {
+            continue;
+        }
+        for e in &traversable {
+            if !same_file(&e.from_path, &path) {
+                continue;
+            }
+            if seen.contains(&e.to_path) {
+                continue;
+            }
+            seen.insert(e.to_path.clone());
+            parent.insert(
+                e.to_path.clone(),
+                (
+                    path.clone(),
+                    SymbolHop {
+                        confidence: e.confidence.clone(),
+                        edge_type: e.edge_type.clone(),
+                        from_path: e.from_path.clone(),
+                        from_node_id: e.from_node_id,
+                        from_hash: e.from_hash.clone(),
+                        to_path: e.to_path.clone(),
+                        to_node_id: e.to_node_id,
+                        to_hash: e.to_hash.clone(),
+                    },
+                ),
+            );
+            let nxt = (e.to_path.clone(), depth + 1);
+            match policy {
+                TravelPolicy::Hunt => dfs.push(nxt),
+                TravelPolicy::Fast | TravelPolicy::Safe => bfs.push_back(nxt),
+            }
+            if same_file(&e.to_path, &to.path) && e.to_node_id == to.node_id {
+                found_path = Some(e.to_path.clone());
+                break;
+            }
+        }
+        if found_path.is_some() {
+            break;
+        }
+    }
+    let goal = found_path?;
+    let mut hops = Vec::new();
+    let mut cur = goal;
+    while let Some((prev, hop)) = parent.get(&cur) {
+        hops.push(hop.clone());
+        if same_file(prev, &from.path) {
+            break;
+        }
+        cur = prev.clone();
+        if hops.len() > max_hops {
+            return None;
+        }
+    }
+    hops.reverse();
+    if hops.is_empty() {
+        None
+    } else {
+        Some(hops)
+    }
+}
+
+fn dest_has_ambiguous_edge(
+    edges: &[symbotree_cache::CachedAsgEdge],
+    dest: &SymbolEndpoint,
+) -> bool {
+    edges.iter().any(|e| {
+        e.confidence == "AMBIGUOUS"
+            && (same_file(&e.to_path, &dest.path) || e.to_path.contains(&dest.name))
+    })
+}
+
+fn dest_continent_stream_estimate_for_path(horizon: &[HorizonLocus], path: &str) -> usize {
+    horizon
+        .iter()
+        .find(|h| same_file(&h.path, path))
+        .map(|h| h.stream_tokens)
+        .unwrap_or(64)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn pack_context_symbol_travel(
+    req: &PackContextRequest,
+    world_id: &str,
+    ctx: QuestContext,
+    budget: usize,
+    reply_cap: usize,
+    travel_cap: usize,
+    policy: TravelPolicy,
+    from_raw: &str,
+    to_raw: &str,
+    horizon: &[HorizonLocus],
+    h_s: &str,
+) -> Result<Value, PlatformError> {
+    let token_budget = symbol_token_budget(req, reply_cap);
+    let max_hops = symbol_max_hops(req);
+    let from_ep = match resolve_one_symbol(from_raw, req.cache.as_deref())? {
+        SymbolResolve::Hit(ep) => ep,
+        SymbolResolve::Miss {
+            path,
+            name,
+            match_count,
+            ambiguous,
+        } => {
+            return Ok(symbol_named_miss_payload(
+                req,
+                "travel",
+                world_id,
+                from_raw,
+                path.as_deref(),
+                &name,
+                match_count,
+                ambiguous,
+                token_budget,
+            ));
+        }
+    };
+    let to_ep = match resolve_one_symbol(to_raw, req.cache.as_deref())? {
+        SymbolResolve::Hit(ep) => ep,
+        SymbolResolve::Miss {
+            path,
+            name,
+            match_count,
+            ambiguous,
+        } => {
+            return Ok(symbol_named_miss_payload(
+                req,
+                "travel",
+                world_id,
+                to_raw,
+                path.as_deref(),
+                &name,
+                match_count,
+                ambiguous,
+                token_budget,
+            ));
+        }
+    };
+
+    let mut cache = open_cache(req.cache.as_deref())?;
+    let honesty = cache
+        .resolve_cross_file_edges()
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let edges = cache
+        .asg_edges()
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    drop(cache);
+    let include_inferred = req.world_id.is_some();
+    let hops = symbol_shortest_path(&edges, &from_ep, &to_ep, include_inferred, policy, max_hops);
+    if hops.is_none() {
+        let ambiguous =
+            dest_has_ambiguous_edge(&edges, &to_ep) || dest_has_ambiguous_edge(&edges, &from_ep);
+        return Ok(symbol_named_miss_payload(
+            req,
+            "travel",
+            world_id,
+            to_raw,
+            Some(&to_ep.path),
+            &to_ep.name,
+            if ambiguous { 2 } else { 0 },
+            ambiguous,
+            token_budget,
+        ));
+    }
+    let hops = hops.expect("checked");
+    let mut markers: Vec<Value> = Vec::new();
+    for h in &hops {
+        if h.confidence == "AMBIGUOUS" {
+            continue;
+        }
+        markers.push(hop_to_marker(h));
+        let probe = json!({ "symbol_hops": markers });
+        if estimate_payload_tokens(&probe) > token_budget {
+            markers.pop();
+            break;
+        }
+    }
+    let dest_stream = dest_continent_stream_estimate_for_path(horizon, &to_ep.path);
+    let dest_hubs = json!([{
+        "path": to_ep.path,
+        "stream_tokens": dest_stream,
+        "continent": continent_of_path(&to_ep.path),
+    }]);
+    let travel_body = json!({
+        "policy": policy.as_str(),
+        "from": from_ep.raw,
+        "to": to_ep.raw,
+        "symbol_hops": markers,
+        "hops": markers.len(),
+        "dest_hubs": [{"path": to_ep.path}],
+        "full_dest_dump": false,
+    });
+    let travel_tokens = estimate_payload_tokens(&travel_body).min(travel_cap);
+    let eta = if travel_tokens == 0 {
+        0.0
+    } else {
+        dest_stream as f64 / travel_tokens as f64
+    };
+    Ok(json!({
+        "ok": true,
+        "tool": "pack_context",
+        "mode": "travel",
+        "world_id": world_id,
+        "budget_tokens": budget,
+        "token_budget": token_budget,
+        "context": ctx.as_str(),
+        "policy": policy.as_str(),
+        "from": from_ep.raw,
+        "to": to_ep.raw,
+        "from_symbol": {
+            "path": from_ep.path,
+            "name": from_ep.name,
+            "node_id": from_ep.node_id,
+            "hash": from_ep.hash,
+        },
+        "to_symbol": {
+            "path": to_ep.path,
+            "name": to_ep.name,
+            "node_id": to_ep.node_id,
+            "hash": to_ep.hash,
+        },
+        "waypoints": markers,
+        "symbol_hops": markers,
+        "path_cost": markers.len() as f64,
+        "dest_hubs": dest_hubs,
+        "dest_continent_stream": dest_stream,
+        "hops": markers.len(),
+        "Travel_tokens": travel_tokens,
+        "eta": eta,
+        "Travel_over_B": travel_tokens as f64 / budget as f64,
+        "full_dest_dump": false,
+        "raw_tokens": travel_tokens,
+        "stream_tokens": travel_tokens,
+        "context_loss": false,
+        "clamped": false,
+        "H(S)": h_s,
+        "mcp_tools_new": 0,
+        "edge_honesty": honesty.to_json(),
+        "cross_file_edges": markers,
+    }))
+}
+
+fn attach_symbol_quest_seed(
+    req: &PackContextRequest,
+    payload: &mut Value,
+    reply_cap: usize,
+    policy: TravelPolicy,
+) {
+    let seed_raw = req
+        .from
+        .iter()
+        .chain(req.to.iter())
+        .chain(req.dest.iter())
+        .chain(req.path.iter())
+        .chain(req.focus.iter())
+        .find(|s| raw_looks_like_symbol(s))
+        .cloned();
+    let Some(raw) = seed_raw else {
+        return;
+    };
+    let token_budget = symbol_token_budget(req, reply_cap);
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("token_budget".into(), json!(token_budget));
+    }
+    let Ok(resolved) = resolve_one_symbol(&raw, req.cache.as_deref()) else {
+        return;
+    };
+    match resolved {
+        SymbolResolve::Miss {
+            path,
+            name,
+            match_count,
+            ambiguous,
+        } => {
+            *payload = symbol_named_miss_payload(
+                req,
+                "quest",
+                payload["world_id"].as_str().unwrap_or(""),
+                &raw,
+                path.as_deref(),
+                &name,
+                match_count,
+                ambiguous,
+                token_budget,
+            );
+        }
+        SymbolResolve::Hit(ep) => {
+            let include_inferred = req.world_id.is_some();
+            let Ok(mut cache) = open_cache(req.cache.as_deref()) else {
+                return;
+            };
+            let _ = cache.resolve_cross_file_edges();
+            let Ok(edges) = cache.asg_edges() else {
+                return;
+            };
+            drop(cache);
+            let mut markers: Vec<Value> = Vec::new();
+            let mut stack: Vec<(String, usize)> = vec![(ep.path.clone(), 0)];
+            let mut seen = HashSet::new();
+            seen.insert(ep.path.clone());
+            let max_hops = symbol_max_hops(req);
+            while let Some((path, depth)) = match policy {
+                TravelPolicy::Hunt => stack.pop(),
+                TravelPolicy::Fast | TravelPolicy::Safe => {
+                    if stack.is_empty() {
+                        None
+                    } else {
+                        Some(stack.remove(0))
+                    }
+                }
+            } {
+                if depth >= max_hops {
+                    continue;
+                }
+                for e in &edges {
+                    if !e.is_traversable(include_inferred) || e.confidence == "AMBIGUOUS" {
+                        continue;
+                    }
+                    if !same_file(&e.from_path, &path) {
+                        continue;
+                    }
+                    if !seen.insert(e.to_path.clone()) {
+                        continue;
+                    }
+                    markers.push(hop_to_marker(&SymbolHop {
+                        confidence: e.confidence.clone(),
+                        edge_type: e.edge_type.clone(),
+                        from_path: e.from_path.clone(),
+                        from_node_id: e.from_node_id,
+                        from_hash: e.from_hash.clone(),
+                        to_path: e.to_path.clone(),
+                        to_node_id: e.to_node_id,
+                        to_hash: e.to_hash.clone(),
+                    }));
+                    let probe = json!({ "symbol_hops": markers });
+                    if estimate_payload_tokens(&probe) > token_budget {
+                        markers.pop();
+                        break;
+                    }
+                    stack.push((e.to_path.clone(), depth + 1));
+                }
+            }
+            if let Some(obj) = payload.as_object_mut() {
+                obj.insert(
+                    "symbol_seed".into(),
+                    json!({
+                        "path": ep.path,
+                        "name": ep.name,
+                        "node_id": ep.node_id,
+                        "hash": ep.hash,
+                    }),
+                );
+                obj.insert("symbol_hops".into(), json!(markers));
+                obj.insert("full_dest_dump".into(), json!(false));
+                obj.insert("clamped".into(), json!(false));
+            }
+        }
+    }
+}
+
 /// `mode=travel`: Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs.
+/// WORLD-4013: `from`/`to` path::name symbols resolve via query_ast_node onto
+/// EXTRACTED (INFERRED after land) ASG edges inside the dest corridor.
 pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let world_id = world_id_or_refuse!(req);
     let ctx = resolve_quest_context(req)?;
@@ -3687,6 +4430,25 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
     state.active_context = ctx;
 
     let graph = build_meta_graph(&state.workspace_root)?;
+    if travel_wants_symbol_endpoints(req, &from, &to, &graph) {
+        let horizon = state.horizon.clone();
+        let h_s = state.h_s.clone();
+        let world_id_owned = state.world_id.clone();
+        drop(registry);
+        return pack_context_symbol_travel(
+            req,
+            &world_id_owned,
+            ctx,
+            budget,
+            reply_cap,
+            travel_cap,
+            policy,
+            &from,
+            &to,
+            &horizon,
+            &h_s,
+        );
+    }
     let sigma_of = continent_sigma_map(&state.continents, &state.horizon, ctx);
     let (path, path_cost) = dijkstra_path(&graph, &from, &to, policy, &sigma_of)?;
 
@@ -4404,6 +5166,8 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
         attach_homeostasis(&mut payload, &state.homeostasis);
     }
     attach_cross_file_edge_honesty(&mut payload, req.cache.as_deref(), req.world_id.is_some());
+    let quest_policy = TravelPolicy::parse(req.policy.as_deref()).unwrap_or(TravelPolicy::Fast);
+    attach_symbol_quest_seed(req, &mut payload, reply_cap, quest_policy);
     Ok(payload)
 }
 
@@ -5913,6 +6677,211 @@ mod tests {
                 .all(|m| m["confidence"] != "INFERRED"),
             "without world_id, INFERRED must not emit: {unlanded_markers:?}"
         );
+    }
+
+    fn seed_world_4011_cache(cache_path: &Path) {
+        use symbotree_cache::AstCache;
+        use symbotree_parser::parse_source;
+        let mut cache = AstCache::open(cache_path.to_str().unwrap()).unwrap();
+        let files = [
+            (
+                "samples/world-4011/a.rs",
+                include_str!("../../../samples/world-4011/a.rs"),
+            ),
+            (
+                "samples/world-4011/b.rs",
+                include_str!("../../../samples/world-4011/b.rs"),
+            ),
+            (
+                "samples/world-4011/c.rs",
+                include_str!("../../../samples/world-4011/c.rs"),
+            ),
+        ];
+        for (path, src) in files {
+            let parsed = parse_source(path, src, Language::Rust).unwrap();
+            cache.upsert_parse_with_ident_source(&parsed, src).unwrap();
+        }
+        cache.resolve_cross_file_edges().unwrap();
+    }
+
+    fn install_stub_world(world_id: &str) {
+        let root = workspace_root();
+        world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(
+                world_id.to_string(),
+                WorldState {
+                    world_id: world_id.to_string(),
+                    continents: vec![],
+                    horizon: vec![],
+                    hub_bank: vec![],
+                    h_s: "test-4013-h-s".into(),
+                    candidate_stream_tokens: 0,
+                    workspace_root: root,
+                    active_context: QuestContext::Explore,
+                    homeostasis: HomeostasisState::new(90.0),
+                    pack_turn: None,
+                    pack_turn_stream_threshold: None,
+                    pack_turn_h_budget_keep: None,
+                    pack_turn_h_budget_phase2_this: None,
+                },
+            );
+    }
+
+    #[test]
+    fn world_4013_travel_a_rs_caller_to_b_rs_foo_extracted() {
+        use crate::allowlist::AUTONOMY_EDGE_TOOLS;
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"query_graph"));
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4013.db");
+        seed_world_4011_cache(&cache);
+        let world_id = format!("test-4013-extracted-{}", std::process::id());
+        install_stub_world(&world_id);
+        let reply = pack_context_travel(&travel_request(
+            &world_id,
+            &cache,
+            "samples/world-4011/a.rs::caller",
+            "samples/world-4011/b.rs::foo",
+            "fast",
+        ))
+        .expect("symbol travel");
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert_eq!(reply["mode"], "travel");
+        assert_eq!(reply["clamped"], false);
+        assert_eq!(reply["full_dest_dump"], false);
+        assert_eq!(reply["mcp_tools_new"], 0);
+        assert_eq!(reply["continuation_kind"], Value::Null);
+        let hops = reply["symbol_hops"].as_array().cloned().unwrap_or_default();
+        assert!(
+            hops.iter().any(|h| h["confidence"] == "EXTRACTED"),
+            "EXTRACTED hop a.rs::caller → b.rs::foo: {reply}"
+        );
+        assert!(
+            hops.iter().all(|h| h["confidence"] != "AMBIGUOUS"),
+            "AMBIGUOUS hop leaked: {hops:?}"
+        );
+        assert!(
+            hops.iter().any(|h| h["allows_surgery_bind"] == true),
+            "EXTRACTED must remain surgery-bindable: {hops:?}"
+        );
+        assert!(reply["token_budget"].as_u64().unwrap() <= 2000);
+        assert!(reply["from_symbol"]["node_id"].as_u64().unwrap() > 0);
+        assert!(!reply["from_symbol"]["hash"].as_str().unwrap().is_empty());
+        assert!(!reply["to_symbol"]["hash"].as_str().unwrap().is_empty());
+    }
+
+    #[test]
+    fn world_4013_travel_unique_n_inferred_after_land_never_surgery() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4013-inf.db");
+        seed_world_4011_cache(&cache);
+        let world_id = format!("test-4013-inferred-{}", std::process::id());
+        install_stub_world(&world_id);
+        let reply = pack_context_travel(&travel_request(
+            &world_id,
+            &cache,
+            "samples/world-4011/a.rs::bar",
+            "samples/world-4011/b.rs::unique_n",
+            "fast",
+        ))
+        .expect("inferred travel");
+        assert_eq!(reply["ok"], true, "{reply}");
+        let hops = reply["symbol_hops"].as_array().cloned().unwrap_or_default();
+        assert!(
+            hops.iter().any(|h| h["confidence"] == "INFERRED"),
+            "unique_n must hop INFERRED after land: {reply}"
+        );
+        assert!(
+            hops.iter()
+                .filter(|h| h["confidence"] == "INFERRED")
+                .all(|h| h["allows_surgery_bind"] == false),
+            "INFERRED must never bind surgery: {hops:?}"
+        );
+        assert!(hops.iter().all(|h| h["confidence"] != "AMBIGUOUS"));
+    }
+
+    #[test]
+    fn world_4013_collision_is_ambiguous_named_miss() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4013-amb.db");
+        seed_world_4011_cache(&cache);
+        let world_id = format!("test-4013-amb-{}", std::process::id());
+        install_stub_world(&world_id);
+        let reply = pack_context_travel(&travel_request(
+            &world_id,
+            &cache,
+            "samples/world-4011/a.rs::bar",
+            "collision",
+            "fast",
+        ))
+        .expect("ambiguous named_miss");
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert_eq!(reply["continuation_kind"], "named_miss");
+        assert_eq!(reply["ambiguous"], true);
+        assert_eq!(reply["refuse_code"], "not_found");
+        let hops = reply["symbol_hops"].as_array().cloned().unwrap_or_default();
+        assert!(hops.is_empty(), "AMBIGUOUS must not be a hop: {hops:?}");
+        assert_eq!(reply["full_dest_dump"], false);
+    }
+
+    #[test]
+    fn world_4013_missed_name_named_miss_comprehend_not_fake_path() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4013-miss.db");
+        seed_world_4011_cache(&cache);
+        let world_id = format!("test-4013-miss-{}", std::process::id());
+        install_stub_world(&world_id);
+        let reply = pack_context_travel(&travel_request(
+            &world_id,
+            &cache,
+            "samples/world-4011/a.rs::no_such_symbol",
+            "samples/world-4011/b.rs::foo",
+            "fast",
+        ))
+        .expect("named_miss");
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert_eq!(reply["not_found"], true);
+        assert_eq!(reply["match_count"], 0);
+        assert_eq!(reply["continuation_kind"], "named_miss");
+        assert_eq!(
+            reply["recovery_hint"]["next_call"]["arguments"]["mode"],
+            "comprehend"
+        );
+        let hops = reply["symbol_hops"].as_array().cloned().unwrap_or_default();
+        assert!(hops.is_empty(), "miss must not invent a path: {reply}");
+        let files = reply["files"].as_array().cloned().unwrap_or_default();
+        assert!(
+            files.iter().any(|f| f["mode"] == "comprehend"),
+            "named_miss must pack comprehend of the file: {reply}"
+        );
+    }
+
+    #[test]
+    fn world_4013_quest_symbol_seed_extracted_token_budget() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4013-quest.db");
+        seed_world_4011_cache(&cache);
+        let world_id = format!("test-4013-quest-{}", std::process::id());
+        install_stub_world(&world_id);
+        let mut req = land_request(&world_id, &cache);
+        req.mode = "quest".into();
+        req.context = Some("explore".into());
+        req.policy = Some("fast".into());
+        req.focus = vec!["samples/world-4011/a.rs::caller".into()];
+        let reply = pack_context_quest(&req).expect("quest");
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert_eq!(reply["clamped"], false);
+        assert!(reply["token_budget"].as_u64().is_some());
+        let hops = reply["symbol_hops"].as_array().cloned().unwrap_or_default();
+        assert!(
+            hops.iter().any(|h| h["confidence"] == "EXTRACTED"),
+            "quest seed should walk EXTRACTED: {reply}"
+        );
+        assert!(hops.iter().all(|h| h["confidence"] != "AMBIGUOUS"));
+        assert_eq!(reply["mcp_tools_new"], Value::Null);
     }
 
     /// LIVE-0011: roam with no focus/path/paths → structured refuse (not -32000).
