@@ -58,5 +58,23 @@
     "kernel_4203_autonomy_edge_list_byte_stable": "ok",
     "catalog_size_within_bound": "|P|<=32 unchanged"
   },
+  "local_ci": {
+    "fmt": "ok",
+    "clippy_workspace_D_warnings": "ok",
+    "cargo_test_workspace": "ok",
+    "kernel_4203_public_edge": "ok 5 passed; nm mutator symbol count == 0",
+    "catalog_size_within_bound": "ok",
+    "focused_4014_3305": "ok 8 passed",
+    "differential_sast": {
+      "base": "681af487ce60c3f6a568d37e16117d2844649039",
+      "head": "9513537c28ac3c8ef057e3a71bbca910a53bfc56",
+      "files": [
+        "crates/symbotree-daemon/src/mcp.rs",
+        "crates/symbotree-daemon/src/world.rs"
+      ],
+      "finding_count": 0,
+      "blocking": 0
+    }
+  },
   "vendor_graphify_ecc": false
 }
