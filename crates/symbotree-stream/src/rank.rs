@@ -1525,8 +1525,10 @@ int main() {
             graph.edge_count() >= 1,
             "StructuralGraph must include the cross-file EXTRACTED edge"
         );
-        let outs = graph.nodes().iter().any(|&id| id == extracted.from_node_id);
-        assert!(outs, "caller node missing from StructuralGraph");
+        assert!(
+            graph.nodes().contains(&extracted.from_node_id),
+            "caller node missing from StructuralGraph"
+        );
         assert!(
             graph.nodes().contains(&extracted.to_node_id),
             "callee node from b.rs must be in A's StructuralGraph"

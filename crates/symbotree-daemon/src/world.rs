@@ -4305,14 +4305,16 @@ fn attach_symbol_quest_seed(
         .chain(req.focus.iter())
         .find(|s| raw_looks_like_symbol(s))
         .cloned();
-    let Some(raw) = seed_raw else {
+    // Avoid naming the binding `raw`: `&raw` is a Rust 2024 raw-borrow form and
+    // tree-sitter-rust emits an ERROR node on `&raw` (BOOTSTRAP-701 host_parse).
+    let Some(seed) = seed_raw else {
         return;
     };
     let token_budget = symbol_token_budget(req, reply_cap);
     if let Some(obj) = payload.as_object_mut() {
         obj.insert("token_budget".into(), json!(token_budget));
     }
-    let Ok(resolved) = resolve_one_symbol(&raw, req.cache.as_deref()) else {
+    let Ok(resolved) = resolve_one_symbol(&seed, req.cache.as_deref()) else {
         return;
     };
     match resolved {
@@ -4326,7 +4328,7 @@ fn attach_symbol_quest_seed(
                 req,
                 "quest",
                 payload["world_id"].as_str().unwrap_or(""),
-                &raw,
+                &seed,
                 path.as_deref(),
                 &name,
                 match_count,
