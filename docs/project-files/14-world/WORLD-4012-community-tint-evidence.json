@@ -20,7 +20,8 @@
       "crates/symbotree-stream/src/rank.rs",
       "crates/symbotree-decoder/src/symbodoc/conflict.rs",
       "crates/symbotree-cache/src/lib.rs",
-      "crates/symbotree-daemon/src/mcp.rs"
+      "crates/symbotree-daemon/src/mcp.rs",
+      "crates/symbotree-daemon/src/community.rs"
     ]
   },
   "behavior": {
@@ -58,24 +59,26 @@
   "local_ci": {
     "fmt": "ok",
     "clippy_workspace_D_warnings": "ok",
-    "cargo_test_workspace": "ok (daemon lib 593 passed; CARGO_TEST_EXIT=0)",
+    "cargo_test_workspace": "ok (HEAD a12b6d8; daemon lib 593 passed; CARGO_TEST_EXIT=0)",
     "kernel_4203_public_edge": "ok 5 passed; nm mutator symbol count == 0",
     "catalog_size_within_bound": "ok",
-    "py_unit": "ok 742 passed, 3 skipped, 19 deselected",
+    "py_unit": "ok 745 passed, 19 deselected",
     "bootstrap": "ok second_bootstrap_seconds=0",
-    "focused_4012_kpi_4014": "ok 16 passed",
+    "focused_4012_kpi_4014": "ok on workspace run",
     "differential_sast": {
       "base": "3d99a6474fd2f9325d4ccb6e271bf3e512bddb9e",
-      "head": "f064dddb724bd2862d4e4dd94f8f1cd6e08d71b7",
+      "head": "a12b6d894dbb254d0706bf402da9483dfc3029d4",
       "files": [
         "crates/symbotree-cache/src/lib.rs",
         "crates/symbotree-daemon/src/community.rs",
         "crates/symbotree-daemon/src/lib.rs",
         "crates/symbotree-daemon/src/mcp.rs",
+        "crates/symbotree-daemon/src/platform.rs",
         "crates/symbotree-daemon/src/world.rs"
       ],
       "finding_count": 0,
-      "blocking": 0
+      "blocking": 0,
+      "failed": 0
     }
   },
   "vendor_graphify_ecc": false
