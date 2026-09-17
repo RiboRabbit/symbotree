@@ -686,6 +686,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 WORLD-3303 adds `travel` (Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs) and `probe` (k-hop corridor around a travel path; default k=1) with policy fast|safe|hunt. \
                 WORLD-3304 adds `quest` (contextual σ tint under explore|security|heal|latency) plus κ/Φ/α on land/roam/travel/probe loci. \
                 WORLD-3305 adds `evolve` (CACHE structural Δ → Pack → Merge → Evict_B → Merkle H(S); patch only, never re-land). \
+                WORLD-4014 adds evolve `edge_delta` (EXTRACTED add/remove + optional INFERRED added, Evict_B-bounded; AMBIGUOUS counts-only; no new tool). \
                 COGARCH-3512 adds `merge` (same-tenant CRDT ⊔ of peer world horizons; cross-tenant refuse; Evict_B). \
                 COGARCH-3513 adds E6 sticky atlas envelope on `land` (host-affinity pin + continent blast-radius \
                 rehydrate via focus `sticky:<world_id>`; single-host PoC when E4 absent; cross-tenant refuse). \
@@ -749,7 +750,7 @@ AGENT-3708 schedules unseen-hub soak via focus token `soak_force_unseen` on roam
                             travel: hierarchical least-cost path on Cargo/bridge meta-graph (WORLD-3303); WORLD-4013 also binds path::name symbol endpoints via query_ast_node onto EXTRACTED/INFERRED edges (no new mode). \
                             probe: k-hop corridor around a travel path; never full dest dump (WORLD-3303). \
                             quest: scored atlas/horizon under context C with κ/Φ/α/σ (WORLD-3304). \
-                            evolve: CACHE structural Δ patch + Merkle H(S) ratchet; never full re-land (WORLD-3305). \
+                            evolve: CACHE structural Δ patch + Merkle H(S) ratchet; never full re-land (WORLD-3305). WORLD-4014 `edge_delta` extracted_added/inferred_added/extracted_removed (AMBIGUOUS counts-only; not a new mode). \
                             merge: COGARCH-3512 E3 same-tenant CRDT ⊔ of peer world horizons (G-Set×LWW); refuse cross-tenant; Evict_B. \
                             land sticky envelope (COGARCH-3513): focus sticky:<world_id> rehydrates same-tenant hubs under continent blast-radius on the sticky host (E4-absent = single-host PoC). land/roam/evolve e_infinity envelope (COGARCH-3514): cumulative Cov soak under B. land/roam/evolve plasticity envelope (COGARCH-3515): guarded online plasticity honesty (Cal gate; LOAD=0 / PLASTICITY=0 fail-closed). land/roam/evolve plasticity tint fields (COGARCH-3516): plastic overlay → ontology σ tint when gates pass (tint_applied; not a new mode).                             land/roam/evolve durable plastic fields (COGARCH-3517): optional hash-audited sigma-weights-plastic-v1.json persist/reload under Cal+pins; promote_ready=false until human authorize; never maturity overwrite; not a new mode). land/roam/evolve plastic sync fields (COGARCH-3518): E4-gated same-tenant multi-host sync of plastic adapter (shared_fs|lww; refuse cross-tenant; never maturity overwrite; not a new mode). land/roam/evolve remote plane_split plastic RPC fields (COGARCH-3519): plane_split_rpc / sync_rpc_ok / sync_bit_identical under SYNC_RPC+SYNC_PEER; hash-audited; never maturity overwrite; not a new mode). land/roam/evolve live session FS-RPC plastic stitch fields (COGARCH-3520): stitch_ticket / sync_transport=session_fs_rpc / sticky e4_fs_stitch honesty under WORKSPACE_SESSION+SYNC_RPC; hash-audited PathResolver; never maturity overwrite; not a new mode). land/roam/evolve element-wise float CRDT plastic merge fields (COGARCH-3521): crdt_ticket / sync_mode=crdt_ew / crdt_applied / crdt_rule=lww_per_coord / crdt_coords_merged / crdt_clip_ok under SYMBOTREE_PLASTIC_CRDT; same-tenant; clip-bounded; never maturity overwrite; not a new mode). land/roam/evolve offline maturity retrain honesty fields (COGARCH-3522): retrain_ticket; hash-rotated calibrated pin; plastic prior_hash migrate-or-refuse; never silent maturity mutation outside audited rotation; not a new mode).",
                         "default": "comprehend"
@@ -932,6 +933,7 @@ mod tests {
         assert!(tool.description.contains("probe"));
         assert!(tool.description.contains("quest"));
         assert!(tool.description.contains("evolve"));
+        assert!(tool.description.contains("edge_delta"));
         assert!(tool.description.contains("merge") || tool.description.contains("COGARCH-3512"));
         assert!(tool.description.contains("sticky") || tool.description.contains("COGARCH-3513"));
         assert!(
