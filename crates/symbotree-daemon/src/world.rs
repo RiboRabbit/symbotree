@@ -23,7 +23,7 @@
 //! → Pack(Δ) → Merge into S → Evict_B → Merkle H(S)_{t+1}. Patch only — never
 //! a full continent re-land. σ/quest fields stay passive on evolve loci.
 //! WORLD-4014 adds `edge_delta` on that same evolve reply (EXTRACTED add/remove
-//! + optional INFERRED added after land; AMBIGUOUS counts-only; Evict_B hop
+//! and optional INFERRED added after land; AMBIGUOUS counts-only; Evict_B hop
 //! cap). Not a new MCP tool or pack_context mode.
 //! WORLD-4003 adds quotient-hot engram replay as an extra Δ source on evolve
 //! (Λ_hot on E2 m=8; Evict_B so ||S||_c+||Λ_hot||_c≤B; never_reland).
@@ -9451,10 +9451,10 @@ mod tests {
         assert!(
             inferred_added.iter().all(|h| {
                 h["confidence"] == "INFERRED"
-                    && h.get("allows_surgery_bind")
+                    && !h
+                        .get("allows_surgery_bind")
                         .and_then(|v| v.as_bool())
                         .unwrap_or(false)
-                        == false
             }),
             "INFERRED added must never be a surgery bind: {inferred_added:?}"
         );
@@ -9531,10 +9531,10 @@ mod tests {
                 h["confidence"] == "INFERRED"
                     && h["from_path"].as_str() == Some(a_path.as_str())
                     && h["to_path"].as_str() == Some(b_path.as_str())
-                    && h.get("allows_surgery_bind")
+                    && !h
+                        .get("allows_surgery_bind")
                         .and_then(|v| v.as_bool())
                         .unwrap_or(false)
-                        == false
             }),
             "INFERRED unique_n added after land, never surgery: {delta}"
         );
