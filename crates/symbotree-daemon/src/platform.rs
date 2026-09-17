@@ -869,18 +869,47 @@ pub(crate) fn pack_file_at_threshold(
         }
     }
     let _ = take_last_omitted_kind_counts();
-    let ranked = serialize_ranked_cached(
-        cache,
-        path,
-        Some(source_for_names),
-        StreamOptions::default(),
-        RankOptions {
-            threshold_percentile: Some(threshold),
-            tolerance: STREAM_RANK_ORDER_TOLERANCE,
-            ..RankOptions::default()
-        },
-    )
-    .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let rank_options = RankOptions {
+        threshold_percentile: Some(threshold),
+        tolerance: STREAM_RANK_ORDER_TOLERANCE,
+        ..RankOptions::default()
+    };
+    // WORLD-4012: land pack_hub uses session `world-stream-ingest` and must not
+    // ingest persisted EXTRACTED hops into STREAM (warm-land hub_stream_cov).
+    let ingest_asg = session != "world-stream-ingest";
+    let ranked = if ingest_asg {
+        serialize_ranked_cached(
+            cache,
+            path,
+            Some(source_for_names),
+            StreamOptions::default(),
+            rank_options,
+        )
+        .map_err(|err| PlatformError::msg(err.to_string()))?
+    } else {
+        // WORLD-4012 land pack_hub: freeze STREAM against persisted EXTRACTED hops.
+        let root_id = cache
+            .root_node_id(path)
+            .map_err(|err| PlatformError::msg(err.to_string()))?
+            .ok_or_else(|| PlatformError::msg(format!("missing cached AST for {path}")))?;
+        let root = cache
+            .subtree_as_ast(path, root_id)
+            .map_err(|err| PlatformError::msg(err.to_string()))?
+            .ok_or_else(|| PlatformError::msg(format!("missing cached AST for {path}")))?;
+        let language = cache
+            .file_language(path)
+            .map_err(|err| PlatformError::msg(err.to_string()))?
+            .unwrap_or(symbotree_core::Language::Unknown);
+        serialize_ranked_ast(
+            &root,
+            path,
+            language,
+            Some(source_for_names),
+            StreamOptions::default(),
+            rank_options,
+            &[],
+        )
+    };
     let omitted_kind_counts = take_last_omitted_kind_counts().unwrap_or_default();
 
     let context_loss =

@@ -29,7 +29,7 @@
     "weak_cut": "h>=0.5 stays one community with cohesion=1-h; n<2 or no edges omits community_id",
     "god_degree": "ASG endpoint degree after in-tree BUILTIN_NOISE_LABELS (Mock/str/Path/Any/...); zeros omitted; AMBIGUOUS never identity",
     "quest": "continent σ primary; community cohesion / god_degree_in_community tie-break only; continents stay crate paths",
-    "land_no_resolve_cross_file": "pack_context_land does not persist EXTRACTED hops; RankOptions.include_asg_edges would inflate the next pack_hub",
+    "land_resolve_after_pack": "pack_hub serializes with empty ASG so STREAM is frozen; land then resolve_cross_file_edges for community tint; warm-land hub_stream_cov holds",
     "stamp_after_evict_b": true,
     "h_s": "merkle of horizon path/tokens/body; tint does not ratchet",
     "second_land": "schema_emitted=false; community_id stable by path",

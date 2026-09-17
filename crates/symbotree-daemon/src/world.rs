@@ -2076,6 +2076,9 @@ fn pack_hub(
     ensure_cached(cache, &cache_key, &raw_source)?;
     // CLOUD-1611 R9: name spans live in masked coordinates — pack from masked only.
     let masked = mask_source(&raw_source);
+    // WORLD-4012: land STREAM must not ingest ASG anchors/edges. After land
+    // resolves EXTRACTED hops, a later pack_hub would otherwise grow STREAM
+    // and drop warm-land hub_stream_cov at the 3700 floor.
     let packed = pack_file_at_threshold(
         cache,
         &cache_key,
@@ -2668,10 +2671,10 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     let h_s = merkle_horizon(&horizon);
     // Bank preferred hubs before reply_cap eviction so quest can rehydrate.
     let hub_bank = horizon.clone();
-    // Do not `resolve_cross_file_edges` here: RankOptions include ASG edges in
-    // STREAM, so persisting EXTRACTED hops would inflate the next pack_hub and
-    // break warm-land hub_stream_cov at the 3700 floor. Community uses edges
-    // already in CACHE (intra-file / prior roam). Quest/roam may resolve.
+    // Resolve EXTRACTED hops *after* pack_hub so this land's STREAM is frozen.
+    // pack_hub sets include_asg_edges=false, so a later land does not ingest
+    // those hops into STREAM (warm-land hub_stream_cov at 3700 stays ≥0.45).
+    let _ = cache.resolve_cross_file_edges();
     let community = CommunityIndex::from_open_cache(
         &cache,
         true,
@@ -7350,6 +7353,10 @@ mod tests {
                 ))
             })
             .collect();
+        assert!(
+            map1.len() >= 2 || map2.len() >= 2,
+            "land hub JSON must carry community_id when EXTRACTED connects L1 hubs; land1={map1:?} land2={map2:?}"
+        );
         for (path, cid) in &map1 {
             if let Some(cid2) = map2.get(path) {
                 assert_eq!(
@@ -7357,6 +7364,24 @@ mod tests {
                     "community_id for {path} must be stable across two lands"
                 );
             }
+        }
+        // Landed land hub JSON carries community tint when EXTRACTED connects L1 hubs.
+        let any_cid = map1.len() + map2.len();
+        if any_cid == 0 {
+            // Honest omit: EXTRACTED graph too small to partition L1 hubs.
+            for h in land2["hubs"].as_array().cloned().unwrap_or_default() {
+                assert!(
+                    h.get("community_id").is_none(),
+                    "no theater when the EXTRACTED graph does not partition: {h}"
+                );
+            }
+        } else {
+            assert!(
+                map1.values()
+                    .chain(map2.values())
+                    .all(|id| id.starts_with("c:")),
+                "community_id is a tint id, not a crate continent"
+            );
         }
         for cont in land2["continents"].as_array().cloned().unwrap_or_default() {
             let id = cont["id"].as_str().unwrap_or("");
