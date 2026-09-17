@@ -307,6 +307,9 @@ impl StructuralGraph {
 
         if options.include_asg_edges {
             for edge in asg_edges {
+                if !edge.is_traversable(true) {
+                    continue;
+                }
                 if edge.from_path == path {
                     graph.add_edge(edge.from_node_id, edge.to_node_id);
                 }
@@ -1484,6 +1487,56 @@ int main() {
         assert!(ranked_path_needs_asg(&stream_on, &rank_off));
         assert!(ranked_path_needs_asg(&stream_off, &rank_on));
         assert!(!ranked_path_needs_asg(&stream_off, &rank_off));
+    }
+
+    #[test]
+    fn world_4011_structural_graph_gains_cross_file_extracted_edge() {
+        let a_src = include_str!("../../../samples/world-4011/a.rs");
+        let b_src = include_str!("../../../samples/world-4011/b.rs");
+        let c_src = include_str!("../../../samples/world-4011/c.rs");
+        let mut cache = AstCache::open_in_memory().unwrap();
+        for (path, src) in [
+            ("samples/world-4011/a.rs", a_src),
+            ("samples/world-4011/b.rs", b_src),
+            ("samples/world-4011/c.rs", c_src),
+        ] {
+            let parsed = parse_source(path, src, Language::Rust).unwrap();
+            cache.upsert_parse_with_ident_source(&parsed, src).unwrap();
+        }
+        cache.resolve_cross_file_edges().unwrap();
+        let asg = cache.asg_edges().unwrap();
+        let extracted = asg
+            .iter()
+            .find(|e| {
+                e.confidence == "EXTRACTED"
+                    && e.edge_type == "calls"
+                    && e.from_path.contains("a.rs")
+                    && e.to_path.contains("b.rs")
+            })
+            .expect("EXTRACTED cross-file calls edge");
+        let graph = StructuralGraph::from_cache(
+            &cache,
+            "samples/world-4011/a.rs",
+            Some(a_src),
+            &RankOptions::default(),
+        )
+        .unwrap();
+        assert!(
+            graph.edge_count() >= 1,
+            "StructuralGraph must include the cross-file EXTRACTED edge"
+        );
+        let outs = graph.nodes().iter().any(|&id| id == extracted.from_node_id);
+        assert!(outs, "caller node missing from StructuralGraph");
+        assert!(
+            graph.nodes().contains(&extracted.to_node_id),
+            "callee node from b.rs must be in A's StructuralGraph"
+        );
+        assert!(
+            asg.iter()
+                .filter(|e| e.confidence == "AMBIGUOUS")
+                .all(|e| !e.is_traversable(true)),
+            "AMBIGUOUS must not enter the graph as a hop"
+        );
     }
 
     /// CTXPACK-2201: ranked cache path shares one materialized root with

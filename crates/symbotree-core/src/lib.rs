@@ -9,7 +9,9 @@ pub mod residual;
 pub mod telemetry;
 pub mod vault;
 
-pub use asg::{AsgEdge, AsgEdgeType, AsgEndpoint, AsgMapping, AsgSymbol, LspSymbolKind};
+pub use asg::{
+    AsgEdge, AsgEdgeType, AsgEndpoint, AsgMapping, AsgSymbol, EdgeConfidence, LspSymbolKind,
+};
 pub use hash::{
     content_hash, content_hash_of, is_formatting_only_kind, leaf_text, rehash_node, rehash_subtree,
     structural_hash, structural_hash_of,

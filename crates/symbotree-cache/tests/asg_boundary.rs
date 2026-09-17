@@ -106,3 +106,72 @@ fn asg_edges_cleared_on_replace_and_survive_unrelated_ast_child_queries() {
     // Tree edges untouched.
     assert!(!cache.edges("samples/asg/handler.go").unwrap().is_empty());
 }
+
+#[test]
+fn world_4011_cross_file_extracted_inferred_ambiguous() {
+    let a_src = include_str!("../../../samples/world-4011/a.rs");
+    let b_src = include_str!("../../../samples/world-4011/b.rs");
+    let c_src = include_str!("../../../samples/world-4011/c.rs");
+    let files = [
+        ("samples/world-4011/a.rs", a_src),
+        ("samples/world-4011/b.rs", b_src),
+        ("samples/world-4011/c.rs", c_src),
+    ];
+    let mut cache = AstCache::open_in_memory().unwrap();
+    for (path, src) in files {
+        let parsed = parse_source_with(path, src, Language::Rust, MaskPolicy::disabled()).unwrap();
+        cache.upsert_parse_with_ident_source(&parsed, src).unwrap();
+    }
+    let honesty = cache.resolve_cross_file_edges().unwrap();
+    assert!(
+        honesty.extracted_n >= 1,
+        "explicit use crate::b::foo must EXTRACT: {honesty:?}"
+    );
+    assert!(
+        honesty.inferred_n >= 1,
+        "unique_n name-only hit must INFER: {honesty:?}"
+    );
+    assert!(
+        honesty.ambiguous_n >= 1,
+        "collision() with two decls must be AMBIGUOUS: {honesty:?}"
+    );
+
+    let asg = cache.asg_edges().unwrap();
+    let extracted: Vec<_> = asg
+        .iter()
+        .filter(|e| e.confidence == "EXTRACTED" && e.from_path.contains("a.rs"))
+        .collect();
+    assert!(
+        extracted
+            .iter()
+            .any(|e| { e.edge_type == AsgEdgeType::Calls.as_str() && e.to_path.contains("b.rs") }),
+        "EXTRACTED calls a→b missing: {asg:?}"
+    );
+    assert!(
+        extracted.iter().any(|e| e.allows_surgery_bind()),
+        "EXTRACTED must allow surgery bind"
+    );
+
+    let inferred: Vec<_> = asg.iter().filter(|e| e.confidence == "INFERRED").collect();
+    assert!(
+        inferred.iter().any(|e| e.to_path.contains("b.rs")),
+        "INFERRED unique_n → b.rs missing: {asg:?}"
+    );
+    assert!(
+        inferred.iter().all(|e| !e.allows_surgery_bind()),
+        "INFERRED must never be a surgery address: {inferred:?}"
+    );
+
+    let ambiguous: Vec<_> = asg.iter().filter(|e| e.confidence == "AMBIGUOUS").collect();
+    assert!(!ambiguous.is_empty(), "AMBIGUOUS stub missing: {asg:?}");
+    assert!(
+        ambiguous.iter().all(|e| !e.allows_surgery_bind()),
+        "AMBIGUOUS must never be a surgery address"
+    );
+    assert!(
+        ambiguous.iter().all(|e| !e.is_traversable(true)),
+        "AMBIGUOUS must never be a traversable hop"
+    );
+
+    cache.validate_schema().unwrap();
+}
