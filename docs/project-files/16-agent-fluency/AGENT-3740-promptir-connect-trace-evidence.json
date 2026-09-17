@@ -4,8 +4,9 @@
   "research": "WORLD-4010 §3.4",
   "product": "Fluency",
   "status": "implemented",
-  "measured_at": "2026-09-17T12:00:00Z",
+  "measured_at": "2026-09-17T12:18:35Z",
   "branch": "cursor/agent-3740-promptir-connect-trace-dffa",
+  "tip_sha": "25d8d5a139f5780009bdfe195265c2a8f4a67cc7",
   "claim": "PromptIR signals.graph_path on two names + connect/trace/between compiles on the existing world_navigate rail to query_ast_node ×2 then pack_context mode=travel (WORLD-4013 EXTRACTED hops). No 33rd playbook; |P|≤32; mcp_tools_new=0; no grep; land_emitted=false. Unresolved / N>1 names named_miss-comprehend the file. Does not steal Job A / Mut / Ponytail / Council / single-name Read / loc search-for / continent navigate. AGENT-3721 existing golden rows omit graph_path (skip_serializing_if false). Maturity pin unchanged. AUTONOMY_EDGE_TOOLS still has no god_nodes.",
   "assumptions": {
     "j_model": "J=1*T+50*S+200*E",
@@ -26,7 +27,8 @@
       "travel_to": "bar",
       "world_id_omitted": true,
       "land_emitted": false,
-      "grep_absent": true
+      "grep_absent": true,
+      "mcp_tools_new": 0
     },
     "trace": {
       "goal": "trace foo to bar",
@@ -39,9 +41,14 @@
       "to": "b.rs::foo",
       "land_emitted": false
     },
+    "continuation": {
+      "after_query1": "advance query_ast_node name=bar",
+      "after_query2": "advance pack_context mode=travel from=foo to=bar"
+    },
     "named_miss": {
       "continuation_kind": "named_miss",
       "mode": "comprehend",
+      "path": "samples/world-4011/c.rs",
       "inferred_hop_absent": true
     },
     "non_steal": {
@@ -57,15 +64,24 @@
     "mcp_tools_new": 0,
     "catalog_size_within_bound": true,
     "autonomy_edge_god_nodes": false,
-    "maturity_pin_unchanged": true
+    "maturity_pin_unchanged": true,
+    "prompt_ir_golden_rows": 36,
+    "existing_3721_graph_path_keys": 0,
+    "sidecar_golden_rows": 3
   },
   "tests": {
-    "rust_fluency_3740": "pending local CI",
-    "rust_fluency_3721_golden": "pending local CI",
-    "python_mission_compiler": "pending local CI",
-    "clippy": "pending local CI",
-    "kernel_4203": "pending local CI",
-    "sast": "pending local CI"
+    "rust_fluency_3740": "5 passed (query_then_travel, does_not_steal, continuation_binds_travel, named_miss, sidecar_golden)",
+    "rust_fluency_3721_golden": "ok (36 rows; existing 33 omit graph_path)",
+    "rust_catalog_size_within_bound": "ok",
+    "rust_world_4013": "ok (travel EXTRACTED A→B; collision named_miss)",
+    "python_mission_compiler": "747 passed, 3 skipped, 19 deselected",
+    "ruff": "All checks passed",
+    "clippy_workspace_D_warnings": "ok",
+    "cargo_fmt_check": "ok",
+    "cargo_test_workspace": "ok",
+    "kernel_4203": "5 passed; nm mutator symbol count == 0",
+    "differential_sast": "finding_count=0 blocking=0 (mcp.rs, mission_compiler.rs, mission_compiler.py, test_mission_compiler.py)",
+    "bootstrap": "idempotent second_bootstrap_seconds=0"
   },
   "non_goals": [
     "33rd playbook",
