@@ -307,6 +307,8 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4010-agent-prompt-pack.md` | `WORLD-4010` | Copy-paste next-agent prompt; implements WORLD-4011 only |
 | `WORLD-4011-cross-file-edge-honesty.md` | `WORLD-4011` | Charter: CACHE-201 second-pass EXTRACTED/INFERRED/AMBIGUOUS edges; no new MCP tool |
 | `WORLD-4011-cross-file-edge-honesty-evidence.json` | `WORLD-4011` | Schema v9 migrate; fixture counts; roam/quest/travel honesty; mcp_tools_new=0 |
+| `WORLD-4013-symbol-travel.md` | `WORLD-4013` | Quest/travel bind path::name via query_ast_node; named_miss on 0/N>1; no new MCP tool |
+| `WORLD-4013-symbol-travel-evidence.json` | `WORLD-4013` | EXTRACTED caller→foo; INFERRED unique_n; AMBIGUOUS/miss named_miss; mcp_tools_new=0 |
 | `WORLD-4000-final-live-envelope-notes.md` | `WORLD-4000` Final | Pass D live envelope; `gate_pass=true`; optional B5/B7 quarantined |
 | `WORLD-4000-final-live-envelope-evidence.json` | `WORLD-4000` Final | Land/roam/lease-apply/evolve; quiet evolve stays fixture_only |
 
