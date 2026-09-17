@@ -1,0 +1,58 @@
+{
+  "ticket": "WORLD-4012",
+  "kind": "implementation",
+  "date": "2026-09-17",
+  "mcp_tools_new": 0,
+  "new_pack_context_mode": false,
+  "autonomy_edge_tools_byte_stable": true,
+  "autonomy_edge_tools_len": 8,
+  "god_nodes_tool": false,
+  "get_community_tool": false,
+  "maturity_sha256_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+  "fluency": {
+    "playbook_id": "ponytail_implement",
+    "j_hat": 240.0,
+    "select_complexity": "O(|P|), |P|<=32",
+    "land_emitted": false,
+    "execute_ast_surgery_first": false,
+    "reuse_files": [
+      "crates/symbotree-daemon/src/world.rs",
+      "crates/symbotree-stream/src/rank.rs",
+      "crates/symbotree-decoder/src/symbodoc/conflict.rs",
+      "crates/symbotree-cache/src/lib.rs",
+      "crates/symbotree-daemon/src/mcp.rs"
+    ]
+  },
+  "behavior": {
+    "partition": "file-collapsed StructuralGraph of CACHE-201 + WORLD-4011 EXTRACTED (INFERRED after land); Cheeger/Lanczos sweep shape copied into community.rs; SYMBODOC-3807 docs/claim Cheeger stays default OFF",
+    "seed": 42,
+    "weak_cut": "h>=0.5 stays one community with cohesion=1-h; n<2 or no edges omits community_id",
+    "god_degree": "ASG endpoint degree after in-tree BUILTIN_NOISE_LABELS (Mock/str/Path/Any/...); AMBIGUOUS never identity",
+    "quest": "continent σ primary; community cohesion / god_degree_in_community tie-break only; continents stay crate paths",
+    "h_s": "merkle of horizon path/tokens/body; tint does not ratchet",
+    "second_land": "schema_emitted=false; community_id stable by path",
+    "pagerank_keep_set": false,
+    "vendor_graphify_ecc": false,
+    "new_mcp_tool": false
+  },
+  "tests": {
+    "community::empty_graph_omits_community_theater": "pending",
+    "community::extracted_pair_is_honest_and_deterministic": "pending",
+    "community::builtin_mock_does_not_win_god_degree": "pending",
+    "world_4012_single_file_no_community_theater_h_s_unchanged": "pending",
+    "world_4012_extracted_ab_share_or_split_c_not_god": "pending",
+    "world_4012_quest_tie_break_uses_god_degree_in_community": "pending",
+    "world_4012_land_then_land_community_stable_schema_once": "pending",
+    "kernel_4203_autonomy_edge_list_byte_stable": "pending",
+    "catalog_size_within_bound": "|P|<=32 unchanged"
+  },
+  "local_ci": {
+    "fmt": "pending",
+    "clippy_workspace_D_warnings": "pending",
+    "cargo_test_workspace": "pending",
+    "kernel_4203_public_edge": "pending",
+    "py_unit": "pending",
+    "bootstrap": "pending",
+    "differential_sast": "pending"
+  }
+}

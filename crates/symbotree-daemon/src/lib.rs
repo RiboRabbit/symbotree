@@ -58,6 +58,7 @@ pub mod agent_tool_paths;
 pub mod allowlist;
 pub mod auth;
 pub mod bref_fleet_gate;
+pub mod community;
 pub mod delivery;
 pub mod e3_crdt;
 pub mod e6_sticky;

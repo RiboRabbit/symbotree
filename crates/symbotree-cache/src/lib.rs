@@ -806,6 +806,23 @@ impl AstCache {
         Ok(row)
     }
 
+    /// STREAM label for a cached node, if the ident index stored one.
+    ///
+    /// WORLD-4012 god-degree uses this as the deny-list key. Missing ident is
+    /// not treated as builtin noise.
+    pub fn ident_of_node(&self, path: &str, node_id: u64) -> Result<Option<String>> {
+        let ident = self
+            .conn
+            .query_row(
+                "SELECT ident FROM nodes INDEXED BY idx_nodes_path_node_id
+                 WHERE path = ?1 AND node_id = ?2",
+                params![path, node_id as i64],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()?;
+        Ok(ident.flatten().filter(|s| !s.is_empty()))
+    }
+
     /// Resolve the first cached node for `hash` on `path`, if any.
     pub fn node_by_hash(&self, path: &str, hash: &NodeHash) -> Result<Option<CachedNode>> {
         Ok(self.nodes_by_hash(path, hash)?.into_iter().next())
