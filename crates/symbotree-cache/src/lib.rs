@@ -22,7 +22,9 @@
 //!   with a per-parent `ordinal` preserving child order) mirroring the same
 //!   parent/child relationships as `nodes.parent_node_id`, plus an
 //!   `edge_type` column (`ast_child` for tree edges; PARSER-104 ASG edges use
-//!   `ffi_call` / `imports` / `shared_memory`; QUANT-901 uses `translates_to`).
+//!   `ffi_call` / `imports` / `shared_memory`; QUANT-901 uses `translates_to`;
+//!   WORLD-4011 adds `calls` / `inherits` / `mixes_in` with
+//!   `EXTRACTED|INFERRED|AMBIGUOUS` `confidence`).
 //! - `translations` -- QUANT-901 Python→C++ provenance pairs
 //!   (`h_node_py` alongside `h_node_cpp`) for translated quant kernels.
 //! - `execution_modules` -- QUANT-902 Decoder-emitted native C++ module AST
@@ -101,6 +103,7 @@
 //! from the MVCC path. WAL + `busy_timeout` remain configured here as
 //! defence-in-depth for non-MVCC callers (CLI) that open the same file.
 
+pub mod cross_file;
 pub mod diff;
 pub mod mvcc;
 
@@ -110,10 +113,11 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 use symbotree_core::{
     content_hash, is_formatting_only_kind, structural_hash, AsgEdge, AsgEdgeType, AstNode,
-    Language, NodeHash, ParseResult, Redaction, MASK_PREFIX,
+    EdgeConfidence, Language, NodeHash, ParseResult, Redaction, MASK_PREFIX,
 };
 use tracing::{debug, info_span};
 
+pub use cross_file::{compact_cross_file_markers, resolve_cross_file_edges, EdgeHonesty};
 pub use diff::{
     diff_parse_results, diff_trees, CacheDiff, ChangeKind, ChangedSubtree, HashMode, HashedNode,
 };
@@ -243,10 +247,13 @@ impl Drop for LifecycleTiming {
 ///   rank ahead of `call_expression`. v7 caches that skipped re-parse still
 ///   miss catalog consts (e.g. `PLAYBOOKS`); opening a v7 file wipes file
 ///   rows so the next parse rebuilds the ident index.
+/// * v9 -- WORLD-4011 `edges.confidence` (`EXTRACTED|INFERRED|AMBIGUOUS`).
+///   Existing rows default EXTRACTED (explicit AST / PARSER-104 ASG). Files
+///   are **not** wiped — KERNEL-4201 one-parse-per-epoch still holds.
 ///
 /// CACHE-204 (MVCC) adds no schema columns: replicas and CAS live in the
 /// [`mvcc`] layer above this version.
-pub const SCHEMA_VERSION: i64 = 8;
+pub const SCHEMA_VERSION: i64 = 9;
 
 /// Busy timeout (milliseconds) SQLite waits on a lock before returning
 /// `SQLITE_BUSY`, giving concurrent readers/writers a chance to retry
@@ -312,6 +319,7 @@ CREATE TABLE IF NOT EXISTS edges (
     child_id INTEGER NOT NULL,
     ordinal INTEGER NOT NULL,
     edge_type TEXT NOT NULL DEFAULT 'ast_child',
+    confidence TEXT NOT NULL DEFAULT 'EXTRACTED',
     UNIQUE(parent_id, child_id, edge_type),
     FOREIGN KEY(path) REFERENCES files(path) ON DELETE CASCADE,
     FOREIGN KEY(parent_id) REFERENCES nodes(id) ON DELETE CASCADE,
@@ -425,6 +433,33 @@ fn migrate_ident_column(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// WORLD-4011: add `edges.confidence` to caches created before v9.
+/// Fail-closed: refuse unknown existing values; default EXTRACTED for new col.
+fn migrate_edge_confidence(conn: &Connection) -> Result<()> {
+    let mut stmt = conn.prepare("PRAGMA table_info(edges)")?;
+    let has_column = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<rusqlite::Result<Vec<_>>>()?
+        .iter()
+        .any(|name| name == "confidence");
+    if !has_column {
+        conn.execute_batch(
+            "ALTER TABLE edges ADD COLUMN confidence TEXT NOT NULL DEFAULT 'EXTRACTED'",
+        )
+        .context("WORLD-4011: adding edges.confidence")?;
+    }
+    let mut bad = conn.prepare(
+        "SELECT COUNT(*) FROM edges WHERE confidence NOT IN ('EXTRACTED', 'INFERRED', 'AMBIGUOUS')",
+    )?;
+    let n: i64 = bad.query_row([], |row| row.get(0))?;
+    if n > 0 {
+        anyhow::bail!(
+            "WORLD-4011 fail-closed: {n} edges.confidence values outside EXTRACTED|INFERRED|AMBIGUOUS"
+        );
+    }
+    Ok(())
+}
+
 fn recorded_schema_version(conn: &Connection) -> Result<Option<i64>> {
     let value: Option<String> = conn
         .query_row(
@@ -448,7 +483,7 @@ fn migrate_ident_decl_rank(conn: &Connection) -> Result<()> {
 }
 
 pub struct AstCache {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl AstCache {
@@ -473,6 +508,8 @@ impl AstCache {
             .context("migrating symbotree-cache schema to v7 (OPT-query-ident)")?;
         migrate_ident_decl_rank(&conn)
             .context("migrating symbotree-cache schema to v8 (ident decl rank)")?;
+        migrate_edge_confidence(&conn)
+            .context("migrating symbotree-cache schema to v9 (WORLD-4011 edge confidence)")?;
         conn.execute(
             "INSERT INTO metadata (key, value) VALUES ('schema_version', ?1)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",
@@ -904,8 +941,8 @@ impl AstCache {
 
         {
             let mut insert = tx.prepare(
-                "INSERT INTO edges (path, parent_id, child_id, ordinal, edge_type)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT INTO edges (path, parent_id, child_id, ordinal, edge_type, confidence)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             )?;
             for edge in edges {
                 let edge_type = edge.edge_type.as_str();
@@ -943,7 +980,8 @@ impl AstCache {
                     parent_id,
                     child_id,
                     edge.ordinal,
-                    edge_type
+                    edge_type,
+                    EdgeConfidence::Extracted.as_str()
                 ])?;
             }
         }
@@ -963,9 +1001,10 @@ impl AstCache {
         let mut stmt = self.conn.prepare(
             r#"
             SELECT e.edge_type,
-                   p.path, p.node_id, pf.language,
-                   c.path, c.node_id, cf.language,
-                   e.ordinal
+                   p.path, p.node_id, pf.language, p.hash,
+                   c.path, c.node_id, cf.language, c.hash,
+                   e.ordinal,
+                   COALESCE(e.confidence, 'EXTRACTED')
             FROM edges e
             JOIN nodes p ON p.id = e.parent_id
             JOIN nodes c ON c.id = e.child_id
@@ -981,10 +1020,13 @@ impl AstCache {
                 from_path: row.get(1)?,
                 from_node_id: row.get::<_, i64>(2)? as u64,
                 from_language: language_from_cached(&row.get::<_, String>(3)?),
-                to_path: row.get(4)?,
-                to_node_id: row.get::<_, i64>(5)? as u64,
-                to_language: language_from_cached(&row.get::<_, String>(6)?),
-                ordinal: row.get(7)?,
+                from_hash: row.get(4)?,
+                to_path: row.get(5)?,
+                to_node_id: row.get::<_, i64>(6)? as u64,
+                to_language: language_from_cached(&row.get::<_, String>(7)?),
+                to_hash: row.get(8)?,
+                ordinal: row.get(9)?,
+                confidence: row.get(10)?,
             })
         })?;
         let mut out = Vec::new();
@@ -2010,17 +2052,45 @@ fn build_hashed_node(
     })
 }
 
-/// A directed PARSER-104 ASG edge as stored in the `edges` table.
+/// A directed PARSER-104 / WORLD-4011 ASG edge as stored in the `edges` table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CachedAsgEdge {
     pub edge_type: String,
     pub from_path: String,
     pub from_node_id: u64,
     pub from_language: Language,
+    /// Structural \(H_{node}\) of the from endpoint (identity, not a surgery wire).
+    pub from_hash: String,
     pub to_path: String,
     pub to_node_id: u64,
     pub to_language: Language,
+    /// Structural \(H_{node}\) of the to endpoint (identity, not a surgery wire).
+    pub to_hash: String,
     pub ordinal: i64,
+    /// `EXTRACTED` | `INFERRED` | `AMBIGUOUS`.
+    pub confidence: String,
+}
+
+impl CachedAsgEdge {
+    pub fn confidence_enum(&self) -> Option<EdgeConfidence> {
+        EdgeConfidence::parse(&self.confidence)
+    }
+
+    /// Surgery requires hash+node_id of an EXTRACTED/local node — never INFERRED/AMBIGUOUS.
+    pub fn allows_surgery_bind(&self) -> bool {
+        self.confidence_enum()
+            .map(EdgeConfidence::allows_surgery_bind)
+            .unwrap_or(false)
+    }
+
+    /// Traversable on quest/travel/roam: EXTRACTED always; INFERRED when landed.
+    pub fn is_traversable(&self, include_inferred: bool) -> bool {
+        match self.confidence_enum() {
+            Some(EdgeConfidence::Extracted) => true,
+            Some(EdgeConfidence::Inferred) => include_inferred,
+            _ => false,
+        }
+    }
 }
 
 /// QUANT-901 Python→C++ translation provenance pair stored in `translations`.
@@ -2310,7 +2380,7 @@ fn insert_node(
     Ok(())
 }
 
-const IDENT_DECL_KINDS: &[&str] = &[
+pub(crate) const IDENT_DECL_KINDS: &[&str] = &[
     "function_definition",
     "function_declaration",
     "function_item",
@@ -2334,8 +2404,9 @@ const IDENT_DECL_KINDS: &[&str] = &[
     "type_declaration",
     "object_declaration",
 ];
-const IDENT_CALL_KINDS: &[&str] = &["call_expression", "method_invocation"];
-const IDENT_LEAF_KINDS: &[&str] = &["identifier", "type_identifier", "name", "field_identifier"];
+pub(crate) const IDENT_CALL_KINDS: &[&str] = &["call_expression", "method_invocation"];
+pub(crate) const IDENT_LEAF_KINDS: &[&str] =
+    &["identifier", "type_identifier", "name", "field_identifier"];
 
 fn ident_admissible(name: &str) -> bool {
     if name.is_empty() || name.len() > 128 {
@@ -2789,6 +2860,79 @@ mod tests {
         let tree = cache.cached_tree("legacy.py").unwrap().unwrap();
         assert_eq!(tree.kind, "module");
         assert_eq!(tree.content_hash.0, "");
+    }
+
+    #[test]
+    fn opening_a_v8_database_adds_edge_confidence_without_wiping_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("legacy-v8.db");
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute_batch(
+                r#"
+                CREATE TABLE files (
+                    path TEXT PRIMARY KEY,
+                    language TEXT NOT NULL,
+                    source_hash TEXT NOT NULL,
+                    root_hash TEXT NOT NULL,
+                    content_root_hash TEXT NOT NULL DEFAULT '',
+                    node_count INTEGER NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+                CREATE TABLE nodes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    path TEXT NOT NULL,
+                    node_id INTEGER NOT NULL,
+                    parent_node_id INTEGER,
+                    kind TEXT NOT NULL,
+                    start_byte INTEGER NOT NULL,
+                    end_byte INTEGER NOT NULL,
+                    hash TEXT NOT NULL,
+                    content_hash TEXT NOT NULL DEFAULT '',
+                    named INTEGER NOT NULL,
+                    ident TEXT,
+                    FOREIGN KEY(path) REFERENCES files(path) ON DELETE CASCADE
+                );
+                CREATE TABLE edges (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    path TEXT NOT NULL,
+                    parent_id INTEGER NOT NULL,
+                    child_id INTEGER NOT NULL,
+                    ordinal INTEGER NOT NULL,
+                    edge_type TEXT NOT NULL DEFAULT 'ast_child'
+                );
+                CREATE TABLE metadata (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+                INSERT INTO files (path, language, source_hash, root_hash, node_count)
+                VALUES ('keep.rs', 'rust', 'src', 'root', 1);
+                INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, named)
+                VALUES ('keep.rs', 0, NULL, 'source_file', 0, 1, 'root', 1);
+                INSERT INTO metadata (key, value) VALUES ('schema_version', '8');
+                "#,
+            )
+            .unwrap();
+        }
+
+        let cache = AstCache::open(db_path.to_str().unwrap()).unwrap();
+        cache.validate_schema().unwrap();
+        assert_eq!(cache.schema_version().unwrap(), Some(SCHEMA_VERSION));
+        assert!(
+            cache.root_hash("keep.rs").unwrap().is_some(),
+            "v8→v9 must not wipe files (KERNEL-4201)"
+        );
+        let mut info = cache.conn.prepare("PRAGMA table_info(edges)").unwrap();
+        let cols: Vec<String> = info
+            .query_map([], |row| row.get::<_, String>(1))
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect();
+        assert!(
+            cols.iter().any(|c| c == "confidence"),
+            "edges.confidence missing after v9 migrate: {cols:?}"
+        );
     }
 
     #[test]

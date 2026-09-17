@@ -1,7 +1,7 @@
 # WORLD-4011 | Cross-file EXTRACTED / INFERRED / AMBIGUOUS edges
 
 **Type:** Implementation ticket  
-**Status:** Open (prompt pack shipped; code not started)  
+**Status:** Implemented (WORLD-4011). Cross-file EXTRACTED / INFERRED / AMBIGUOUS edges persist on CACHE-201 `edges.confidence`; roam/quest/travel emit `edge_honesty`.  
 **Epic:** WORLD-3300 / research WORLD-4010  
 **Depends on:** CACHE-201 `edges` table, PARSER-104 `CachedAsgEdge`, KERNEL-4201, WORLD-4010 research  
 **Agent prompt:** [`WORLD-4010-agent-prompt-pack.md`](./WORLD-4010-agent-prompt-pack.md)
@@ -46,13 +46,13 @@ Reply honesty (parallel to `context_loss`):
 
 ## 4. DoD
 
-- [ ] Confidence column (or equivalent fail-closed field) on persisted non-`ast_child` edges
-- [ ] Two-file fixture: A calls `B::foo` with an explicit `use` → EXTRACTED; name-only unique hit → INFERRED; duplicate `foo` → AMBIGUOUS
-- [ ] Landed quest/travel/roam reply includes `edge_honesty`
-- [ ] Surgery on an INFERRED endpoint refuses
-- [ ] `mcp_tools_new=0`; `AUTONOMY_EDGE_TOOLS` byte-stable; maturity pin untouched
-- [ ] Evidence JSON + README row
-- [ ] Catalog → WORLD-4013 (symbol travel) only after this DoD is green
+- [x] Confidence column (or equivalent fail-closed field) on persisted non-`ast_child` edges
+- [x] Two-file fixture: A calls `B::foo` with an explicit `use` → EXTRACTED; name-only unique hit → INFERRED; duplicate `foo` → AMBIGUOUS
+- [x] Landed quest/travel/roam reply includes `edge_honesty`
+- [x] Surgery on an INFERRED endpoint refuses
+- [x] `mcp_tools_new=0`; `AUTONOMY_EDGE_TOOLS` byte-stable; maturity pin untouched
+- [x] Evidence JSON + README row
+- [x] Catalog → WORLD-4013 (symbol travel) only after this DoD is green
 
 ## 5. Out of scope
 
@@ -60,4 +60,4 @@ Leiden/god-nodes (4012), symbol-endpoint PromptIR (4013+3740), evolve `edge_delt
 
 ## 6. Status
 
-**Open.** WORLD-4010 research + this charter + agent prompt pack. Implementation is the next agent’s job.
+**Implemented.** CACHE-201 `edges.confidence` (schema v9, fail-closed migrate). Second-pass resolver stamps EXTRACTED / INFERRED / AMBIGUOUS without a new MCP tool or pack_context mode. Landed roam/quest/travel replies carry `edge_honesty` + compact `op[calls]`/`op[imports]` (EXTRACTED default; INFERRED when `world_id` is set; AMBIGUOUS counts only). Surgery bind remains EXTRACTED/local `hash`+`node_id`.

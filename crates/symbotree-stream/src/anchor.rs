@@ -280,10 +280,13 @@ mod tests {
             from_path: "handler.go".into(),
             from_node_id: 10,
             from_language: Language::Go,
+            from_hash: String::new(),
             to_path: "memory.cpp".into(),
             to_node_id: 20,
             to_language: Language::Cpp,
+            to_hash: String::new(),
             ordinal: 0,
+            confidence: "EXTRACTED".into(),
         }];
         let go = SemanticAnchorSet::discover("handler.go", &[], &edges);
         let cpp = SemanticAnchorSet::discover("memory.cpp", &[], &edges);
