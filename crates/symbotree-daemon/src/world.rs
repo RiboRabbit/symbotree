@@ -22,6 +22,9 @@
 //! WORLD-3305 adds `mode=evolve`: CACHE structural Δ (changed subtree roots)
 //! → Pack(Δ) → Merge into S → Evict_B → Merkle H(S)_{t+1}. Patch only — never
 //! a full continent re-land. σ/quest fields stay passive on evolve loci.
+//! WORLD-4014 adds `edge_delta` on that same evolve reply (EXTRACTED add/remove
+//! + optional INFERRED added after land; AMBIGUOUS counts-only; Evict_B hop
+//! cap). Not a new MCP tool or pack_context mode.
 //! WORLD-4003 adds quotient-hot engram replay as an extra Δ source on evolve
 //! (Λ_hot on E2 m=8; Evict_B so ||S||_c+||Λ_hot||_c≤B; never_reland).
 //!
@@ -92,9 +95,9 @@ use std::collections::{BTreeSet, BinaryHeap, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use symbotree_cache::HashMode;
+use symbotree_cache::{CachedAsgEdge, HashMode};
 use symbotree_core::residual::{PackTurnResidual, ResidualState};
-use symbotree_core::{mask_source, Language, NodeHash};
+use symbotree_core::{mask_source, EdgeConfidence, Language, NodeHash};
 use symbotree_parser::parse_masked_source;
 use symbotree_stream::ApproxCl100kTokenizer;
 
@@ -545,6 +548,131 @@ fn attach_cross_file_edge_honesty(
     if let Some(obj) = payload.as_object_mut() {
         obj.insert("edge_honesty".into(), honesty.to_json());
         obj.insert("cross_file_edges".into(), markers);
+    }
+}
+
+/// WORLD-4014 evolve hop identity: paths + node_id + confidence (not ordinal).
+fn asg_edge_delta_key(e: &CachedAsgEdge) -> (String, u64, String, u64, String) {
+    (
+        e.from_path.clone(),
+        e.from_node_id,
+        e.to_path.clone(),
+        e.to_node_id,
+        e.confidence.clone(),
+    )
+}
+
+fn asg_edge_delta_hop(e: &CachedAsgEdge) -> Value {
+    json!({
+        "from_path": e.from_path,
+        "from_node_id": e.from_node_id,
+        "from_hash": e.from_hash,
+        "to_path": e.to_path,
+        "to_node_id": e.to_node_id,
+        "to_hash": e.to_hash,
+        "edge_type": e.edge_type,
+        "confidence": e.confidence,
+    })
+}
+
+fn edge_delta_object(
+    extracted_added: &[Value],
+    inferred_added: &[Value],
+    extracted_removed: &[Value],
+    extracted_added_n: usize,
+    inferred_added_n: usize,
+    extracted_removed_n: usize,
+    ambiguous_n: usize,
+) -> Value {
+    json!({
+        "extracted_added": extracted_added,
+        "inferred_added": inferred_added,
+        "extracted_removed": extracted_removed,
+        "extracted_added_n": extracted_added_n,
+        "inferred_added_n": inferred_added_n,
+        "extracted_removed_n": extracted_removed_n,
+        "ambiguous_n": ambiguous_n,
+    })
+}
+
+/// Diff ASG edges vs the pre-evolve snapshot. EXTRACTED hops may be cited as
+/// identity; INFERRED is honesty-only (never a surgery bind); AMBIGUOUS stays
+/// counts-only. Truncate under Evict_B / `CROSS_FILE_EDGE_EMIT_CAP`.
+fn build_evolve_edge_delta(
+    prior: &[CachedAsgEdge],
+    after: &[CachedAsgEdge],
+    include_inferred: bool,
+    token_budget: usize,
+) -> Value {
+    let prior_keys: HashSet<(String, u64, String, u64, String)> =
+        prior.iter().map(asg_edge_delta_key).collect();
+    let after_keys: HashSet<(String, u64, String, u64, String)> =
+        after.iter().map(asg_edge_delta_key).collect();
+
+    let mut extracted_added: Vec<Value> = Vec::new();
+    let mut inferred_added: Vec<Value> = Vec::new();
+    let mut extracted_removed: Vec<Value> = Vec::new();
+    let mut ambiguous_n = 0usize;
+
+    for e in after {
+        if prior_keys.contains(&asg_edge_delta_key(e)) {
+            continue;
+        }
+        match e.confidence_enum() {
+            Some(EdgeConfidence::Extracted) => extracted_added.push(asg_edge_delta_hop(e)),
+            Some(EdgeConfidence::Inferred) if include_inferred => {
+                inferred_added.push(asg_edge_delta_hop(e));
+            }
+            Some(EdgeConfidence::Ambiguous) => ambiguous_n += 1,
+            _ => {}
+        }
+    }
+    for e in prior {
+        if after_keys.contains(&asg_edge_delta_key(e)) {
+            continue;
+        }
+        if matches!(e.confidence_enum(), Some(EdgeConfidence::Extracted)) {
+            extracted_removed.push(asg_edge_delta_hop(e));
+        }
+    }
+
+    let extracted_added_n = extracted_added.len();
+    let inferred_added_n = inferred_added.len();
+    let extracted_removed_n = extracted_removed.len();
+
+    let mut hop_budget = CROSS_FILE_EDGE_EMIT_CAP;
+    extracted_added.truncate(extracted_added.len().min(hop_budget));
+    hop_budget = hop_budget.saturating_sub(extracted_added.len());
+    extracted_removed.truncate(extracted_removed.len().min(hop_budget));
+    hop_budget = hop_budget.saturating_sub(extracted_removed.len());
+    inferred_added.truncate(inferred_added.len().min(hop_budget));
+
+    loop {
+        let candidate = edge_delta_object(
+            &extracted_added,
+            &inferred_added,
+            &extracted_removed,
+            extracted_added_n,
+            inferred_added_n,
+            extracted_removed_n,
+            ambiguous_n,
+        );
+        if estimate_payload_tokens(&candidate) <= token_budget
+            || (extracted_added.is_empty()
+                && inferred_added.is_empty()
+                && extracted_removed.is_empty())
+        {
+            return candidate;
+        }
+        if !inferred_added.is_empty() {
+            inferred_added.pop();
+        } else if !extracted_removed.is_empty() {
+            extracted_removed.pop();
+        } else if !extracted_added.is_empty() {
+            extracted_added.pop();
+        } else {
+            return candidate;
+        }
     }
 }
 
@@ -5249,6 +5377,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
     drop(registry);
 
     let mut cache = open_cache(req.cache.as_deref())?;
+    let prior_edges = cache.asg_edges().unwrap_or_default();
     let prior_paths: HashSet<String> = horizon.iter().map(|h| h.path.clone()).collect();
     let mut patch_paths: Vec<String> = Vec::new();
     let mut changed_subtree_roots = 0usize;
@@ -5278,6 +5407,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             continue;
         }
         let masked = mask_source(&raw_source);
+        let ident_src = masked.text.clone();
         let parsed = parse_masked_source(path, masked, language)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
         let diff = cache
@@ -5300,7 +5430,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             changed_subtree_roots += 1;
             let (stream_tokens, body, h_node) =
                 pack_hub(&mut cache, &path_buf, threshold, &tokenizer)?;
-            let _ = cache.upsert_parse(&parsed);
+            let _ = cache.upsert_parse_with_ident_source(&parsed, &ident_src);
             let continent = continent_of_path(path);
             let masked_sig = is_masked_signal(path, &body);
             let onto = score_locus(path, &continent, stream_tokens, masked_sig, ctx);
@@ -5337,7 +5467,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
         let (stream_tokens, body, h_node) = pack_hub(&mut cache, &path_buf, threshold, &tokenizer)?;
         // Refresh cache baseline after packing so a no-op re-evolve is idempotent.
         cache
-            .upsert_parse(&parsed)
+            .upsert_parse_with_ident_source(&parsed, &ident_src)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
 
         let continent = continent_of_path(path);
@@ -5363,6 +5493,10 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
         }
         patch_paths.push(path.clone());
     }
+
+    let include_inferred = req.world_id.is_some();
+    let _ = cache.resolve_cross_file_edges();
+    let after_edges = cache.asg_edges().unwrap_or_default();
 
     // AGENT-3705: consume matched created_paths so re-evolve is null-delta /
     // never_reland (do not leave a permanent Added stamp).
@@ -5659,6 +5793,17 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
         let honesty = finalize_world_commit_write(&root, &world_id, prior, None);
         attach_world_commit(&mut payload, &honesty);
         attach_tip_lag_for_root(&mut payload, &root, honesty.tip_git_sha.as_deref());
+    }
+
+    // WORLD-4014: second field on the evolve reply. Bound hops by remaining
+    // Evict_B so path-patch `clamped=false` stays the common case.
+    let used = estimate_payload_tokens(&payload);
+    let edge_budget = reply_cap.saturating_sub(used);
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert(
+            "edge_delta".into(),
+            build_evolve_edge_delta(&prior_edges, &after_edges, include_inferred, edge_budget),
+        );
     }
     Ok(payload)
 }
@@ -9016,6 +9161,30 @@ mod tests {
         assert_eq!(empty["context_loss"], false);
         assert_eq!(empty["patch_tokens"].as_u64().unwrap(), 0);
         assert_eq!(empty["H(S)"].as_str().unwrap(), h_s);
+        assert_eq!(
+            empty["edge_delta"]["extracted_added"]
+                .as_array()
+                .unwrap()
+                .len(),
+            0
+        );
+        assert_eq!(
+            empty["edge_delta"]["inferred_added"]
+                .as_array()
+                .unwrap()
+                .len(),
+            0
+        );
+        assert_eq!(
+            empty["edge_delta"]["extracted_removed"]
+                .as_array()
+                .unwrap()
+                .len(),
+            0
+        );
+        assert_eq!(empty["edge_delta"]["extracted_added_n"], 0);
+        assert_eq!(empty["edge_delta"]["inferred_added_n"], 0);
+        assert_eq!(empty["edge_delta"]["extracted_removed_n"], 0);
 
         // Structural edit → non-empty Δ → H(S) changes.
         for (i, path) in focus.iter().enumerate() {
@@ -9042,6 +9211,14 @@ mod tests {
             .expect("evolve again");
         assert_eq!(again["patch_tokens"].as_u64().unwrap(), 0);
         assert_eq!(again["H(S)"].as_str().unwrap(), h_s2);
+        assert_eq!(
+            again["edge_delta"]["extracted_added"]
+                .as_array()
+                .unwrap()
+                .len(),
+            0
+        );
+        assert_eq!(again["edge_delta"]["extracted_removed_n"], 0);
     }
 
     #[test]
@@ -9105,6 +9282,294 @@ mod tests {
             "patch_tokens={patch_tokens} should be ≪ LAND*={land_tokens}"
         );
         assert_eq!(evolved["clamped"], false);
+        assert!(
+            evolved.get("edge_delta").is_some(),
+            "WORLD-4014 edge_delta on evolve"
+        );
+    }
+
+    fn write_4014_tree(dir: &Path, a_src: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let a = dir.join("a.rs");
+        let b = dir.join("b.rs");
+        let c = dir.join("c.rs");
+        fs::write(&a, a_src).unwrap();
+        fs::write(&b, include_str!("../../../samples/world-4011/b.rs")).unwrap();
+        fs::write(&c, include_str!("../../../samples/world-4011/c.rs")).unwrap();
+        (a, b, c)
+    }
+
+    fn seed_4014_cache(cache_path: &Path, files: &[(String, String)]) {
+        use symbotree_cache::AstCache;
+        use symbotree_parser::parse_source;
+        let mut cache = AstCache::open(cache_path.to_str().unwrap()).unwrap();
+        for (path, src) in files {
+            let parsed = parse_source(path, src, Language::Rust).unwrap();
+            cache.upsert_parse_with_ident_source(&parsed, src).unwrap();
+        }
+        cache.resolve_cross_file_edges().unwrap();
+    }
+
+    fn install_4014_horizon_world(world_id: &str, paths: &[String]) {
+        install_stub_world(world_id);
+        let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(state) = registry.get_mut(world_id) {
+            state.horizon = paths
+                .iter()
+                .map(|p| HorizonLocus {
+                    path: p.clone(),
+                    continent: "world-4014".into(),
+                    stream_tokens: 8,
+                    body: "func caller".into(),
+                    value: 1008.0,
+                    h_node: format!("h-{p}"),
+                })
+                .collect();
+            state.h_s = merkle_horizon(&state.horizon);
+        }
+    }
+
+    #[test]
+    fn world_4014_empty_delta_edge_delta_zeros_and_h_s_idempotent() {
+        use crate::allowlist::AUTONOMY_EDGE_TOOLS;
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"query_graph"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"graph_diff"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"get_pr_impact"));
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4014-empty.db");
+        let fixture_dir = tempdir().unwrap();
+        let a_src = include_str!("../../../samples/world-4011/a.rs");
+        let (a, b, c) = write_4014_tree(fixture_dir.path(), a_src);
+        let files = [
+            (a.to_string_lossy().into_owned(), a_src.to_string()),
+            (
+                b.to_string_lossy().into_owned(),
+                include_str!("../../../samples/world-4011/b.rs").to_string(),
+            ),
+            (
+                c.to_string_lossy().into_owned(),
+                include_str!("../../../samples/world-4011/c.rs").to_string(),
+            ),
+        ];
+        seed_4014_cache(&cache, &files);
+        let focus: Vec<String> = files.iter().map(|(p, _)| p.clone()).collect();
+        let world_id = format!("test-4014-empty-{}", std::process::id());
+        install_4014_horizon_world(&world_id, &focus);
+        let h_s = world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&world_id)
+            .unwrap()
+            .h_s
+            .clone();
+
+        let empty = pack_context_evolve(&evolve_request(&world_id, &cache, &h_s, focus))
+            .expect("evolve empty 4014");
+        assert_eq!(empty["mode"], "evolve");
+        assert_eq!(empty["clamped"], false);
+        assert_eq!(empty["H(S)"].as_str().unwrap(), h_s);
+        let delta = &empty["edge_delta"];
+        assert_eq!(delta["extracted_added"].as_array().unwrap().len(), 0);
+        assert_eq!(delta["inferred_added"].as_array().unwrap().len(), 0);
+        assert_eq!(delta["extracted_removed"].as_array().unwrap().len(), 0);
+        assert_eq!(delta["extracted_added_n"], 0);
+        assert_eq!(delta["inferred_added_n"], 0);
+        assert_eq!(delta["extracted_removed_n"], 0);
+        assert!(
+            delta["extracted_added"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|h| h["confidence"] != "AMBIGUOUS"),
+            "AMBIGUOUS must not appear in extracted_added"
+        );
+    }
+
+    #[test]
+    fn world_4014_extracted_add_remove_and_inferred_never_surgery() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4014-extract.db");
+        let fixture_dir = tempdir().unwrap();
+        let a_without_foo =
+            "pub fn caller() {}\n\npub fn bar() {\n    unique_n();\n    collision();\n}\n";
+        let (a, b, c) = write_4014_tree(fixture_dir.path(), a_without_foo);
+        let a_path = a.to_string_lossy().into_owned();
+        let b_path = b.to_string_lossy().into_owned();
+        let c_path = c.to_string_lossy().into_owned();
+        let files = [
+            (a_path.clone(), a_without_foo.to_string()),
+            (
+                b_path.clone(),
+                include_str!("../../../samples/world-4011/b.rs").to_string(),
+            ),
+            (
+                c_path.clone(),
+                include_str!("../../../samples/world-4011/c.rs").to_string(),
+            ),
+        ];
+        seed_4014_cache(&cache, &files);
+        let focus = vec![a_path.clone(), b_path.clone(), c_path.clone()];
+        let world_id = format!("test-4014-extract-{}", std::process::id());
+        install_4014_horizon_world(&world_id, &focus);
+        let h_s = world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&world_id)
+            .unwrap()
+            .h_s
+            .clone();
+
+        let a_with_foo = include_str!("../../../samples/world-4011/a.rs");
+        fs::write(&a, a_with_foo).unwrap();
+        let added = pack_context_evolve(&evolve_request(&world_id, &cache, &h_s, focus.clone()))
+            .expect("evolve add EXTRACTED");
+        assert_eq!(added["clamped"], false);
+        let extracted_added = added["edge_delta"]["extracted_added"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            extracted_added.iter().any(|h| {
+                h["confidence"] == "EXTRACTED"
+                    && h["from_path"].as_str() == Some(a_path.as_str())
+                    && h["to_path"].as_str() == Some(b_path.as_str())
+            }),
+            "EXTRACTED added a.rs→b.rs: {}",
+            added["edge_delta"]
+        );
+        assert!(
+            extracted_added
+                .iter()
+                .all(|h| h["confidence"] != "AMBIGUOUS"),
+            "AMBIGUOUS leaked into extracted_added: {extracted_added:?}"
+        );
+        let inferred_added = added["edge_delta"]["inferred_added"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            inferred_added.iter().all(|h| {
+                h["confidence"] == "INFERRED"
+                    && h.get("allows_surgery_bind")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false)
+                        == false
+            }),
+            "INFERRED added must never be a surgery bind: {inferred_added:?}"
+        );
+
+        let h_s2 = added["H(S)"].as_str().unwrap().to_string();
+        fs::write(&a, a_without_foo).unwrap();
+        let removed = pack_context_evolve(&evolve_request(&world_id, &cache, &h_s2, focus))
+            .expect("evolve remove");
+        let extracted_removed = removed["edge_delta"]["extracted_removed"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            extracted_removed.iter().any(|h| {
+                h["confidence"] == "EXTRACTED"
+                    && h["from_path"].as_str() == Some(a_path.as_str())
+                    && h["to_path"].as_str() == Some(b_path.as_str())
+            }),
+            "EXTRACTED removed a.rs→b.rs: {}",
+            removed["edge_delta"]
+        );
+        assert!(
+            extracted_removed
+                .iter()
+                .all(|h| h["confidence"] != "AMBIGUOUS"),
+            "AMBIGUOUS leaked into extracted_removed: {extracted_removed:?}"
+        );
+    }
+
+    #[test]
+    fn world_4014_inferred_added_after_land_ambiguous_omitted() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4014-inf.db");
+        let fixture_dir = tempdir().unwrap();
+        let a_without = "pub fn bar() {}\n";
+        let (a, b, c) = write_4014_tree(fixture_dir.path(), a_without);
+        let a_path = a.to_string_lossy().into_owned();
+        let b_path = b.to_string_lossy().into_owned();
+        let c_path = c.to_string_lossy().into_owned();
+        let files = [
+            (a_path.clone(), a_without.to_string()),
+            (
+                b_path.clone(),
+                include_str!("../../../samples/world-4011/b.rs").to_string(),
+            ),
+            (
+                c_path.clone(),
+                include_str!("../../../samples/world-4011/c.rs").to_string(),
+            ),
+        ];
+        seed_4014_cache(&cache, &files);
+        let focus = vec![a_path.clone(), b_path.clone(), c_path.clone()];
+        let world_id = format!("test-4014-inf-{}", std::process::id());
+        install_4014_horizon_world(&world_id, &focus);
+        let h_s = world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&world_id)
+            .unwrap()
+            .h_s
+            .clone();
+
+        fs::write(&a, "pub fn bar() {\n    unique_n();\n    collision();\n}\n").unwrap();
+        let evolved = pack_context_evolve(&evolve_request(&world_id, &cache, &h_s, focus))
+            .expect("evolve inferred");
+        assert_eq!(evolved["clamped"], false);
+        let delta = &evolved["edge_delta"];
+        let inferred = delta["inferred_added"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            inferred.iter().any(|h| {
+                h["confidence"] == "INFERRED"
+                    && h["from_path"].as_str() == Some(a_path.as_str())
+                    && h["to_path"].as_str() == Some(b_path.as_str())
+                    && h.get("allows_surgery_bind")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false)
+                        == false
+            }),
+            "INFERRED unique_n added after land, never surgery: {delta}"
+        );
+        let extracted_added = delta["extracted_added"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let extracted_removed = delta["extracted_removed"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            extracted_added
+                .iter()
+                .all(|h| h["confidence"] != "AMBIGUOUS"),
+            "AMBIGUOUS in extracted_added: {extracted_added:?}"
+        );
+        assert!(
+            extracted_removed
+                .iter()
+                .all(|h| h["confidence"] != "AMBIGUOUS"),
+            "AMBIGUOUS in extracted_removed: {extracted_removed:?}"
+        );
+        assert!(
+            inferred.iter().all(|h| h["confidence"] != "AMBIGUOUS"),
+            "AMBIGUOUS in inferred_added: {inferred:?}"
+        );
+        assert!(
+            delta["ambiguous_n"].as_u64().unwrap_or(0) >= 1
+                || extracted_added.iter().all(|h| {
+                    !(h["to_path"].as_str() == Some(c_path.as_str())
+                        && h["confidence"] == "EXTRACTED")
+                }),
+            "c.rs collision must not be EXTRACTED traversable: {delta}"
+        );
     }
 
     #[test]

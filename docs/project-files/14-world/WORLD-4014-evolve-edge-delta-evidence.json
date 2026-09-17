@@ -1,0 +1,62 @@
+{
+  "ticket": "WORLD-4014",
+  "kind": "implementation",
+  "date": "2026-09-17",
+  "mcp_tools_new": 0,
+  "new_pack_context_mode": false,
+  "autonomy_edge_tools_byte_stable": true,
+  "autonomy_edge_tools_len": 8,
+  "maturity_sha256_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+  "fluency": {
+    "playbook_id": "ponytail_implement",
+    "j_hat": 240.0,
+    "select_complexity": "O(|P|), |P|<=32",
+    "land_emitted": false,
+    "reuse_query": {
+      "path": "crates/symbotree-daemon/src/world.rs",
+      "name": "pack_context_evolve",
+      "node_id": 49927,
+      "hash": "b5a85438e540fc6967c5219ec9250d9a9e65d074cfef59217f6ec663c2364a93"
+    },
+    "reuse_pack": {
+      "path": "crates/symbotree-daemon/src/world.rs",
+      "mode": "comprehend",
+      "digest_id": "0f182efcd75c9ddc590a9d641fc37ed07df4a54debbceb897b834142a19d4eb9",
+      "context_loss": false,
+      "schema_ref": "symbotree-stream-schema-v1"
+    },
+    "cross_file_comprehend": {
+      "path": "crates/symbotree-cache/src/cross_file.rs",
+      "digest_id": "7f9ccea4379217a86c072996503437149229cdbc921ff56f774d182dee9d5b99",
+      "context_loss": false
+    },
+    "cache_lib_comprehend": {
+      "path": "crates/symbotree-cache/src/lib.rs",
+      "digest_id": "9071e094d69ed3f81c76534b816e40eaa223b1be4818b7b294d4d24b71291526",
+      "context_loss": false
+    }
+  },
+  "behavior": {
+    "snapshot": "asg_edges before evolve upsert",
+    "after": "upsert_parse_with_ident_source + resolve_cross_file_edges + asg_edges",
+    "diff_key": ["from_path", "from_node_id", "to_path", "to_node_id", "confidence"],
+    "extracted": "identity hops on extracted_added / extracted_removed",
+    "inferred": "inferred_added after land (world_id); never execute_ast_surgery",
+    "ambiguous": "counts-only ambiguous_n; omitted from hop lists",
+    "budget": "remaining reply_cap / Evict_B + CROSS_FILE_EDGE_EMIT_CAP=32; prefer EXTRACTED",
+    "empty_delta": "H(S) unchanged; edge_delta lists and _n zeros",
+    "github": false,
+    "new_mcp_tool": false
+  },
+  "tests": {
+    "evolve_patch_changes_h_s_when_delta_nonempty_and_idempotent_when_empty": "extended: empty Δ edge_delta zeros",
+    "evolve_patch_over_b_at_most_005_for_five_changed_roots": "extended: edge_delta present; patch/B KPI",
+    "world_4014_empty_delta_edge_delta_zeros_and_h_s_idempotent": "ok",
+    "world_4014_extracted_add_remove_and_inferred_never_surgery": "ok",
+    "world_4014_inferred_added_after_land_ambiguous_omitted": "ok",
+    "pack_context_schema_documents_comprehend_and_edit_contract": "edge_delta in evolve description",
+    "kernel_4203_autonomy_edge_list_byte_stable": "ok",
+    "catalog_size_within_bound": "|P|<=32 unchanged"
+  },
+  "vendor_graphify_ecc": false
+}
