@@ -24,11 +24,13 @@
     ]
   },
   "behavior": {
-    "partition": "file-collapsed StructuralGraph of CACHE-201 + WORLD-4011 EXTRACTED (INFERRED after land); Cheeger/Lanczos sweep shape copied into community.rs; SYMBODOC-3807 docs/claim Cheeger stays default OFF",
+    "partition": "file-collapsed StructuralGraph of CACHE-201 + WORLD-4011 EXTRACTED (INFERRED after land); Cheeger/Lanczos sweep shape in community.rs; SYMBODOC-3807 docs/claim Cheeger stays default OFF",
     "seed": 42,
     "weak_cut": "h>=0.5 stays one community with cohesion=1-h; n<2 or no edges omits community_id",
-    "god_degree": "ASG endpoint degree after in-tree BUILTIN_NOISE_LABELS (Mock/str/Path/Any/...); AMBIGUOUS never identity",
+    "god_degree": "ASG endpoint degree after in-tree BUILTIN_NOISE_LABELS (Mock/str/Path/Any/...); zeros omitted; AMBIGUOUS never identity",
     "quest": "continent σ primary; community cohesion / god_degree_in_community tie-break only; continents stay crate paths",
+    "land_no_resolve_cross_file": "pack_context_land does not persist EXTRACTED hops; RankOptions.include_asg_edges would inflate the next pack_hub",
+    "stamp_after_evict_b": true,
     "h_s": "merkle of horizon path/tokens/body; tint does not ratchet",
     "second_land": "schema_emitted=false; community_id stable by path",
     "pagerank_keep_set": false,
@@ -36,23 +38,45 @@
     "new_mcp_tool": false
   },
   "tests": {
-    "community::empty_graph_omits_community_theater": "pending",
-    "community::extracted_pair_is_honest_and_deterministic": "pending",
-    "community::builtin_mock_does_not_win_god_degree": "pending",
-    "world_4012_single_file_no_community_theater_h_s_unchanged": "pending",
-    "world_4012_extracted_ab_share_or_split_c_not_god": "pending",
-    "world_4012_quest_tie_break_uses_god_degree_in_community": "pending",
-    "world_4012_land_then_land_community_stable_schema_once": "pending",
-    "kernel_4203_autonomy_edge_list_byte_stable": "pending",
-    "catalog_size_within_bound": "|P|<=32 unchanged"
+    "community::empty_graph_omits_community_theater": "ok",
+    "community::extracted_pair_is_honest_and_deterministic": "ok",
+    "community::builtin_mock_does_not_win_god_degree": "ok",
+    "community::fiedler_seed_is_graphify_42": "ok",
+    "world_4012_single_file_no_community_theater_h_s_unchanged": "ok",
+    "world_4012_extracted_ab_share_or_split_c_not_god": "ok",
+    "world_4012_quest_tie_break_uses_god_degree_in_community": "ok",
+    "world_4012_land_then_land_community_stable_schema_once": "ok",
+    "warm_land_at_floor_budget_recovers_hub_stream_cov": "ok",
+    "land_meets_kpi_floors_on_workspace": "ok",
+    "evolve_patch_over_b_at_most_005_for_five_changed_roots": "ok",
+    "world_4014_empty_delta_edge_delta_zeros_and_h_s_idempotent": "ok",
+    "pack_context_schema_documents_comprehend_and_edit_contract": "community_id/god_degree in land/roam/quest descriptions; no god_nodes tool",
+    "kernel_4203_autonomy_edge_list_byte_stable": "ok 5 passed; nm mutator symbol count == 0",
+    "catalog_size_within_bound": "|P|<=32 unchanged",
+    "symbodoc_edge_cases": "ok 22 passed; Cheeger default OFF on claim path"
   },
   "local_ci": {
-    "fmt": "pending",
-    "clippy_workspace_D_warnings": "pending",
-    "cargo_test_workspace": "pending",
-    "kernel_4203_public_edge": "pending",
-    "py_unit": "pending",
-    "bootstrap": "pending",
-    "differential_sast": "pending"
-  }
+    "fmt": "ok",
+    "clippy_workspace_D_warnings": "ok",
+    "cargo_test_workspace": "ok (daemon lib 593 passed; CARGO_TEST_EXIT=0)",
+    "kernel_4203_public_edge": "ok 5 passed; nm mutator symbol count == 0",
+    "catalog_size_within_bound": "ok",
+    "py_unit": "ok 742 passed, 3 skipped, 19 deselected",
+    "bootstrap": "ok second_bootstrap_seconds=0",
+    "focused_4012_kpi_4014": "ok 16 passed",
+    "differential_sast": {
+      "base": "3d99a6474fd2f9325d4ccb6e271bf3e512bddb9e",
+      "head": "f064dddb724bd2862d4e4dd94f8f1cd6e08d71b7",
+      "files": [
+        "crates/symbotree-cache/src/lib.rs",
+        "crates/symbotree-daemon/src/community.rs",
+        "crates/symbotree-daemon/src/lib.rs",
+        "crates/symbotree-daemon/src/mcp.rs",
+        "crates/symbotree-daemon/src/world.rs"
+      ],
+      "finding_count": 0,
+      "blocking": 0
+    }
+  },
+  "vendor_graphify_ecc": false
 }

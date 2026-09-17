@@ -52,8 +52,13 @@ Stamp on hub / locus rows via existing `enrich_locus_row` /
    `god_degree_in_community` break ties only when continent scores compare
    equal. Continent `id` / `path` stay crate paths.
 6. Extra hub JSON is bounded by the same Evict_B / `reply_cap` as
-   land/roam/quest. `H(S)` is still merkle of horizon path/tokens/body —
-   tint does not ratchet the digest. Second land: `schema_emitted=false`.
+   land/roam/quest. Tint is stamped **after** Evict_B and omitted if it
+   would overflow. Land does **not** call `resolve_cross_file_edges`
+   (`RankOptions.include_asg_edges` would inflate the next `pack_hub` and
+   break warm-land `hub_stream_cov` at 3700). Quest/roam may resolve.
+   Zero `god_degree` fields are omitted (no theater on empty graphs).
+   `H(S)` is still merkle of horizon path/tokens/body — tint does not
+   ratchet the digest. Second land: `schema_emitted=false`.
 
 ## 3. Reuse (do not rebuild)
 
