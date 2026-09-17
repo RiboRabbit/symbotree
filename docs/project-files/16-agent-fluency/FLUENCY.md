@@ -54,6 +54,8 @@ Charter: [`AGENT-3721-prompt-ir-fluency-upgrade.md`](./AGENT-3721-prompt-ir-flue
 
 **Phase 5 shipped:** Offline \(Q\) on Prompt-IR bits (3711 hygiene). φ stays \(d=40\); IR flags OR into slots 34–36 so the 3711 corpus is unchanged. Cal gate + `SYMBOTREE_MISSION_Q_LOAD` fail-closed stay. Maturity pin unchanged. No hot-path SGD. Default compile is still argmin-Ĵ.
 
+**Connect/trace (AGENT-3740):** two names + connect/trace/between compiles to `query_ast_node` ×2 then `pack_context` mode=travel on the existing `world_navigate` rail (`signals.graph_path`). Never grep. Never a 33rd playbook. `how does X work` stays Read. Continent navigate stays land→roam. Charter: [`AGENT-3740-promptir-connect-trace.md`](./AGENT-3740-promptir-connect-trace.md).
+
 ## Agent Affinity (AGENT-3722)
 
 Charter: [`AGENT-3722-agent-affinity-ultimate-fluency.md`](./AGENT-3722-agent-affinity-ultimate-fluency.md). Portable SOP: [`AGENT-3722-agent-affinity-card.md`](./AGENT-3722-agent-affinity-card.md). Taxonomy: [`AGENT-3722-affinity-taxonomy.json`](./AGENT-3722-affinity-taxonomy.json).

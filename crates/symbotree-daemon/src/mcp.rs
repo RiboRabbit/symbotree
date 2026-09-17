@@ -748,7 +748,7 @@ AGENT-3708 schedules unseen-hub soak via focus token `soak_force_unseen` on roam
                             edit: verbatim bytes for exactly one H_node subtree. \
                             land: budgeted L0–L1 continent atlas + hubs (WORLD-3302); WORLD-4012 stamps community_id/cohesion/god_degree tint on hubs (not a second atlas). \
                             roam: Approx-PPR horizon patch under residual B (WORLD-3302); same community tint on patch loci. \
-                            travel: hierarchical least-cost path on Cargo/bridge meta-graph (WORLD-3303); WORLD-4013 also binds path::name symbol endpoints via query_ast_node onto EXTRACTED/INFERRED edges (no new mode). \
+                            travel: hierarchical least-cost path on Cargo/bridge meta-graph (WORLD-3303); WORLD-4013 also binds path::name symbol endpoints via query_ast_node onto EXTRACTED/INFERRED edges (no new mode). AGENT-3740: Fluency connect/trace compiles to query_ast_node ×2 then pack_context mode=travel (no new mode, no grep). \
                             probe: k-hop corridor around a travel path; never full dest dump (WORLD-3303). \
                             quest: scored atlas/horizon under context C with κ/Φ/α/σ (WORLD-3304); WORLD-4012 community tint / god_degree is a hub-row tie-break only (continents stay crate paths). \
                             evolve: CACHE structural Δ patch + Merkle H(S) ratchet; never full re-land (WORLD-3305). WORLD-4014 `edge_delta` extracted_added/inferred_added/extracted_removed (AMBIGUOUS counts-only; not a new mode). \
