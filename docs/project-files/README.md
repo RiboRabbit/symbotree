@@ -312,6 +312,8 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4013-symbol-travel-evidence.json` | `WORLD-4013` | EXTRACTED caller→foo; INFERRED unique_n; AMBIGUOUS/miss named_miss; mcp_tools_new=0 |
 | `WORLD-4014-evolve-edge-delta.md` | `WORLD-4014` | Evolve `edge_delta` EXTRACTED add/remove + optional INFERRED added; Evict_B; no new MCP tool |
 | `WORLD-4014-evolve-edge-delta-evidence.json` | `WORLD-4014` | Empty Δ zeros + H(S) idempotent; EXTRACTED add/remove; INFERRED never surgery; mcp_tools_new=0 |
+| `WORLD-4012-community-tint.md` | `WORLD-4012` | Community tint + builtin-noise-filtered god-degree on land/roam/quest hubs; continents stay crates; no new MCP tool |
+| `WORLD-4012-community-tint-evidence.json` | `WORLD-4012` | Deterministic community_id; Mock/AMBIGUOUS not god; quest tie-break; mcp_tools_new=0 |
 | `WORLD-4000-final-live-envelope-notes.md` | `WORLD-4000` Final | Pass D live envelope; `gate_pass=true`; optional B5/B7 quarantined |
 | `WORLD-4000-final-live-envelope-evidence.json` | `WORLD-4000` Final | Land/roam/lease-apply/evolve; quiet evolve stays fixture_only |
 

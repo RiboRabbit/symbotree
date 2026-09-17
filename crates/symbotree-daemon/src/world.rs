@@ -25,6 +25,9 @@
 //! WORLD-4014 adds `edge_delta` on that same evolve reply (EXTRACTED add/remove
 //! and optional INFERRED added after land; AMBIGUOUS counts-only; Evict_B hop
 //! cap). Not a new MCP tool or pack_context mode.
+//! WORLD-4012 stamps `community_id` / `cohesion` / noise-filtered `god_degree`
+//! on land/roam/quest hub JSON (Cheeger sweep over StructuralGraph; continents
+//! stay crate atlas; community is a tint / quest tie-break only).
 //! WORLD-4003 adds quotient-hot engram replay as an extra Δ source on evolve
 //! (Λ_hot on E2 m=8; Evict_B so ||S||_c+||Λ_hot||_c≤B; never_reland).
 //!
@@ -45,6 +48,7 @@
 
 use crate::agent_leases::lease_honesty_string;
 use crate::bref_fleet_gate::attach_bref_gate_quiet;
+use crate::community::{self, CommunityIndex};
 use crate::e3_crdt::{LocusPayload, LwwClock, MergeRefuse, SessionFragment};
 use crate::e6_sticky::{
     hub_reuse_fraction, local_host_id, parse_sticky_sources, pin_sticky_atlas, sticky_attach,
@@ -523,6 +527,7 @@ fn enrich_locus_row(
     let masked = is_masked_signal(path, body);
     let onto = score_locus(path, continent, stream_tokens, masked, ctx);
     attach_locus_ontology(&mut row, &onto, ctx);
+    community::stamp_locus_row(&mut row, path);
     row
 }
 
@@ -703,7 +708,20 @@ fn enrich_locus_row_compact(
             );
         }
     }
+    community::stamp_locus_row(&mut row, path);
     row
+}
+
+fn community_index_for_loci(
+    cache_path: Option<&str>,
+    include_inferred: bool,
+    loci: &[HorizonLocus],
+) -> CommunityIndex {
+    CommunityIndex::load(
+        cache_path,
+        include_inferred,
+        loci.iter().map(|h| h.path.as_str()),
+    )
 }
 
 fn effective_budget(req: &PackContextRequest) -> usize {
@@ -2058,6 +2076,9 @@ fn pack_hub(
     ensure_cached(cache, &cache_key, &raw_source)?;
     // CLOUD-1611 R9: name spans live in masked coordinates — pack from masked only.
     let masked = mask_source(&raw_source);
+    // WORLD-4012: land STREAM must not ingest ASG anchors/edges. After land
+    // resolves EXTRACTED hops, a later pack_hub would otherwise grow STREAM
+    // and drop warm-land hub_stream_cov at the 3700 floor.
     let packed = pack_file_at_threshold(
         cache,
         &cache_key,
@@ -2650,6 +2671,17 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     let h_s = merkle_horizon(&horizon);
     // Bank preferred hubs before reply_cap eviction so quest can rehydrate.
     let hub_bank = horizon.clone();
+    // Resolve EXTRACTED hops *after* pack_hub so this land's STREAM is frozen.
+    // pack_hub sets include_asg_edges=false, so a later land does not ingest
+    // those hops into STREAM (warm-land hub_stream_cov at 3700 stays ≥0.45).
+    let _ = cache.resolve_cross_file_edges();
+    let community = CommunityIndex::from_open_cache(
+        &cache,
+        true,
+        ranked.iter().chain(horizon.iter()).map(|h| h.path.as_str()),
+    );
+    // Stamp after Evict_B so tint JSON cannot drop hub_stream_cov below 0.45.
+    // If tint overflows reply_cap, omit it (no theater under budget pressure).
     world_registry()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
@@ -2869,6 +2901,13 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     // so a costly last hub cannot empty the atlas when a cheaper hub fits.
     let (mut payload, evicted_count, bank_rehydrate) =
         evict_until_fits_with_bank(&mut horizon_mut, &ranked_bank, reply_cap, |hz| build(hz));
+    {
+        let _community_scope = community.enter();
+        let stamped = build(&horizon_mut);
+        if estimate_payload_tokens(&stamped) <= reply_cap {
+            payload = stamped;
+        }
+    }
     if horizon_mut.is_empty() && !ranked_bank.is_empty() {
         // CLOUD-1611 R10 / floor residual: never cite stale H+M when B already
         // meets it. Suggest measured minimum from the cheapest 1-hub probe.
@@ -3278,7 +3317,19 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
     let continents_len = state.continents.len();
     let base_threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
     let mut horizon = state.horizon.clone();
+    let hub_bank_paths = state.hub_bank.clone();
     drop(registry);
+
+    let _ = cache.resolve_cross_file_edges();
+    let community = CommunityIndex::from_open_cache(
+        &cache,
+        req.world_id.is_some(),
+        horizon
+            .iter()
+            .chain(hub_bank_paths.iter())
+            .map(|h| h.path.as_str()),
+    );
+    let _community_scope = community.enter();
 
     let build = |hz: &[HorizonLocus]| {
         let patch: Vec<Value> = hz
@@ -4737,6 +4788,8 @@ fn finish_travel_payload(
     dest_hubs: Vec<HorizonLocus>,
     horizon: Vec<HorizonLocus>,
 ) -> Result<Value, PlatformError> {
+    let _community_scope =
+        community_index_for_loci(req.cache.as_deref(), req.world_id.is_some(), &dest_hubs).enter();
     let world_id = world_id_owned.clone();
     let waypoints_compact: Vec<Value> = path
         .iter()
@@ -5013,7 +5066,7 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
 
 #[allow(clippy::too_many_arguments)]
 fn finish_probe_payload(
-    _req: &PackContextRequest,
+    req: &PackContextRequest,
     world_id_owned: String,
     budget: usize,
     reply_cap: usize,
@@ -5028,6 +5081,8 @@ fn finish_probe_payload(
     mut loci: Vec<HorizonLocus>,
     horizon: Vec<HorizonLocus>,
 ) -> Result<Value, PlatformError> {
+    let _community_scope =
+        community_index_for_loci(req.cache.as_deref(), req.world_id.is_some(), &loci).enter();
     let build = |hz_loci: &[HorizonLocus]| {
         let corridor_json: Vec<Value> = hz_loci
             .iter()
@@ -5132,6 +5187,15 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
         );
         h.value = (h.stream_tokens as f64) * sigma_bias(onto.score);
     }
+    let community = CommunityIndex::load(
+        req.cache.as_deref(),
+        true,
+        horizon
+            .iter()
+            .chain(hub_bank.iter())
+            .map(|h| h.path.as_str()),
+    );
+    let _community_scope = community.enter();
     // CLOUD-1611 R4/R12: if the top continent under C has zero hubs in the
     // landed horizon, rehydrate ≥1 hub from the bank (cheap: sast ≈3 tokens)
     // by swapping out the lowest-σ explore hub. Refuse when the bank cannot.
@@ -5157,7 +5221,28 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
             .collect();
         let top = continents_scored
             .iter()
-            .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(Ordering::Equal))
+            .max_by(|a, b| {
+                a.1.partial_cmp(&b.1)
+                    .unwrap_or(Ordering::Equal)
+                    .then_with(|| {
+                        if (a.1 - b.1).abs() > f64::EPSILON {
+                            return Ordering::Equal;
+                        }
+                        let left: Vec<&str> = horizon
+                            .iter()
+                            .filter(|h| h.continent == a.0)
+                            .map(|h| h.path.as_str())
+                            .collect();
+                        let right: Vec<&str> = horizon
+                            .iter()
+                            .filter(|h| h.continent == b.0)
+                            .map(|h| h.path.as_str())
+                            .collect();
+                        // continent_tie_break is sort_by-descending; reverse for max_by.
+                        community.continent_tie_break(&left, &right).reverse()
+                    })
+                    .then_with(|| a.0.cmp(&b.0))
+            })
             .map(|(id, _)| id.clone());
         if let Some(top_id) = top {
             let has_hub = horizon.iter().any(|h| h.continent == top_id);
@@ -5225,6 +5310,8 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
             .partial_cmp(&value_density(a))
             .unwrap_or(Ordering::Equal)
             .then_with(|| b.value.partial_cmp(&a.value).unwrap_or(Ordering::Equal))
+            .then_with(|| community.hub_tie_break(&a.path, &b.path))
+            .then_with(|| a.path.cmp(&b.path))
     });
     let world_id_owned = state.world_id.clone();
     let h_s = state.h_s.clone();
@@ -7029,6 +7116,283 @@ mod tests {
         );
         assert!(hops.iter().all(|h| h["confidence"] != "AMBIGUOUS"));
         assert_eq!(reply["mcp_tools_new"], Value::Null);
+    }
+
+    fn install_4012_horizon_world(world_id: &str, paths: &[&str]) {
+        let root = workspace_root();
+        let loci: Vec<HorizonLocus> = paths
+            .iter()
+            .map(|p| HorizonLocus {
+                path: (*p).to_string(),
+                continent: "symbotree-cache".into(),
+                stream_tokens: 8,
+                body: String::new(),
+                value: 8.0,
+                h_node: "00".into(),
+            })
+            .collect();
+        world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(
+                world_id.to_string(),
+                WorldState {
+                    world_id: world_id.to_string(),
+                    continents: vec![ContinentRow {
+                        id: "symbotree-cache".into(),
+                        path: "crates/symbotree-cache".into(),
+                        file_count: paths.len(),
+                        l0_summary: format!(
+                            "continent=symbotree-cache files={} (Cargo crate)",
+                            paths.len()
+                        ),
+                    }],
+                    horizon: loci.clone(),
+                    hub_bank: loci,
+                    h_s: "test-4012-h-s".into(),
+                    candidate_stream_tokens: 8 * paths.len(),
+                    workspace_root: root,
+                    active_context: QuestContext::Explore,
+                    homeostasis: HomeostasisState::new(90.0),
+                    pack_turn: None,
+                    pack_turn_stream_threshold: None,
+                    pack_turn_h_budget_keep: None,
+                    pack_turn_h_budget_phase2_this: None,
+                },
+            );
+    }
+
+    #[test]
+    fn world_4012_single_file_no_community_theater_h_s_unchanged() {
+        use crate::allowlist::AUTONOMY_EDGE_TOOLS;
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"god_nodes"));
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4012-empty.db");
+        let world_id = format!("test-4012-empty-{}", std::process::id());
+        install_4012_horizon_world(&world_id, &["samples/hello/src/lib.rs"]);
+        let mut req = land_request(&world_id, &cache);
+        req.mode = "quest".into();
+        req.context = Some("explore".into());
+        let q1 = pack_context_quest(&req).expect("quest1");
+        let q2 = pack_context_quest(&req).expect("quest2");
+        assert_eq!(q1["ok"], true, "{q1}");
+        assert_eq!(q1["H(S)"], q2["H(S)"], "empty graph must not change H(S)");
+        let loci = q1["loci"].as_array().cloned().unwrap_or_default();
+        for l in &loci {
+            assert!(
+                l.get("community_id").is_none(),
+                "single-file must not invent community theater: {l}"
+            );
+        }
+        for c in q1["continents"].as_array().cloned().unwrap_or_default() {
+            let id = c["id"].as_str().unwrap_or("");
+            assert!(
+                !id.starts_with("c:"),
+                "continents stay crate paths, not Leiden ids: {id}"
+            );
+            assert!(
+                c.get("community_id").is_none(),
+                "no community on atlas: {c}"
+            );
+            assert_eq!(c["path"], "crates/symbotree-cache");
+        }
+        forget_world(&world_id);
+    }
+
+    #[test]
+    fn world_4012_extracted_ab_share_or_split_c_not_god() {
+        use crate::allowlist::AUTONOMY_EDGE_TOOLS;
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"god_nodes"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"get_community"));
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4012-ab.db");
+        seed_world_4011_cache(&cache);
+        let world_id = format!("test-4012-ab-{}", std::process::id());
+        install_4012_horizon_world(
+            &world_id,
+            &[
+                "samples/world-4011/a.rs",
+                "samples/world-4011/b.rs",
+                "samples/world-4011/c.rs",
+            ],
+        );
+        let mut req = land_request(&world_id, &cache);
+        req.mode = "quest".into();
+        req.context = Some("explore".into());
+        let reply = pack_context_quest(&req).expect("quest");
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert_eq!(reply["clamped"], false);
+        let loci = reply["loci"].as_array().cloned().unwrap_or_default();
+        let find = |suffix: &str| {
+            loci.iter()
+                .find(|l| l["path"].as_str().is_some_and(|p| p.ends_with(suffix)))
+                .cloned()
+                .unwrap_or(json!(null))
+        };
+        let a = find("a.rs");
+        let b = find("b.rs");
+        let c = find("c.rs");
+        assert_eq!(
+            a.get("community_id").is_some(),
+            b.get("community_id").is_some(),
+            "A↔B EXTRACTED share-or-split honestly: a={a} b={b}"
+        );
+        if let (Some(ca), Some(cb)) = (a["community_id"].as_str(), b["community_id"].as_str()) {
+            assert!(ca.starts_with("c:"));
+            assert!(cb.starts_with("c:"));
+        }
+        assert!(
+            a["god_degree"].as_u64().unwrap_or(0) >= 1,
+            "A god_degree: {a}"
+        );
+        assert!(
+            b["god_degree"].as_u64().unwrap_or(0) >= 1,
+            "B god_degree: {b}"
+        );
+        assert!(
+            c.get("community_id").is_none(),
+            "C collision must not become a community/god identity: {c}"
+        );
+        assert_eq!(c["god_degree"].as_u64().unwrap_or(0), 0);
+        for cont in reply["continents"].as_array().cloned().unwrap_or_default() {
+            let id = cont["id"].as_str().unwrap_or("");
+            assert!(
+                !id.starts_with("c:"),
+                "continent ranking stays crates: {id}"
+            );
+            assert!(
+                cont["path"].as_str().unwrap_or("").starts_with("crates/"),
+                "continent atlas is crates: {cont}"
+            );
+        }
+        forget_world(&world_id);
+    }
+
+    #[test]
+    fn world_4012_quest_tie_break_uses_god_degree_in_community() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4012-tie.db");
+        seed_world_4011_cache(&cache);
+        let world_id = format!("test-4012-tie-{}", std::process::id());
+        install_4012_horizon_world(
+            &world_id,
+            &["samples/world-4011/a.rs", "samples/world-4011/b.rs"],
+        );
+        let mut req = land_request(&world_id, &cache);
+        req.mode = "quest".into();
+        req.context = Some("explore".into());
+        let reply = pack_context_quest(&req).expect("quest");
+        let loci = reply["loci"].as_array().cloned().unwrap_or_default();
+        assert!(loci.len() >= 2, "{reply}");
+        let ga = loci
+            .iter()
+            .find(|l| l["path"].as_str().unwrap_or("").ends_with("a.rs"))
+            .and_then(|l| l["god_degree_in_community"].as_u64())
+            .unwrap_or(0);
+        let gb = loci
+            .iter()
+            .find(|l| l["path"].as_str().unwrap_or("").ends_with("b.rs"))
+            .and_then(|l| l["god_degree_in_community"].as_u64())
+            .unwrap_or(0);
+        if ga != gb {
+            let first = loci[0]["path"].as_str().unwrap_or("");
+            if gb > ga {
+                assert!(
+                    first.ends_with("b.rs"),
+                    "higher god_degree_in_community should win the equal-continent tie: {loci:?}"
+                );
+            } else {
+                assert!(
+                    first.ends_with("a.rs"),
+                    "higher god_degree_in_community should win the equal-continent tie: {loci:?}"
+                );
+            }
+        }
+        for cont in reply["continents"].as_array().cloned().unwrap_or_default() {
+            assert_eq!(cont["id"], "symbotree-cache");
+        }
+        forget_world(&world_id);
+    }
+
+    #[test]
+    fn world_4012_land_then_land_community_stable_schema_once() {
+        use crate::platform::pack_context;
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-4012-land.db");
+        let world_id = format!("test-4012-land-{}", std::process::id());
+        let land1 = pack_context(land_request(&world_id, &cache)).expect("land1");
+        assert_eq!(land1["ok"], true, "{land1}");
+        assert_eq!(land1["schema_emitted"], true);
+        let map1: std::collections::BTreeMap<String, String> = land1["hubs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|h| {
+                Some((
+                    h["path"].as_str()?.to_string(),
+                    h["community_id"].as_str()?.to_string(),
+                ))
+            })
+            .collect();
+        let land2 = pack_context(land_request(&world_id, &cache)).expect("land2");
+        assert_eq!(land2["schema_emitted"], false, "R4 second land: {land2}");
+        let map2: std::collections::BTreeMap<String, String> = land2["hubs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|h| {
+                Some((
+                    h["path"].as_str()?.to_string(),
+                    h["community_id"].as_str()?.to_string(),
+                ))
+            })
+            .collect();
+        assert!(
+            map1.len() >= 2 || map2.len() >= 2,
+            "land hub JSON must carry community_id when EXTRACTED connects L1 hubs; land1={map1:?} land2={map2:?}"
+        );
+        for (path, cid) in &map1 {
+            if let Some(cid2) = map2.get(path) {
+                assert_eq!(
+                    cid, cid2,
+                    "community_id for {path} must be stable across two lands"
+                );
+            }
+        }
+        // Landed land hub JSON carries community tint when EXTRACTED connects L1 hubs.
+        let any_cid = map1.len() + map2.len();
+        if any_cid == 0 {
+            // Honest omit: EXTRACTED graph too small to partition L1 hubs.
+            for h in land2["hubs"].as_array().cloned().unwrap_or_default() {
+                assert!(
+                    h.get("community_id").is_none(),
+                    "no theater when the EXTRACTED graph does not partition: {h}"
+                );
+            }
+        } else {
+            assert!(
+                map1.values()
+                    .chain(map2.values())
+                    .all(|id| id.starts_with("c:")),
+                "community_id is a tint id, not a crate continent"
+            );
+        }
+        for cont in land2["continents"].as_array().cloned().unwrap_or_default() {
+            let id = cont["id"].as_str().unwrap_or("");
+            assert!(!id.starts_with("c:"));
+            assert!(
+                cont["path"].as_str().unwrap_or("").starts_with("crates/")
+                    || id.contains("symbotree"),
+                "continent atlas is crates: {cont}"
+            );
+        }
+        forget_world(&world_id);
     }
 
     /// LIVE-0011: roam with no focus/path/paths → structured refuse (not -32000).
@@ -9013,6 +9377,13 @@ mod tests {
         assert_eq!(quest["context"], "security");
         assert_eq!(quest["schema_emitted"], false);
         assert_eq!(quest["schema_ref"], "symbotree-stream-schema-v1");
+        for cont in quest["continents"].as_array().cloned().unwrap_or_default() {
+            let id = cont["id"].as_str().unwrap_or("");
+            assert!(
+                !id.starts_with("c:"),
+                "WORLD-4012: continents stay crate paths: {id}"
+            );
+        }
         let loci = quest["loci"].as_array().unwrap();
         assert!(!loci.is_empty());
         assert!(loci[0].get("score_axes").is_some());
