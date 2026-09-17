@@ -965,6 +965,170 @@ fn world_navigate_intent(g: &str) -> bool {
         || g.contains("path to")
 }
 
+/// AGENT-3740: connect/trace/between with two names (WORLD-4010 §3.4).
+/// Continent `world_navigate` stays land→roam; this signal reuses that rail's
+/// travel emission as query×2 then `mode=travel`. Never grep. Never a 33rd playbook.
+const GRAPH_PATH_STOP: &[&str] = &[
+    "how",
+    "does",
+    "do",
+    "did",
+    "the",
+    "a",
+    "an",
+    "to",
+    "from",
+    "and",
+    "between",
+    "connect",
+    "connects",
+    "connected",
+    "connecting",
+    "connection",
+    "trace",
+    "traces",
+    "traced",
+    "tracing",
+    "path",
+    "reach",
+    "reaches",
+    "reached",
+    "reaching",
+    "in",
+    "of",
+    "for",
+    "with",
+    "into",
+    "onto",
+    "via",
+    "than",
+    "or",
+    "as",
+    "on",
+    "at",
+    "by",
+    "not",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "this",
+    "that",
+    "these",
+    "those",
+    "please",
+    "show",
+    "me",
+    "us",
+    "what",
+    "which",
+    "where",
+    "when",
+    "why",
+    "can",
+    "could",
+    "would",
+    "should",
+    "we",
+    "i",
+    "you",
+    "it",
+];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct GraphEndpoint {
+    path: Option<String>,
+    name: String,
+}
+
+impl GraphEndpoint {
+    fn travel_token(&self) -> String {
+        match &self.path {
+            Some(p) => format!("{p}::{}", self.name),
+            None => self.name.clone(),
+        }
+    }
+}
+
+fn graph_path_link_intent(g: &str) -> bool {
+    g.contains("connect")
+        || g.contains("trace")
+        || g.contains("between")
+        || g.contains("path from")
+        || g.contains("reach")
+}
+
+fn graph_path_steal_guard(g: &str) -> bool {
+    if mutate_template_intent(g) || ponytail_intent(g) {
+        return true;
+    }
+    if design_intent(g) && !comprehend_intent(g) {
+        return true;
+    }
+    if search_name_from_goal(g).is_some() {
+        return true;
+    }
+    let (path, name) = parse_path_name_from_goal(g);
+    path.is_some() && name.is_some() && edit_intent(g) && !comprehend_intent(g)
+}
+
+fn graph_path_token(seed: &str) -> Option<GraphEndpoint> {
+    let tok = seed.trim_matches(|c: char| ".,;!?()[]{}'\"`".contains(c));
+    if tok.is_empty() {
+        return None;
+    }
+    if let Some((p, n)) = tok.split_once("::") {
+        let name = n.trim_matches(|c: char| ".,;!?()[]{}'\"`".contains(c));
+        if !p.is_empty() && !name.is_empty() {
+            return Some(GraphEndpoint {
+                path: Some(p.to_string()),
+                name: name.to_string(),
+            });
+        }
+    }
+    if !tok.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return None;
+    }
+    let first = tok.chars().next()?;
+    if !first.is_ascii_alphabetic() && first != '_' {
+        return None;
+    }
+    let lower = tok.to_ascii_lowercase();
+    if GRAPH_PATH_STOP.contains(&lower.as_str()) {
+        return None;
+    }
+    Some(GraphEndpoint {
+        path: None,
+        name: tok.to_string(),
+    })
+}
+
+fn graph_path_endpoints(goal: &str) -> Option<(GraphEndpoint, GraphEndpoint)> {
+    let mut found: Vec<GraphEndpoint> = Vec::new();
+    for seed in goal.split_whitespace() {
+        if let Some(ep) = graph_path_token(seed) {
+            if !found.iter().any(|e| e == &ep) {
+                found.push(ep);
+            }
+        }
+    }
+    if found.len() >= 2 {
+        Some((found[0].clone(), found[1].clone()))
+    } else {
+        None
+    }
+}
+
+fn graph_path_intent(g: &str) -> bool {
+    let l = g.to_ascii_lowercase();
+    graph_path_link_intent(&l) && !graph_path_steal_guard(&l) && graph_path_endpoints(g).is_some()
+}
+
+fn serde_skip_false(v: &bool) -> bool {
+    !*v
+}
+
 fn loc_intent(g: &str) -> bool {
     g.contains("locate")
         || g.contains("find symbol")
@@ -1092,6 +1256,7 @@ fn prompt_signals(g: &str) -> PromptSignals {
         skill: contains_word(g, "skill"),
         loop_bit: contains_word(g, "loop") || g.contains("autonomous-loop"),
         xml_tools: g.contains("xml") || g.contains("antml") || g.contains("<tool"),
+        graph_path: graph_path_intent(g),
     }
 }
 
@@ -1106,6 +1271,10 @@ pub struct PromptSignals {
     #[serde(rename = "loop")]
     pub loop_bit: bool,
     pub xml_tools: bool,
+    /// AGENT-3740: two names + connect/trace/between. Omitted when false so
+    /// AGENT-3721 golden rows stay byte-stable.
+    #[serde(default, skip_serializing_if = "serde_skip_false")]
+    pub graph_path: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -1165,6 +1334,8 @@ fn prompt_mode(ir: &PromptIR) -> &'static str {
         "Ver"
     } else if ir.ponytail {
         "Implement"
+    } else if ir.signals.graph_path {
+        "Explore"
     } else if ir.design && !ir.edit {
         "Design"
     } else if ir.comprehend && (ir.path.is_some() || ir.name.is_some() || ir.lexicon_term.is_some())
@@ -1224,7 +1395,7 @@ pub fn compile_prompt_ir(
 
 /// Non-NAV Mut/New/Ver rails may keep selection on a known `path::name`.
 /// Land-emitting / status playbooks still restore locate_edit (Job A).
-fn keep_selected_on_known(id: &str) -> bool {
+fn keep_selected_on_known(id: &str, goal: &str) -> bool {
     matches!(
         id,
         "locate_known_symbol"
@@ -1236,7 +1407,7 @@ fn keep_selected_on_known(id: &str) -> bool {
             | "non_ast_adapt"
             | "greenfield_inject"
             | "verify_on_apply"
-    )
+    ) || (id == "world_navigate" && graph_path_intent(goal))
 }
 
 fn resolve_known_symbol(goal: &MissionGoal) -> (Option<String>, Option<String>) {
@@ -1266,9 +1437,13 @@ fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
                 && (ir.edit || (!ir.loc && !ir.ponytail))
                 && !ir.mutate
                 && !(ir.comprehend && !ir.edit)
+                && !ir.signals.graph_path
         }
         "locate_known_symbol" => {
-            (known || (ir.loc && ir.name.is_some())) && !ir.edit && (ir.loc || ir.comprehend)
+            (known || (ir.loc && ir.name.is_some()))
+                && !ir.edit
+                && (ir.loc || ir.comprehend)
+                && !ir.signals.graph_path
         }
         "comprehend_known_file" => {
             path_only
@@ -1281,6 +1456,7 @@ fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
                 && !ir.heavy_roam
                 && !ir.world_navigate
                 && !ir.ponytail
+                && !ir.signals.graph_path
                 // Pure Design (no Read/product-ask) is council_design, Ĵ=90.
                 && !(ir.design && !ir.comprehend && !ir.improve)
         }
@@ -1311,6 +1487,7 @@ fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
                     || ir.improve
                     || (ir.design && !ir.ponytail && !ir.mutate))
                 && !ir.heavy_roam
+                && !ir.signals.graph_path
         }
         "heavy_roam_explore" => !known && ir.heavy_roam,
         "sast_known_file" => ir.sast && !ir.heal && !ir.mutate && !ir.ponytail,
@@ -1318,7 +1495,7 @@ fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
         // the Ĵ=70 drain rail (or restore Job A on known path::name).
         "heal_queue_drain" => ir.heal && !ir.sast && !ir.mutate,
         "heal_sast_known_file" => ir.heal && ir.scan && !ir.mutate,
-        "world_navigate" => !ir.soak && ir.world_navigate,
+        "world_navigate" => !ir.soak && (ir.world_navigate || ir.signals.graph_path),
         "closed_loop_status" => ir.closed_loop,
         "resume_null_delta" => ir.resume,
         "greenfield_inject" => ir.greenfield,
@@ -1562,37 +1739,67 @@ fn emit_calls_for(
                 },
             ]
         }
-        "world_navigate" => vec![
-            land_pack_call(wid),
-            ToolCall {
-                tool: "pack_context".into(),
-                arguments: json!({
-                    "mode": "roam",
-                    "world_id": wid,
-                    "focus": ["<source_FILE>"],
-                }),
-            },
-            ToolCall {
-                tool: "pack_context".into(),
-                arguments: json!({
-                    "mode": "travel",
-                    "world_id": wid,
-                    "from": "<from>",
-                    "to": "<to>",
-                    "policy": "fast",
-                }),
-            },
-            ToolCall {
-                tool: "pack_context".into(),
-                arguments: json!({
-                    "mode": "probe",
-                    "world_id": wid,
-                    "from": "<from>",
-                    "to": "<to>",
-                    "k": 1,
-                }),
-            },
-        ],
+        "world_navigate" => {
+            // AGENT-3740: two-name connect/trace reuses this rail without land.
+            if graph_path_intent(goal_text) {
+                if let Some((from, to)) = graph_path_endpoints(goal_text) {
+                    let q = |ep: &GraphEndpoint| {
+                        let mut qargs = json!({ "name": ep.name });
+                        if let Some(p) = ep.path.as_deref() {
+                            qargs["path"] = json!(p);
+                        }
+                        ToolCall {
+                            tool: "query_ast_node".into(),
+                            arguments: qargs,
+                        }
+                    };
+                    return vec![
+                        q(&from),
+                        q(&to),
+                        ToolCall {
+                            tool: "pack_context".into(),
+                            arguments: json!({
+                                "mode": "travel",
+                                "from": from.travel_token(),
+                                "to": to.travel_token(),
+                                "policy": "fast",
+                            }),
+                        },
+                    ];
+                }
+            }
+            vec![
+                land_pack_call(wid),
+                ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "roam",
+                        "world_id": wid,
+                        "focus": ["<source_FILE>"],
+                    }),
+                },
+                ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "travel",
+                        "world_id": wid,
+                        "from": "<from>",
+                        "to": "<to>",
+                        "policy": "fast",
+                    }),
+                },
+                ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "probe",
+                        "world_id": wid,
+                        "from": "<from>",
+                        "to": "<to>",
+                        "k": 1,
+                    }),
+                },
+            ]
+        }
         "closed_loop_status" => vec![
             ToolCall {
                 tool: "list_promote_status".into(),
@@ -2001,6 +2208,18 @@ fn is_named_miss(last: &Value) -> bool {
     last.get("match_count").and_then(|v| v.as_u64()) == Some(0) && last.get("name").is_some()
 }
 
+fn graph_path_query_ambiguous(last: &Value) -> bool {
+    let n = last
+        .get("match_count")
+        .and_then(|v| v.as_u64())
+        .or_else(|| {
+            last.get("matches")
+                .and_then(|m| m.as_array())
+                .map(|a| a.len() as u64)
+        });
+    n.is_some_and(|c| c > 1)
+}
+
 fn named_miss_comprehend(last: &Value) -> Option<ToolCall> {
     let path = last
         .get("path")
@@ -2305,6 +2524,29 @@ fn recovery_hint_call(last: &Value) -> Option<ToolCall> {
 }
 
 fn planned_index(planned: &[ToolCall], last: &ToolCall) -> Option<usize> {
+    // AGENT-3740: two query_ast_node steps share a tool and have no mode.
+    // Match on `name` first so a reply that fills `path` still advances.
+    if last.tool == "query_ast_node" {
+        if let Some(name) = last
+            .arguments
+            .get("name")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+        {
+            if let Some(i) = planned.iter().position(|c| {
+                c.tool == "query_ast_node"
+                    && c.arguments.get("name").and_then(|v| v.as_str()) == Some(name)
+            }) {
+                return Some(i);
+            }
+        }
+    }
+    if let Some(i) = planned
+        .iter()
+        .position(|c| call_fingerprint(c) == call_fingerprint(last))
+    {
+        return Some(i);
+    }
     let mode = call_mode(last);
     planned
         .iter()
@@ -2366,7 +2608,11 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
     };
     let effective = if known {
         match playbook {
-            Some(p) if keep_selected_on_known(p.id) || p.id == "locate_known_symbol" => Some(p),
+            Some(p)
+                if keep_selected_on_known(p.id, &goal.goal) || p.id == "locate_known_symbol" =>
+            {
+                Some(p)
+            }
             Some(_) | None => PLAYBOOKS
                 .iter()
                 .find(|p| p.id == "locate_edit_known_symbol"),
@@ -2554,6 +2800,29 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
                 }),
             );
         }
+    }
+
+    if graph_path_intent(&goal.goal) && (is_named_miss(last) || graph_path_query_ambiguous(last)) {
+        if let Some(next) = named_miss_comprehend(last) {
+            return same_or_emit(
+                next,
+                "named_miss",
+                json!({
+                    "action": "retry_with_correct_name_or_comprehend",
+                    "note": "AGENT-3740 / AGENT-3718: 0 or N>1 hits → named_miss comprehend; never a dangling INFERRED hop.",
+                }),
+            );
+        }
+        return finish(
+            vec![],
+            "named_miss",
+            false,
+            Some("named_miss"),
+            json!({
+                "action": "retry_with_correct_name_or_comprehend",
+                "note": "AGENT-3740 / AGENT-3718: unresolved or AMBIGUOUS connect/trace name; never emit travel placeholders or INFERRED identity.",
+            }),
+        );
     }
 
     if last.get("ok") == Some(&json!(false)) {
@@ -2915,7 +3184,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
     // force_playbook may override to a non-land playbook; land on known = hard fail.
     let forced = goal.force_playbook.is_some();
     let effective = if known && !forced {
-        if keep_selected_on_known(selected.id) {
+        if keep_selected_on_known(selected.id, &goal.goal) {
             selected
         } else {
             PLAYBOOKS
@@ -5972,6 +6241,310 @@ mod tests {
         assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
     }
 
+    fn assert_connect_trace_query_then_travel(reply: &MissionReply, from: &str, to: &str) {
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("world_navigate"));
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.mcp_tools_new, 0);
+        assert!(reply.prompt_ir.as_ref().is_some_and(|ir| {
+            ir.get("signals")
+                .and_then(|s| s.get("graph_path"))
+                .and_then(|v| v.as_bool())
+                == Some(true)
+        }));
+        assert_eq!(reply.next_calls.len(), 3);
+        assert_eq!(reply.next_calls[0].tool, "query_ast_node");
+        assert_eq!(reply.next_calls[1].tool, "query_ast_node");
+        assert_eq!(reply.next_calls[2].tool, "pack_context");
+        assert_eq!(
+            reply.next_calls[0]
+                .arguments
+                .get("name")
+                .and_then(|v| v.as_str()),
+            Some(from.rsplit("::").next().unwrap_or(from))
+        );
+        assert_eq!(
+            reply.next_calls[1]
+                .arguments
+                .get("name")
+                .and_then(|v| v.as_str()),
+            Some(to.rsplit("::").next().unwrap_or(to))
+        );
+        assert_eq!(
+            reply.next_calls[2]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("travel")
+        );
+        assert_eq!(
+            reply.next_calls[2]
+                .arguments
+                .get("from")
+                .and_then(|v| v.as_str()),
+            Some(from)
+        );
+        assert_eq!(
+            reply.next_calls[2]
+                .arguments
+                .get("to")
+                .and_then(|v| v.as_str()),
+            Some(to)
+        );
+        assert!(reply.next_calls[2].arguments.get("world_id").is_none());
+        assert!(!reply.next_calls.iter().any(|c| {
+            c.tool.contains("grep")
+                || c.tool.contains("codebase_search")
+                || c.arguments.get("mode").and_then(|v| v.as_str()) == Some("land")
+        }));
+    }
+
+    #[test]
+    fn fluency_3740_connect_trace_query_then_travel() {
+        let connect = compile_mission(&MissionGoal {
+            goal: "how does foo connect to bar".into(),
+            ..Default::default()
+        });
+        assert_connect_trace_query_then_travel(&connect, "foo", "bar");
+
+        let trace = compile_mission(&MissionGoal {
+            goal: "trace foo to bar".into(),
+            ..Default::default()
+        });
+        assert_connect_trace_query_then_travel(&trace, "foo", "bar");
+
+        let between = compile_mission(&MissionGoal {
+            goal: "path between a.rs::caller and b.rs::foo".into(),
+            ..Default::default()
+        });
+        assert_connect_trace_query_then_travel(&between, "a.rs::caller", "b.rs::foo");
+        assert_eq!(
+            between.next_calls[0]
+                .arguments
+                .get("path")
+                .and_then(|v| v.as_str()),
+            Some("a.rs")
+        );
+        assert_eq!(
+            between.next_calls[1]
+                .arguments
+                .get("path")
+                .and_then(|v| v.as_str()),
+            Some("b.rs")
+        );
+
+        let reach = compile_mission(&MissionGoal {
+            goal: "how does foo reach bar".into(),
+            ..Default::default()
+        });
+        assert_connect_trace_query_then_travel(&reach, "foo", "bar");
+
+        let from_to = compile_mission(&MissionGoal {
+            goal: "path from foo to bar".into(),
+            ..Default::default()
+        });
+        assert_connect_trace_query_then_travel(&from_to, "foo", "bar");
+    }
+
+    #[test]
+    fn fluency_3740_connect_trace_does_not_steal() {
+        let how = compile_mission(&MissionGoal {
+            goal: "how does foo work".into(),
+            ..Default::default()
+        });
+        assert_eq!(how.playbook_id, Some("explore_unknown_crate"));
+        assert!(how.prompt_ir.as_ref().is_none_or(|ir| {
+            ir.get("signals")
+                .and_then(|s| s.get("graph_path"))
+                .and_then(|v| v.as_bool())
+                != Some(true)
+        }));
+
+        let explain = compile_mission(&MissionGoal {
+            goal: "explain pack_context".into(),
+            ..Default::default()
+        });
+        assert_eq!(explain.playbook_id, Some("comprehend_known_file"));
+        assert!(!explain.land_emitted);
+        assert_ne!(
+            explain.next_calls[0]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("travel")
+        );
+
+        let job_a = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(job_a.j_estimate, Some(220.0));
+
+        let mut_kind = compile_mission(&MissionGoal {
+            goal: "apply parameterized_query template".into(),
+            ..Default::default()
+        });
+        assert_eq!(mut_kind.playbook_id, Some("mutate_via_template"));
+
+        let ponytail = compile_mission(&MissionGoal {
+            goal: "implement via ponytail".into(),
+            ..Default::default()
+        });
+        assert_eq!(ponytail.playbook_id, Some("ponytail_implement"));
+        assert_eq!(ponytail.next_calls[1].arguments["mode"], "comprehend");
+
+        let council = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            ..Default::default()
+        });
+        assert_eq!(council.playbook_id, Some("council_design"));
+
+        let search = compile_mission(&MissionGoal {
+            goal: "search for from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(search.playbook_id, Some("locate_known_symbol"));
+        assert_ne!(
+            search.next_calls[0]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("travel")
+        );
+
+        let nav = compile_mission(&MissionGoal {
+            goal: "navigate fluency continent".into(),
+            ..Default::default()
+        });
+        assert_eq!(nav.playbook_id, Some("world_navigate"));
+        assert!(nav.land_emitted);
+        assert_eq!(
+            nav.next_calls[0]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("land")
+        );
+        assert!(nav.prompt_ir.as_ref().is_none_or(|ir| {
+            ir.get("signals")
+                .and_then(|s| s.get("graph_path"))
+                .and_then(|v| v.as_bool())
+                != Some(true)
+        }));
+    }
+
+    #[test]
+    fn fluency_3740_connect_trace_continuation_binds_travel() {
+        let goal = MissionGoal {
+            goal: "how does foo connect to bar".into(),
+            ..Default::default()
+        };
+        let init = compile_mission(&goal);
+        assert_eq!(init.next_calls[0].arguments["name"], "foo");
+
+        let after_q1 = compile_mission(&MissionGoal {
+            last_reply: Some(json!({
+                "ok": true,
+                "tool": "query_ast_node",
+                "name": "foo",
+                "path": "samples/world-4011/a.rs",
+                "match_count": 1,
+                "matches": [{"name": "foo", "hash": "aa", "node_id": 1}]
+            })),
+            last_call: Some(init.next_calls[0].clone()),
+            ..goal.clone()
+        });
+        assert_eq!(after_q1.continuation_kind, Some("advance"));
+        assert_eq!(after_q1.next_calls.len(), 1);
+        assert_eq!(after_q1.next_calls[0].tool, "query_ast_node");
+        assert_eq!(after_q1.next_calls[0].arguments["name"], "bar");
+        assert!(!after_q1.land_emitted);
+
+        let after_q2 = compile_mission(&MissionGoal {
+            last_reply: Some(json!({
+                "ok": true,
+                "tool": "query_ast_node",
+                "name": "bar",
+                "path": "samples/world-4011/b.rs",
+                "match_count": 1,
+                "matches": [{"name": "bar", "hash": "bb", "node_id": 2}]
+            })),
+            last_call: Some(init.next_calls[1].clone()),
+            ..goal.clone()
+        });
+        assert_eq!(after_q2.continuation_kind, Some("advance"));
+        assert_eq!(after_q2.next_calls.len(), 1);
+        assert_eq!(after_q2.next_calls[0].tool, "pack_context");
+        assert_eq!(after_q2.next_calls[0].arguments["mode"], "travel");
+        assert_eq!(after_q2.next_calls[0].arguments["from"], "foo");
+        assert_eq!(after_q2.next_calls[0].arguments["to"], "bar");
+        assert!(!after_q2.land_emitted);
+        assert!(!after_q2.next_calls[0].arguments["from"]
+            .as_str()
+            .unwrap()
+            .contains("H_node"));
+    }
+
+    #[test]
+    fn fluency_3740_named_miss_comprehends_not_inferred_travel() {
+        let goal = MissionGoal {
+            goal: "how does foo connect to bar".into(),
+            ..Default::default()
+        };
+        let miss = compile_mission(&MissionGoal {
+            last_reply: Some(json!({
+                "ok": true,
+                "not_found": true,
+                "tool": "query_ast_node",
+                "name": "foo",
+                "path": "samples/world-4011/c.rs",
+                "match_count": 0,
+                "matches": []
+            })),
+            last_call: Some(ToolCall {
+                tool: "query_ast_node".into(),
+                arguments: json!({ "name": "foo" }),
+            }),
+            ..goal.clone()
+        });
+        assert_eq!(miss.continuation_kind, Some("named_miss"));
+        assert_eq!(miss.next_calls[0].tool, "pack_context");
+        assert_eq!(miss.next_calls[0].arguments["mode"], "comprehend");
+        assert_eq!(
+            miss.next_calls[0].arguments["path"],
+            "samples/world-4011/c.rs"
+        );
+
+        let ambig = compile_mission(&MissionGoal {
+            last_reply: Some(json!({
+                "ok": true,
+                "tool": "query_ast_node",
+                "name": "foo",
+                "path": "samples/world-4011/c.rs",
+                "match_count": 2,
+                "matches": [
+                    {"name": "foo", "hash": "aa", "node_id": 1},
+                    {"name": "foo", "hash": "bb", "node_id": 2}
+                ]
+            })),
+            last_call: Some(ToolCall {
+                tool: "query_ast_node".into(),
+                arguments: json!({ "name": "foo" }),
+            }),
+            ..goal
+        });
+        assert_eq!(ambig.continuation_kind, Some("named_miss"));
+        assert_eq!(ambig.next_calls[0].arguments["mode"], "comprehend");
+        assert_ne!(
+            ambig.next_calls[0]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("travel")
+        );
+    }
+
     const PROMPT_IR_GOLDEN_GOALS: &[&str] = &[
         "Can we improve the fluency feature in symbotree",
         "Can we improve the frobnicator",
@@ -6006,7 +6579,43 @@ mod tests {
         "implement PromptIR struct for fluency Phase 2",
         "how should we architect the next fluency rail",
         "how should we architect the next fluency rail; do not implement",
+        "how does foo connect to bar",
+        "trace foo to bar",
+        "path between a.rs::caller and b.rs::foo",
     ];
+
+    #[test]
+    fn fluency_3740_prompt_ir_sidecar_golden() {
+        let sidecar = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/project-files/16-agent-fluency/AGENT-3740-prompt-ir-golden.json");
+        let want = std::fs::read_to_string(&sidecar).unwrap_or_default();
+        let goals = [
+            "how does foo connect to bar",
+            "trace foo to bar",
+            "path between a.rs::caller and b.rs::foo",
+        ];
+        let rows: Vec<Value> = goals
+            .iter()
+            .map(|goal| {
+                let (path, name) = parse_path_name_from_goal(goal);
+                let ir = compile_prompt_ir(goal, &path, &name);
+                json!({ "goal": goal, "ir": ir.to_json() })
+            })
+            .collect();
+        let got = serde_json::to_string_pretty(&rows).expect("serialize") + "\n";
+        if got != want {
+            let _ = std::fs::write("/tmp/AGENT-3740-prompt-ir-golden.got.json", &got);
+        }
+        assert_eq!(
+            got, want,
+            "AGENT-3740 Prompt-IR sidecar golden drifted; see /tmp/AGENT-3740-prompt-ir-golden.got.json"
+        );
+        for row in &rows {
+            assert_eq!(row["ir"]["signals"]["graph_path"], true);
+            assert_eq!(row["ir"]["world_navigate"], false);
+        }
+        assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+    }
 
     #[test]
     fn fluency_3721_prompt_ir_golden() {

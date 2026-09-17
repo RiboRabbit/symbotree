@@ -656,6 +656,166 @@ def test_fluency_3721_prompt_ir_golden():
     assert improve["playbook_id"] == "comprehend_known_file"
 
 
+def test_fluency_3740_connect_trace_query_then_travel():
+    connect = compile_mission("how does foo connect to bar")
+    assert connect["playbook_id"] == "world_navigate"
+    assert connect["land_emitted"] is False
+    assert connect["mcp_tools_new"] == 0
+    assert connect["prompt_ir"]["signals"]["graph_path"] is True
+    assert [c["tool"] for c in connect["next_calls"]] == [
+        "query_ast_node",
+        "query_ast_node",
+        "pack_context",
+    ]
+    assert connect["next_calls"][0]["arguments"]["name"] == "foo"
+    assert connect["next_calls"][1]["arguments"]["name"] == "bar"
+    assert connect["next_calls"][2]["arguments"]["mode"] == "travel"
+    assert connect["next_calls"][2]["arguments"]["from"] == "foo"
+    assert connect["next_calls"][2]["arguments"]["to"] == "bar"
+    assert "world_id" not in connect["next_calls"][2]["arguments"]
+
+    trace = compile_mission("trace foo to bar")
+    assert trace["next_calls"][2]["arguments"]["mode"] == "travel"
+    assert trace["land_emitted"] is False
+
+    between = compile_mission("path between a.rs::caller and b.rs::foo")
+    assert between["playbook_id"] == "world_navigate"
+    assert between["land_emitted"] is False
+    assert between["next_calls"][0]["arguments"]["path"] == "a.rs"
+    assert between["next_calls"][1]["arguments"]["path"] == "b.rs"
+    assert between["next_calls"][2]["arguments"]["from"] == "a.rs::caller"
+    assert between["next_calls"][2]["arguments"]["to"] == "b.rs::foo"
+
+
+def test_fluency_3740_connect_trace_does_not_steal():
+    how = compile_mission("how does foo work")
+    assert how["playbook_id"] == "explore_unknown_crate"
+    assert not (how.get("prompt_ir") or {}).get("signals", {}).get("graph_path")
+
+    explain = compile_mission("explain pack_context")
+    assert explain["playbook_id"] == "comprehend_known_file"
+    assert explain["next_calls"][0]["arguments"]["mode"] == "comprehend"
+
+    job_a = compile_mission("edit allowlist.rs::from_names")
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+
+    mut_kind = compile_mission("apply parameterized_query template")
+    assert mut_kind["playbook_id"] == "mutate_via_template"
+
+    ponytail = compile_mission("implement via ponytail")
+    assert ponytail["playbook_id"] == "ponytail_implement"
+    assert ponytail["next_calls"][1]["arguments"]["mode"] == "comprehend"
+
+    council = compile_mission("how should we architect the next fluency rail")
+    assert council["playbook_id"] == "council_design"
+
+    search = compile_mission("search for from_names")
+    assert search["playbook_id"] == "locate_known_symbol"
+
+    nav = compile_mission("navigate fluency continent")
+    assert nav["playbook_id"] == "world_navigate"
+    assert nav["land_emitted"] is True
+    assert nav["next_calls"][0]["arguments"]["mode"] == "land"
+    assert not nav["prompt_ir"]["signals"].get("graph_path")
+
+
+def test_fluency_3740_prompt_ir_sidecar_golden():
+    golden_path = (
+        Path(__file__).resolve().parents[3]
+        / "docs/project-files/16-agent-fluency/AGENT-3740-prompt-ir-golden.json"
+    )
+    rows = json.loads(golden_path.read_text())
+    assert len(rows) >= 3
+    for row in rows:
+        ir = compile_prompt_ir(row["goal"])
+        assert ir == row["ir"], row["goal"]
+        assert ir["signals"]["graph_path"] is True
+        assert ir["world_navigate"] is False
+
+
+def test_fluency_3740_continuation_binds_travel():
+    goal = "how does foo connect to bar"
+    init = compile_mission(goal)
+    assert init["next_calls"][0]["arguments"]["name"] == "foo"
+    after_q1 = compile_mission(
+        goal,
+        last_call=init["next_calls"][0],
+        last_reply={
+            "ok": True,
+            "tool": "query_ast_node",
+            "name": "foo",
+            "path": "samples/world-4011/a.rs",
+            "match_count": 1,
+            "matches": [{"name": "foo", "hash": "aa", "node_id": 1}],
+        },
+    )
+    assert after_q1["continuation_kind"] == "advance"
+    assert len(after_q1["next_calls"]) == 1
+    assert after_q1["next_calls"][0]["tool"] == "query_ast_node"
+    assert after_q1["next_calls"][0]["arguments"]["name"] == "bar"
+    assert after_q1["land_emitted"] is False
+
+    after_q2 = compile_mission(
+        goal,
+        last_call=init["next_calls"][1],
+        last_reply={
+            "ok": True,
+            "tool": "query_ast_node",
+            "name": "bar",
+            "path": "samples/world-4011/b.rs",
+            "match_count": 1,
+            "matches": [{"name": "bar", "hash": "bb", "node_id": 2}],
+        },
+    )
+    assert after_q2["continuation_kind"] == "advance"
+    assert len(after_q2["next_calls"]) == 1
+    assert after_q2["next_calls"][0]["tool"] == "pack_context"
+    assert after_q2["next_calls"][0]["arguments"]["mode"] == "travel"
+    assert after_q2["next_calls"][0]["arguments"]["from"] == "foo"
+    assert after_q2["next_calls"][0]["arguments"]["to"] == "bar"
+    assert after_q2["land_emitted"] is False
+    assert "H_node" not in after_q2["next_calls"][0]["arguments"]["from"]
+
+
+def test_fluency_3740_named_miss_comprehends_not_inferred_travel():
+    miss = compile_mission(
+        "how does foo connect to bar",
+        last_call={"tool": "query_ast_node", "arguments": {"name": "foo"}},
+        last_reply={
+            "ok": True,
+            "not_found": True,
+            "tool": "query_ast_node",
+            "name": "foo",
+            "path": "samples/world-4011/c.rs",
+            "match_count": 0,
+            "matches": [],
+        },
+    )
+    assert miss["continuation_kind"] == "named_miss"
+    assert miss["next_calls"][0]["tool"] == "pack_context"
+    assert miss["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert miss["next_calls"][0]["arguments"]["path"] == "samples/world-4011/c.rs"
+
+    ambig = compile_mission(
+        "how does foo connect to bar",
+        last_call={"tool": "query_ast_node", "arguments": {"name": "foo"}},
+        last_reply={
+            "ok": True,
+            "tool": "query_ast_node",
+            "name": "foo",
+            "path": "samples/world-4011/c.rs",
+            "match_count": 2,
+            "matches": [
+                {"name": "foo", "hash": "aa", "node_id": 1},
+                {"name": "foo", "hash": "bb", "node_id": 2},
+            ],
+        },
+    )
+    assert ambig["continuation_kind"] == "named_miss"
+    assert ambig["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert ambig["next_calls"][0]["arguments"].get("mode") != "travel"
+
+
 def test_fluency_3721_council_design_does_not_steal():
     compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
     design = compile_mission("how should we architect the next fluency rail")

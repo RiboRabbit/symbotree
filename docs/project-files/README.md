@@ -351,6 +351,9 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3722-lovability-suite-evidence.json` | `AGENT-3722` | Phase 3 F15–F18 scripted eval; all rates 1.0 |
 | `AGENT-3722-self-evolution-runbook.md` | `AGENT-3722` | Phase 4 SOP: product-ask → council → implement → verify → soak |
 | `AGENT-3722-self-evolution-evidence.json` | `AGENT-3722` | Phase 4 compile-loop lock; Ponytail reuse; Phase 5 not opened |
+| `AGENT-3740-promptir-connect-trace.md` | `AGENT-3740` | PromptIR `graph_path`: two names + connect/trace → query×2 then `mode=travel`; no 33rd playbook |
+| `AGENT-3740-promptir-connect-trace-evidence.json` | `AGENT-3740` | query×2 travel; non-steal; named_miss; `\|P\|≤32`; `mcp_tools_new=0` |
+| `AGENT-3740-prompt-ir-golden.json` | `AGENT-3740` | Sidecar PromptIR golden (≥3 connect/trace goals); 3721 existing rows unrewritten |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 

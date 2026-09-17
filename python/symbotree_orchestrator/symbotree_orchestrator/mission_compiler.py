@@ -470,6 +470,151 @@ def _world_navigate_intent(g: str) -> bool:
     )
 
 
+# AGENT-3740: connect/trace/between with two names. Reuses world_navigate
+# travel emission as query×2 then mode=travel. Catalog |P| stays ≤32.
+_GRAPH_PATH_STOP = frozenset(
+    {
+        "how",
+        "does",
+        "do",
+        "did",
+        "the",
+        "a",
+        "an",
+        "to",
+        "from",
+        "and",
+        "between",
+        "connect",
+        "connects",
+        "connected",
+        "connecting",
+        "connection",
+        "trace",
+        "traces",
+        "traced",
+        "tracing",
+        "path",
+        "reach",
+        "reaches",
+        "reached",
+        "reaching",
+        "in",
+        "of",
+        "for",
+        "with",
+        "into",
+        "onto",
+        "via",
+        "than",
+        "or",
+        "as",
+        "on",
+        "at",
+        "by",
+        "not",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "this",
+        "that",
+        "these",
+        "those",
+        "please",
+        "show",
+        "me",
+        "us",
+        "what",
+        "which",
+        "where",
+        "when",
+        "why",
+        "can",
+        "could",
+        "would",
+        "should",
+        "we",
+        "i",
+        "you",
+        "it",
+    }
+)
+
+
+def _graph_path_link_intent(g: str) -> bool:
+    return any(
+        k in g
+        for k in ("connect", "trace", "between", "path from", "reach")
+    )
+
+
+def _graph_path_steal_guard(g: str) -> bool:
+    if _mutate_template_intent(g) or _ponytail_intent(g):
+        return True
+    if _design_intent(g) and not _comprehend_intent(g):
+        return True
+    if _search_name_from_goal(g):
+        return True
+    p, n = parse_path_name(g)
+    return bool(p and n and _edit_intent(g) and not _comprehend_intent(g))
+
+
+def _graph_path_token(seed: str) -> tuple[str | None, str] | None:
+    tok = seed.strip(".,;!?()[]{}'\"`")
+    if not tok:
+        return None
+    if "::" in tok:
+        path, name = tok.split("::", 1)
+        name = name.strip(".,;!?()[]{}'\"`")
+        if path and name:
+            return path, name
+        return None
+    if not all(c.isalnum() or c == "_" for c in tok):
+        return None
+    if not (tok[0].isalpha() or tok[0] == "_"):
+        return None
+    if tok.lower() in _GRAPH_PATH_STOP:
+        return None
+    return None, tok
+
+
+def _graph_path_endpoints(goal: str) -> tuple[tuple[str | None, str], tuple[str | None, str]] | None:
+    found: list[tuple[str | None, str]] = []
+    for seed in goal.split():
+        ep = _graph_path_token(seed)
+        if ep and ep not in found:
+            found.append(ep)
+    if len(found) >= 2:
+        return found[0], found[1]
+    return None
+
+
+def _graph_path_intent(g: str) -> bool:
+    lower = g.lower()
+    return (
+        _graph_path_link_intent(lower)
+        and not _graph_path_steal_guard(lower)
+        and _graph_path_endpoints(g) is not None
+    )
+
+
+def _ir_graph_path(ir: dict[str, Any]) -> bool:
+    return bool((ir.get("signals") or {}).get("graph_path"))
+
+
+def _travel_token(ep: tuple[str | None, str]) -> str:
+    path, name = ep
+    return f"{path}::{name}" if path else name
+
+
+def _keep_selected_on_known(pid: str, goal: str) -> bool:
+    return pid in KEEP_SELECTED_ON_KNOWN or (
+        pid == "world_navigate" and _graph_path_intent(goal)
+    )
+
+
 def _edit_intent(g: str) -> bool:
     return any(
         k in g for k in ("edit", "mutate", "change", "fix", "patch", "rewrite")
@@ -884,7 +1029,7 @@ def _design_intent(g: str) -> bool:
 
 
 def _prompt_signals(g: str) -> dict[str, bool]:
-    return {
+    signals = {
         "plan": _contains_word(g, "plan") or "planning" in g,
         "verify": "verify" in g or "verification" in g,
         "memory": _contains_word(g, "memory"),
@@ -893,6 +1038,9 @@ def _prompt_signals(g: str) -> dict[str, bool]:
         "loop": _contains_word(g, "loop") or "autonomous-loop" in g,
         "xml_tools": "xml" in g or "antml" in g or "<tool" in g,
     }
+    if _graph_path_intent(g):
+        signals["graph_path"] = True
+    return signals
 
 
 def _prompt_mode(ir: dict[str, Any]) -> str:
@@ -908,6 +1056,8 @@ def _prompt_mode(ir: dict[str, Any]) -> str:
         return "Ver"
     if ir["ponytail"]:
         return "Implement"
+    if _ir_graph_path(ir):
+        return "Explore"
     if ir["design"] and not ir["edit"]:
         return "Design"
     if ir["comprehend"] and (ir["path"] or ir["name"] or ir["lexicon_term"]):
@@ -976,12 +1126,14 @@ def _matches(pb: dict[str, Any], ir: dict[str, Any]) -> bool:
             and (ir["edit"] or (not ir["loc"] and not ir["ponytail"]))
             and not ir["mutate"]
             and not (ir["comprehend"] and not ir["edit"])
+            and not _ir_graph_path(ir)
         )
     if pid == "locate_known_symbol":
         return (
             (known or (ir["loc"] and ir.get("name")))
             and (not ir["edit"])
             and (ir["loc"] or ir["comprehend"])
+            and not _ir_graph_path(ir)
         )
     if pid == "comprehend_known_file":
         return (
@@ -995,6 +1147,7 @@ def _matches(pb: dict[str, Any], ir: dict[str, Any]) -> bool:
             and not ir["heavy_roam"]
             and not ir["world_navigate"]
             and not ir["ponytail"]
+            and not _ir_graph_path(ir)
             and not (ir["design"] and not ir["comprehend"] and not ir["improve"])
         )
     if pid == "council_design":
@@ -1028,6 +1181,7 @@ def _matches(pb: dict[str, Any], ir: dict[str, Any]) -> bool:
                 or (ir["design"] and not ir["ponytail"] and not ir["mutate"])
             )
             and not ir["heavy_roam"]
+            and not _ir_graph_path(ir)
         )
     if pid == "heavy_roam_explore":
         return (not known) and ir["heavy_roam"]
@@ -1038,7 +1192,7 @@ def _matches(pb: dict[str, Any], ir: dict[str, Any]) -> bool:
     if pid == "heal_sast_known_file":
         return ir["heal"] and ir["scan"] and not ir["mutate"]
     if pid == "world_navigate":
-        return (not ir["soak"]) and ir["world_navigate"]
+        return (not ir["soak"]) and (ir["world_navigate"] or _ir_graph_path(ir))
     if pid == "closed_loop_status":
         return ir["closed_loop"]
     if pid == "resume_null_delta":
@@ -1213,6 +1367,30 @@ def _emit_calls(
             {"tool": "run_sast_scan", "arguments": {"path": p}},
         ]
     if pid == "world_navigate":
+        if _graph_path_intent(goal):
+            ends = _graph_path_endpoints(goal)
+            if ends:
+                (fp, fn), (tp, tn) = ends
+
+                def q(path: str | None, name: str) -> dict[str, Any]:
+                    args: dict[str, Any] = {"name": name}
+                    if path:
+                        args["path"] = path
+                    return {"tool": "query_ast_node", "arguments": args}
+
+                return [
+                    q(fp, fn),
+                    q(tp, tn),
+                    {
+                        "tool": "pack_context",
+                        "arguments": {
+                            "mode": "travel",
+                            "from": _travel_token((fp, fn)),
+                            "to": _travel_token((tp, tn)),
+                            "policy": "fast",
+                        },
+                    },
+                ]
         return [
             _land_pack_call(wid),
             {
@@ -1672,6 +1850,38 @@ def _call_fingerprint(call: dict[str, Any]) -> str:
     return f"{call.get('tool')}:{json.dumps(args, sort_keys=True, default=str)}"
 
 
+def _planned_index(planned: list[dict[str, Any]], last: dict[str, Any]) -> int | None:
+    """AGENT-3740: two query_ast_node steps share a tool; match `name` first."""
+    if last.get("tool") == "query_ast_node":
+        name = (last.get("arguments") or {}).get("name")
+        if name:
+            for i, c in enumerate(planned):
+                if (
+                    c.get("tool") == "query_ast_node"
+                    and (c.get("arguments") or {}).get("name") == name
+                ):
+                    return i
+    fp = _call_fingerprint(last)
+    for i, c in enumerate(planned):
+        if _call_fingerprint(c) == fp:
+            return i
+    mode = _call_mode(last)
+    for i, c in enumerate(planned):
+        if c.get("tool") == last.get("tool") and (mode is None or _call_mode(c) == mode):
+            return i
+    return None
+
+
+def _graph_path_query_ambiguous(last: dict[str, Any]) -> bool:
+    n = last.get("match_count")
+    if n is None and isinstance(last.get("matches"), list):
+        n = len(last["matches"])
+    try:
+        return int(n) > 1
+    except (TypeError, ValueError):
+        return False
+
+
 def _call_mode(call: dict[str, Any]) -> str | None:
     return (call.get("arguments") or {}).get("mode")
 
@@ -1789,7 +1999,7 @@ def _compile_continuation(
     known = bool(path and name)
     selected, q_honesty = select_playbook(goal, path, name, force_playbook)
     if known:
-        if selected and selected["id"] in KEEP_SELECTED_ON_KNOWN | {"locate_known_symbol"}:
+        if selected and _keep_selected_on_known(selected["id"], goal):
             effective = selected
         else:
             effective = next(x for x in _PLAYBOOKS if x["id"] == "locate_edit_known_symbol")
@@ -1953,6 +2163,30 @@ def _compile_continuation(
                 },
             )
 
+    if _graph_path_intent(goal) and (
+        _is_named_miss(last_reply) or _graph_path_query_ambiguous(last_reply)
+    ):
+        miss = _named_miss_comprehend(last_reply)
+        if miss:
+            return same_or_emit(
+                miss,
+                "named_miss",
+                {
+                    "action": "retry_with_correct_name_or_comprehend",
+                    "note": "AGENT-3740 / AGENT-3718: 0 or N>1 hits → named_miss comprehend; never a dangling INFERRED hop.",
+                },
+            )
+        return finish(
+            [],
+            "named_miss",
+            False,
+            "named_miss",
+            {
+                "action": "retry_with_correct_name_or_comprehend",
+                "note": "AGENT-3740 / AGENT-3718: unresolved or AMBIGUOUS connect/trace name; never emit travel placeholders or INFERRED identity.",
+            },
+        )
+
     if last_reply.get("ok") is False:
         rec = _recovery_hint_call(last_reply)
         if rec:
@@ -1978,15 +2212,7 @@ def _compile_continuation(
         )
 
     if prev:
-        mode = _call_mode(prev)
-        idx = next(
-            (
-                i
-                for i, c in enumerate(planned)
-                if c.get("tool") == prev.get("tool") and (mode is None or _call_mode(c) == mode)
-            ),
-            None,
-        )
+        idx = _planned_index(planned, prev)
         if idx is not None:
             if idx + 1 >= len(planned):
                 if _call_mode(prev) == "land":
@@ -2269,7 +2495,7 @@ def compile_mission(
     forced = bool(force_playbook)
     effective = selected
     if known and not forced:
-        if selected["id"] in KEEP_SELECTED_ON_KNOWN:
+        if _keep_selected_on_known(selected["id"], goal):
             effective = selected
         else:
             effective = next(x for x in _PLAYBOOKS if x["id"] == "locate_edit_known_symbol")
