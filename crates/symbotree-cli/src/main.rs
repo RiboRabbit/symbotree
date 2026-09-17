@@ -44,7 +44,7 @@ use symbotree_decoder::{
 };
 use symbotree_engine::{
     aggregate_prefill_suite, gatekeep_intents_parallel_with, measure_prefill_latency,
-    run_autonomous_edit_loop, BackendKind, EngineOptions, GatekeepOptions, GateVerdict,
+    run_autonomous_edit_loop, BackendKind, EngineOptions, GateVerdict, GatekeepOptions,
     NeuralEngine, PrefillLatencyReport, RouterConfig,
 };
 use symbotree_parser::{
