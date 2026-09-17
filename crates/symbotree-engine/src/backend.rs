@@ -80,6 +80,13 @@ impl CapabilityRequirements {
 pub trait IntentBackend: Send + Sync {
     fn kind(&self) -> BackendKind;
 
+    /// Backend that actually produced intents. Defaults to [`Self::kind`].
+    /// Cloud/Local override this to [`BackendKind::Mock`] while interpret
+    /// still delegates (ENGINE-405: no authority laundering).
+    fn actual_kind(&self) -> BackendKind {
+        self.kind()
+    }
+
     /// Interpret a ranked/thresholded symbol stream into abstract surgery intents.
     fn interpret(
         &self,
@@ -124,38 +131,9 @@ impl IntentBackend for MockBackend {
             push_symbol_intent(ranked, &mut seen, &mut intents);
         }
 
-        if intents.is_empty() {
-            // Still produce a no-op-free structural intent against the highest
-            // ranked hashed symbol so the DoD path always exercises SurgeryIntent.
-            if let Some(ranked) = stream
-                .symbols
-                .iter()
-                .filter(|s| s.symbol.hash.is_some())
-                .max_by(|a, b| {
-                    a.score
-                        .partial_cmp(&b.score)
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
-            {
-                let hash = ranked.symbol.hash.clone().expect("filtered");
-                intents.push(SurgeryIntent {
-                    target_hash: hash,
-                    operation: SurgeryOp::Replace {
-                        replacement_kind: "secure_node".into(),
-                    },
-                    rationale: format!(
-                        "fallback structural replace on highest-rank symbol `{}`",
-                        ranked.symbol.name.as_deref().unwrap_or(&ranked.symbol.kind)
-                    ),
-                });
-            }
-        }
-
-        if intents.is_empty() {
-            return Err(BackendError::EmptyIntents {
-                kind: BackendKind::Mock,
-            });
-        }
+        // ENGINE-405: a completed search with no supported pattern is success,
+        // not a backend crash and not a proof of safety. Callers read
+        // `no_supported_match` on the routing report.
         Ok(intents)
     }
 }
@@ -289,6 +267,10 @@ impl IntentBackend for LocalLlmBackend {
         BackendKind::Local
     }
 
+    fn actual_kind(&self) -> BackendKind {
+        BackendKind::Mock
+    }
+
     fn interpret(
         &self,
         stream: &RankedSymbolStream,
@@ -334,6 +316,10 @@ impl Default for CloudLlmBackend {
 impl IntentBackend for CloudLlmBackend {
     fn kind(&self) -> BackendKind {
         BackendKind::Cloud
+    }
+
+    fn actual_kind(&self) -> BackendKind {
+        BackendKind::Mock
     }
 
     fn interpret(
@@ -433,5 +419,31 @@ mod tests {
                 ref replacement_kind
             } if replacement_kind == "secure_copy"
         ));
+    }
+
+    #[test]
+    fn mock_emits_replace_for_malloc() {
+        let backend = MockBackend;
+        let stream = stream_with("malloc", IntentOp::Call);
+        let intents = backend.interpret(&stream, &[]).unwrap();
+        assert_structural_only(&intents).unwrap();
+        assert!(matches!(
+            intents[0].operation,
+            SurgeryOp::Replace {
+                ref replacement_kind
+            } if replacement_kind == "secure_alloc"
+        ));
+    }
+
+    #[test]
+    fn mock_refuses_invented_intent_on_benign_hashed_symbol() {
+        let backend = MockBackend;
+        let stream = stream_with("printf", IntentOp::Call);
+        let intents = backend.interpret(&stream, &[]).unwrap();
+        assert!(
+            intents.is_empty(),
+            "expected no invented repair, got {intents:?}"
+        );
+        assert_eq!(backend.actual_kind(), BackendKind::Mock);
     }
 }

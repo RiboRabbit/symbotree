@@ -109,6 +109,10 @@ impl RoutedBackend {
         }
     }
 
+    pub fn actual_kind(&self) -> BackendKind {
+        self.as_intent_backend().actual_kind()
+    }
+
     pub fn as_intent_backend(&self) -> &dyn IntentBackend {
         match self {
             Self::Mock(b) => b,
@@ -154,6 +158,23 @@ mod tests {
         };
         let decision = route(&reqs, &RouterConfig::default());
         assert_eq!(decision.selected, BackendKind::Local);
+    }
+
+    #[test]
+    fn materialized_local_reports_mock_actual() {
+        let decision = route(
+            &CapabilityRequirements {
+                context_tokens: 1024,
+                require_local: true,
+                needs_large_context: false,
+                needs_structured_tools: false,
+                local_vram_bytes: None,
+            },
+            &RouterConfig::default(),
+        );
+        let backend = materialize(&decision);
+        assert_eq!(backend.kind(), BackendKind::Local);
+        assert_eq!(backend.actual_kind(), BackendKind::Mock);
     }
 
     #[test]

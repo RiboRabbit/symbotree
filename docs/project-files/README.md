@@ -93,6 +93,7 @@ artifacts; they are grouped here by role and epic ID.
 | `02-CACHE-200-sqlite-ast-hash-cache.docx` | `CACHE-200` | Deterministic SQLite AST node hash cache |
 | `03-STREAM-300-thresholded-symbol-ranking.docx` | `STREAM-300` | Thresholded symbol ranking / compression stream |
 | `04-ENGINE-400-neuro-symbolic-reasoning.docx` | `ENGINE-400` | LLM + Z3 neuro-symbolic reasoning engine |
+| `ENGINE-405-interpret-honesty-notes.md` | `ENGINE-405` | No-supported-match is success; requested vs actual backend |
 | `05-DECODER-500-local-ast-surgery.docx` | `DECODER-500` | Local AST surgery decoder & deterministic patching |
 | `06-INSTRUMENT-600-ebpf-instrumentation.docx` | `INSTRUMENT-600` | AST-driven eBPF / bpftime instrumentation |
 
