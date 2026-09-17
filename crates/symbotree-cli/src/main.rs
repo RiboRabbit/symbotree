@@ -43,8 +43,9 @@ use symbotree_decoder::{
     parse_intent_batch_str, DecodeRequest, NativeCompiler,
 };
 use symbotree_engine::{
-    aggregate_prefill_suite, measure_prefill_latency, run_autonomous_edit_loop, BackendKind,
-    EngineOptions, GateVerdict, NeuralEngine, PrefillLatencyReport, RouterConfig,
+    aggregate_prefill_suite, gatekeep_intents_parallel_with, measure_prefill_latency,
+    run_autonomous_edit_loop, BackendKind, EngineOptions, GatekeepOptions, GateVerdict,
+    NeuralEngine, PrefillLatencyReport, RouterConfig,
 };
 use symbotree_parser::{
     map_cross_language_boundaries, parse_masked_source, parse_source, AsgParseUnit,
@@ -3543,12 +3544,26 @@ fn run_command(cli: Cli) -> Result<()> {
                                 stream_options,
                                 rank_options,
                             )?;
-                            let mut engine = NeuralEngine::new(EngineOptions {
-                                smt_gate: true,
-                                ..EngineOptions::default()
-                            });
-                            let report = engine.route_intents(&ranked, &[])?;
-                            match report.gatekeeping {
+                            // ENGINE-405: `route_intents` re-interprets the
+                            // stream. Mock may honestly return
+                            // no_supported_match when no insecure/alloc/risk
+                            // name is present (e.g. RawSQLExecution via
+                            // `--intent`). Gate the caller-supplied batch.
+                            let report_gate = if let Some(batch) = provided_intents.as_ref() {
+                                Some(gatekeep_intents_parallel_with(
+                                    &ranked,
+                                    batch,
+                                    None,
+                                    GatekeepOptions::default(),
+                                ))
+                            } else {
+                                let mut engine = NeuralEngine::new(EngineOptions {
+                                    smt_gate: true,
+                                    ..EngineOptions::default()
+                                });
+                                engine.route_intents(&ranked, &[])?.gatekeeping
+                            };
+                            match report_gate {
                                 Some(gate)
                                     if gate.verdict == GateVerdict::Approved
                                         && gate.decoder_admitted =>
