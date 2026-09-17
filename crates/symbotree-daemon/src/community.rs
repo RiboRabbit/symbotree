@@ -296,15 +296,21 @@ impl CommunityIndex {
         };
         if let Some(id) = tint.community_id.as_ref() {
             obj.insert("community_id".into(), json!(id));
+            if let Some(c) = tint.cohesion {
+                obj.insert("cohesion".into(), json!(c));
+            }
         }
-        if let Some(c) = tint.cohesion {
-            obj.insert("cohesion".into(), json!(c));
+        // Omit zeros: empty/single-file worlds stay theater-free and Evict_B
+        // does not pay for `god_degree: 0` on every hub.
+        if tint.god_degree > 0 {
+            obj.insert("god_degree".into(), json!(tint.god_degree));
         }
-        obj.insert("god_degree".into(), json!(tint.god_degree));
-        obj.insert(
-            "god_degree_in_community".into(),
-            json!(tint.god_degree_in_community),
-        );
+        if tint.god_degree_in_community > 0 {
+            obj.insert(
+                "god_degree_in_community".into(),
+                json!(tint.god_degree_in_community),
+            );
+        }
     }
 }
 

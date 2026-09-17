@@ -2668,13 +2668,17 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     let h_s = merkle_horizon(&horizon);
     // Bank preferred hubs before reply_cap eviction so quest can rehydrate.
     let hub_bank = horizon.clone();
-    let _ = cache.resolve_cross_file_edges();
+    // Do not `resolve_cross_file_edges` here: RankOptions include ASG edges in
+    // STREAM, so persisting EXTRACTED hops would inflate the next pack_hub and
+    // break warm-land hub_stream_cov at the 3700 floor. Community uses edges
+    // already in CACHE (intra-file / prior roam). Quest/roam may resolve.
     let community = CommunityIndex::from_open_cache(
         &cache,
         true,
         ranked.iter().chain(horizon.iter()).map(|h| h.path.as_str()),
     );
-    let _community_scope = community.enter();
+    // Stamp after Evict_B so tint JSON cannot drop hub_stream_cov below 0.45.
+    // If tint overflows reply_cap, omit it (no theater under budget pressure).
     world_registry()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
@@ -2894,6 +2898,13 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     // so a costly last hub cannot empty the atlas when a cheaper hub fits.
     let (mut payload, evicted_count, bank_rehydrate) =
         evict_until_fits_with_bank(&mut horizon_mut, &ranked_bank, reply_cap, |hz| build(hz));
+    {
+        let _community_scope = community.enter();
+        let stamped = build(&horizon_mut);
+        if estimate_payload_tokens(&stamped) <= reply_cap {
+            payload = stamped;
+        }
+    }
     if horizon_mut.is_empty() && !ranked_bank.is_empty() {
         // CLOUD-1611 R10 / floor residual: never cite stale H+M when B already
         // meets it. Suggest measured minimum from the cheapest 1-hub probe.
