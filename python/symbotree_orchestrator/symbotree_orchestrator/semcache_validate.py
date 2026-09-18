@@ -52,9 +52,14 @@ REQUIRED_DOCS = (
     Path("docs/project-files/19-kernel/KERNEL-4200-parking-lot.md"),
 )
 CHARTER_4406 = Path("docs/project-files/20-semcache/CACHE-4406-minhash-file-dedup.md")
+CHARTER_4015 = Path("docs/project-files/14-world/WORLD-4015-scip-ingest.md")
 FILE_MINHASH_RS = Path("crates/symbotree-daemon/src/file_minhash.rs")
 FILE_MINHASH_PY = Path(
     "python/symbotree_orchestrator/symbotree_orchestrator/file_minhash.py"
+)
+SCIP_INGEST_RS = Path("crates/symbotree-cache/src/scip_ingest.rs")
+SCIP_INGEST_PY = Path(
+    "python/symbotree_orchestrator/symbotree_orchestrator/scip_ingest.py"
 )
 EVIDENCE_4403 = Path(
     "docs/project-files/20-semcache/CACHE-4403-vault-wrap-session-pack-evidence.json"
@@ -85,9 +90,9 @@ BANNED_TOOL_NAMES = (
     "query_graph",
 )
 LSH_IDENTITY_PATTERNS = (
-    r"NodeHash\s*\(\s*(?:sketch|minhash|lsh|simhash)",
-    r"INSERT\s+INTO\s+nodes[^;]{0,200}(?:minhash|lsh|simhash)",
-    r"PRIMARY\s+KEY[^,\n]{0,80}(?:minhash|lsh|simhash)",
+    r"NodeHash\s*\(\s*(?:sketch|minhash|lsh|simhash|scip)",
+    r"INSERT\s+INTO\s+nodes[^;]{0,200}(?:minhash|lsh|simhash|scip_v1:)",
+    r"PRIMARY\s+KEY[^,\n]{0,80}(?:minhash|lsh|simhash|scip_v1:)",
 )
 FIRST_PARTY_MANIFEST_GLOBS = (
     "Cargo.toml",
@@ -367,6 +372,53 @@ def verify_semcache(
             errors.append("cache_4406_python_missing_surgery_refuse")
     else:
         errors.append("missing_file_minhash_py")
+
+    t4015 = catalog.get("WORLD-4015")
+    if t4015 is not None:
+        errors.append("WORLD-4015_must_not_be_phase_54_catalog_child")
+    charter_4015 = root / CHARTER_4015
+    if charter_4015.is_file():
+        c4015 = charter_4015.read_text(encoding="utf-8")
+        for needle in (
+            "WORLD-4010",
+            "WORLD-4011",
+            "extractor adapter",
+            "H_node",
+            "execute_ast_surgery",
+            "scip_ref",
+        ):
+            if needle not in c4015:
+                errors.append(f"world_4015_charter_missing:{needle}")
+    else:
+        errors.append("missing_WORLD-4015_charter")
+    if parking_4400.is_file():
+        park_4400 = parking_4400.read_text(encoding="utf-8")
+        if "WORLD-4015" not in park_4400:
+            errors.append("parking_lot_missing_named_park_WORLD-4015")
+        if "PARK-W-15" not in park_4400:
+            errors.append("parking_lot_missing_PARK-W-15")
+    scip_rs = root / SCIP_INGEST_RS
+    if scip_rs.is_file():
+        scip = scip_rs.read_text(encoding="utf-8")
+        if "CREATE TABLE" in scip:
+            errors.append("world_4015_must_not_create_sqlite_table")
+        if "extractor_adapter" not in scip:
+            errors.append("world_4015_missing_extractor_adapter_role")
+        if "scip_v1:" not in scip:
+            errors.append("world_4015_missing_symbol_prefix")
+        if "SYMBOTREE_SCIP_INGEST" not in scip:
+            errors.append("world_4015_missing_fail_closed_flag")
+    else:
+        errors.append("missing_scip_ingest_rs")
+    scip_py = root / SCIP_INGEST_PY
+    if scip_py.is_file():
+        scip_py_txt = scip_py.read_text(encoding="utf-8")
+        if "extractor_adapter" not in scip_py_txt:
+            errors.append("world_4015_python_missing_extractor_adapter")
+        if "refuse_as_surgery_hash" not in scip_py_txt:
+            errors.append("world_4015_python_missing_surgery_refuse")
+    else:
+        errors.append("missing_scip_ingest_py")
 
     allowlist = root / "crates/symbotree-daemon/src/allowlist.rs"
     if allowlist.is_file():

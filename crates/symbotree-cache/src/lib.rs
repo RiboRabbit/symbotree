@@ -24,7 +24,8 @@
 //!   `edge_type` column (`ast_child` for tree edges; PARSER-104 ASG edges use
 //!   `ffi_call` / `imports` / `shared_memory`; QUANT-901 uses `translates_to`;
 //!   WORLD-4011 adds `calls` / `inherits` / `mixes_in` with
-//!   `EXTRACTED|INFERRED|AMBIGUOUS` `confidence`).
+//!   `EXTRACTED|INFERRED|AMBIGUOUS` `confidence`; WORLD-4015 adds `scip_ref`
+//!   as an opt-in extractor adapter, never as `nodes.hash`).
 //! - `translations` -- QUANT-901 Python→C++ provenance pairs
 //!   (`h_node_py` alongside `h_node_cpp`) for translated quant kernels.
 //! - `execution_modules` -- QUANT-902 Decoder-emitted native C++ module AST
@@ -106,6 +107,7 @@
 pub mod cross_file;
 pub mod diff;
 pub mod mvcc;
+pub mod scip_ingest;
 
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -122,6 +124,11 @@ pub use diff::{
     diff_parse_results, diff_trees, CacheDiff, ChangeKind, ChangedSubtree, HashMode, HashedNode,
 };
 pub use mvcc::{AgentReplica, CasConflict, MergeOutcome, SharedAstCache};
+pub use scip_ingest::{
+    ingest_enabled, is_scip_symbol_wire, parse_scip_index, ScipGraph, ScipNodeKind,
+    EXTERNAL_STUB_PATH, INGEST_FLAG, ROLE_EXTRACTOR_ADAPTER, SYMBOL_PREFIX,
+    TICKET as SCIP_INGEST_TICKET,
+};
 
 /// CTXPACK-2401 acceptance currency: which CACHE-201 write path ran last on
 /// this thread, and how many nodes it deleted/inserted.

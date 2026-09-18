@@ -1,0 +1,39 @@
+{
+  "ticket": "WORLD-4015",
+  "role": "extractor_adapter",
+  "not_h_node": true,
+  "not_nodes_hash": true,
+  "not_surgery_address": true,
+  "documents": [
+    {
+      "relative_path": "samples/world-4011/a.rs",
+      "occurrences": [
+        {
+          "symbol": "rust . world4011/a/caller().",
+          "roles": ["definition"],
+          "ident": "caller"
+        },
+        {
+          "symbol": "rust . world4011/b/foo().",
+          "roles": ["reference"],
+          "ident": "foo"
+        },
+        {
+          "symbol": "rust . missing/external_bar().",
+          "roles": ["reference"],
+          "ident": "external_bar"
+        }
+      ]
+    },
+    {
+      "relative_path": "samples/world-4011/b.rs",
+      "occurrences": [
+        {
+          "symbol": "rust . world4011/b/foo().",
+          "roles": ["definition"],
+          "ident": "foo"
+        }
+      ]
+    }
+  ]
+}
