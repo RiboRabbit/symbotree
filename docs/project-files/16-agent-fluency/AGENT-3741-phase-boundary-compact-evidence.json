@@ -4,9 +4,9 @@
   "research": "WORLD-4010 §3.10 / §5 / §7",
   "product": "Fluency",
   "status": "implemented",
-  "measured_at": "2026-09-18T06:43:00Z",
+  "measured_at": "2026-09-18T07:13:31Z",
   "branch": "cursor/agent-3741-phase-boundary-compact-b240",
-  "tip_sha": "pending",
+  "tip_sha": "5e94b3594f2557764f080639c965c9bb33b9433b",
   "claim": "Phase-boundary Fluency continuation emits Face compact hint when last-reply tokens_per_goal and/or would_have_raw_tokens are >= 8000. Absent or below-bound meters emit none. next_calls unchanged. No host /compact. No new MCP tool. |P|<=32. mcp_tools_new=0. AGENT-3740 query×2 then travel preserved.",
   "assumptions": {
     "j_model": "J=1*T+50*S+200*E",
@@ -30,11 +30,24 @@
     "first_compile_job_a_mut_ponytail_council_3740_no_hint": true,
     "hint_mentions_slash_compact": false,
     "mcp_tools_new": 0,
-    "catalog_size_within_bound": true
+    "catalog_size_within_bound": true,
+    "autonomy_edge_god_nodes": false
   },
   "tests": {
-    "rust_fluency_3741": "pending full workspace",
-    "python_fluency_3741": "pending full pytest"
+    "rust_fluency_3741": "5 passed (first_compile_no_hint, connect_trace_keeps_query_two, done_hot_hint, done_absent_no_hint, done_below_bound_no_hint)",
+    "rust_fluency_3740": "ok (query_then_travel, does_not_steal, continuation_binds_travel, named_miss, sidecar_golden)",
+    "rust_fluency_3722_face": "ok (byte-stable Stop. No next tool call. without meters)",
+    "rust_fluency_3717_job_a": "ok",
+    "rust_catalog_size_within_bound": "ok",
+    "rust_world_4013": "ok (travel EXTRACTED; collision named_miss)",
+    "python_mission_compiler": "752 passed, 3 skipped, 19 deselected",
+    "ruff": "All checks passed",
+    "clippy_workspace_D_warnings": "ok",
+    "cargo_fmt_check": "ok",
+    "cargo_test_workspace": "ok (symbotree-daemon 603 passed)",
+    "kernel_4203": "5 passed; nm mutator symbol count == 0",
+    "differential_sast": "finding_count=0 blocking=0 (mission_compiler.rs, mission_compiler.py, test_mission_compiler.py)",
+    "bootstrap": "idempotent second_bootstrap_seconds=0"
   },
   "non_goals": [
     "host /compact",
