@@ -8,8 +8,9 @@ use clap::{Parser, Subcommand};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use symbotree_daemon::mission_compiler::{
-    ci_gate_report, compile_mission, mcp_mission_refuse, resolve_unlock, run_scripted_eval,
-    MissionGoal, ToolCall, MISSION_TICKET, UNLOCK_ID,
+    ci_gate_report, compile_mission, mcp_mission_refuse, playbook_fingerprint_sidecar,
+    resolve_unlock, run_scripted_eval, MissionGoal, ToolCall, MISSION_TICKET,
+    PLAYBOOKS_FINGERPRINT_SIDECAR_REL, UNLOCK_ID,
 };
 use symbotree_daemon::task_orchestrator::{
     fixture_continent_scores, plan_disjoint_assignments, PlanResult,
@@ -66,6 +67,14 @@ enum Cmd {
     UnlockStatus {
         #[arg(long, default_value = ".")]
         root: PathBuf,
+    },
+    /// AGENT-3742: rewrite the committed PLAYBOOKS/mcp_tools fingerprint sidecar.
+    /// CI never does this; drift fails the lock test instead.
+    UpdateFingerprints {
+        #[arg(long, default_value = ".")]
+        root: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// WORLD-4005: compile K Fluency playbooks from a 3606 plan (not an MCP tool).
     CompileTeam {
@@ -235,6 +244,25 @@ fn main() {
                 "unlock_present": u.is_present(),
                 "mcp_tools_new": 0,
                 "note": "MCP mission tool is not registered by default; use library/bin/skill.",
+            })
+        }
+        Cmd::UpdateFingerprints { root, out } => {
+            let dest = out.unwrap_or_else(|| root.join(PLAYBOOKS_FINGERPRINT_SIDECAR_REL));
+            let sidecar = playbook_fingerprint_sidecar();
+            let body = serde_json::to_string_pretty(&sidecar).expect("fingerprint json") + "\n";
+            if let Some(parent) = dest.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            std::fs::write(&dest, &body).expect("write fingerprint sidecar");
+            serde_json::json!({
+                "ok": true,
+                "ticket": "AGENT-3742",
+                "path": dest.display().to_string(),
+                "catalog_size": sidecar.get("catalog_size"),
+                "playbook_rows": sidecar.get("playbooks").and_then(|v| v.as_array()).map(|a| a.len()),
+                "mcp_tool_rows": sidecar.get("mcp_tools").and_then(|v| v.as_array()).map(|a| a.len()),
+                "mcp_tools_new": 0,
+                "note": "explicit regen only; compile_mission never writes this sidecar",
             })
         }
     };

@@ -1,0 +1,158 @@
+{
+  "algebra": "call_fingerprint after matcher canonicalize (strip path/hash/node_id/world_id/from/to/focus/since/note/media_patch/splice_ir; name and target_name are required-bool)",
+  "catalog_size": 20,
+  "mcp_tools": [
+    {
+      "fingerprint": "execute_ast_surgery:[\"agent_id\",\"apply\",\"budget_tokens\",\"cache\",\"caller_tenant_world\",\"compile\",\"dry_run\",\"hash\",\"intent_json\",\"media_patch\",\"node_id\",\"replacement_kind\",\"root\",\"smt_gate\",\"splice_ir\",\"target_name\",\"working_set_cost\",\"world_id\"]",
+      "name": "execute_ast_surgery"
+    },
+    {
+      "fingerprint": "query_ast_node:[\"cache\",\"hash\",\"name\",\"node_id\",\"path\"]",
+      "name": "query_ast_node"
+    },
+    {
+      "fingerprint": "run_sast_scan:[\"cache\",\"path\",\"paths\",\"refresh\",\"structural\"]",
+      "name": "run_sast_scan"
+    },
+    {
+      "fingerprint": "attach_bpftime_probes:[\"binary\",\"cache\",\"path\",\"pid\",\"sources\"]",
+      "name": "attach_bpftime_probes"
+    },
+    {
+      "fingerprint": "list_probe_targets:[\"cache\",\"include_session\",\"path\"]",
+      "name": "list_probe_targets"
+    },
+    {
+      "fingerprint": "detach_bpftime_probes:[]",
+      "name": "detach_bpftime_probes"
+    },
+    {
+      "fingerprint": "trace_object_staleness:[\"cache\",\"path\"]",
+      "name": "trace_object_staleness"
+    },
+    {
+      "fingerprint": "list_stale_objects:[\"cache\",\"path\"]",
+      "name": "list_stale_objects"
+    },
+    {
+      "fingerprint": "inject_usdt_markers:[\"cache\",\"path\",\"write\"]",
+      "name": "inject_usdt_markers"
+    },
+    {
+      "fingerprint": "attach_usdt_probes:[\"binary\",\"cache\",\"inject\",\"path\",\"pid\"]",
+      "name": "attach_usdt_probes"
+    },
+    {
+      "fingerprint": "drain_probe_telemetry:[\"max\"]",
+      "name": "drain_probe_telemetry"
+    },
+    {
+      "fingerprint": "list_telemetry_events:[\"drain\",\"max\"]",
+      "name": "list_telemetry_events"
+    },
+    {
+      "fingerprint": "list_heal_queue:[\"classification\",\"component\",\"queue\",\"root\"]",
+      "name": "list_heal_queue"
+    },
+    {
+      "fingerprint": "ingest_heal_queue:[\"ci_report\",\"ingest_samples\",\"inject_bug\",\"persist\",\"queue\",\"root\",\"sast\",\"soak_summary\",\"telemetry\",\"test_report\"]",
+      "name": "ingest_heal_queue"
+    },
+    {
+      "fingerprint": "run_closed_loop:[\"agent_id\",\"apply\",\"artifact_dir\",\"branch_prefix\",\"caller_tenant_world\",\"demo\",\"dry_run\",\"force_regression\",\"overseer_hooks\",\"persist_status\",\"queue\",\"root\",\"sandbox_dir\",\"skip_heal\",\"world_id\"]",
+      "name": "run_closed_loop"
+    },
+    {
+      "fingerprint": "pack_context:[\"H(S)\",\"budget_tokens\",\"cache\",\"content_hash\",\"context\",\"depth\",\"dest\",\"focus\",\"from\",\"hash\",\"k\",\"mode\",\"node_id\",\"path\",\"paths\",\"policy\",\"quest\",\"session_id\",\"since\",\"threshold\",\"to\",\"world_id\"]",
+      "name": "pack_context"
+    },
+    {
+      "fingerprint": "list_promote_status:[\"root\",\"status\"]",
+      "name": "list_promote_status"
+    }
+  ],
+  "playbooks": [
+    {
+      "fingerprint": "query_ast_node:{\"name\":true}",
+      "id": "locate_edit_known_symbol"
+    },
+    {
+      "fingerprint": "query_ast_node:{\"name\":true}",
+      "id": "locate_known_symbol"
+    },
+    {
+      "fingerprint": "pack_context:{\"mode\":\"comprehend\"}",
+      "id": "comprehend_known_file"
+    },
+    {
+      "fingerprint": "pack_context:{\"mode\":\"comprehend\"}",
+      "id": "council_design"
+    },
+    {
+      "fingerprint": "pack_context:{\"budget_tokens\":3656,\"mode\":\"land\"}",
+      "id": "explore_unknown_crate"
+    },
+    {
+      "fingerprint": "pack_context:{\"budget_tokens\":3656,\"mode\":\"land\"}",
+      "id": "heavy_roam_explore"
+    },
+    {
+      "fingerprint": "pack_context:{\"budget_tokens\":3656,\"mode\":\"land\"}",
+      "id": "world_navigate"
+    },
+    {
+      "fingerprint": "run_sast_scan:{}",
+      "id": "sast_known_file"
+    },
+    {
+      "fingerprint": "list_heal_queue:{}",
+      "id": "heal_queue_drain"
+    },
+    {
+      "fingerprint": "list_heal_queue:{}",
+      "id": "heal_sast_known_file"
+    },
+    {
+      "fingerprint": "list_promote_status:{}",
+      "id": "closed_loop_status"
+    },
+    {
+      "fingerprint": "pack_context:{\"mode\":\"evolve\"}",
+      "id": "resume_null_delta"
+    },
+    {
+      "fingerprint": "query_ast_node:{\"name\":true}",
+      "id": "ponytail_implement"
+    },
+    {
+      "fingerprint": "query_ast_node:{\"name\":true}",
+      "id": "mutate_via_template"
+    },
+    {
+      "fingerprint": "execute_ast_surgery:{\"dry_run\":true,\"replacement_kind\":\"empty_module\",\"target_name\":true}",
+      "id": "greenfield_inject"
+    },
+    {
+      "fingerprint": "query_ast_node:{\"name\":true}",
+      "id": "novel_splice"
+    },
+    {
+      "fingerprint": "execute_ast_surgery:{\"dry_run\":true,\"replacement_kind\":\"media_adapter_v1\",\"target_name\":true}",
+      "id": "non_ast_adapt"
+    },
+    {
+      "fingerprint": "pack_context:{\"budget_tokens\":3656,\"mode\":\"land\"}",
+      "id": "scheduled_e_infinity_soak"
+    },
+    {
+      "fingerprint": "query_ast_node:{\"name\":true}",
+      "id": "verify_on_apply"
+    },
+    {
+      "fingerprint": "list_promote_status:{}",
+      "id": "l5_promote_human"
+    }
+  ],
+  "research": "WORLD-4010 §3.12 / §7 hooks.metadata.json",
+  "ticket": "AGENT-3742"
+}
