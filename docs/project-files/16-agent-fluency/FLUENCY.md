@@ -56,6 +56,8 @@ Charter: [`AGENT-3721-prompt-ir-fluency-upgrade.md`](./AGENT-3721-prompt-ir-flue
 
 **Connect/trace (AGENT-3740):** two names + connect/trace/between compiles to `query_ast_node` ×2 then `pack_context` mode=travel on the existing `world_navigate` rail (`signals.graph_path`). Never grep. Never a 33rd playbook. `how does X work` stays Read. Continent navigate stays land→roam. Charter: [`AGENT-3740-promptir-connect-trace.md`](./AGENT-3740-promptir-connect-trace.md).
 
+**Phase-boundary compact hint (AGENT-3741):** continuation Face may append `compact: phase boundary; reuse digest_id; do not re-land.` when last-reply `tokens_per_goal` / `would_have_raw_tokens` are ≥ 8000 **and** the hop is a phase cut (`done` / `named_miss` / clamp recovery / NAV→READ). Fail-closed if meters are omitted. Fluency does not invoke host `/compact`. `next_calls[]` unchanged. Charter: [`AGENT-3741-phase-boundary-compact.md`](./AGENT-3741-phase-boundary-compact.md).
+
 ## Agent Affinity (AGENT-3722)
 
 Charter: [`AGENT-3722-agent-affinity-ultimate-fluency.md`](./AGENT-3722-agent-affinity-ultimate-fluency.md). Portable SOP: [`AGENT-3722-agent-affinity-card.md`](./AGENT-3722-agent-affinity-card.md). Taxonomy: [`AGENT-3722-affinity-taxonomy.json`](./AGENT-3722-affinity-taxonomy.json).
