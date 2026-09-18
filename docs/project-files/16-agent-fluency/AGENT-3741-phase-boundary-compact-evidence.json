@@ -1,0 +1,53 @@
+{
+  "ticket": "AGENT-3741",
+  "epic": "AGENT-3700",
+  "research": "WORLD-4010 §3.10 / §5 / §7",
+  "product": "Fluency",
+  "status": "implemented",
+  "measured_at": "2026-09-18T06:43:00Z",
+  "branch": "cursor/agent-3741-phase-boundary-compact-b240",
+  "tip_sha": "pending",
+  "claim": "Phase-boundary Fluency continuation emits Face compact hint when last-reply tokens_per_goal and/or would_have_raw_tokens are >= 8000. Absent or below-bound meters emit none. next_calls unchanged. No host /compact. No new MCP tool. |P|<=32. mcp_tools_new=0. AGENT-3740 query×2 then travel preserved.",
+  "assumptions": {
+    "j_model": "J=1*T+50*S+200*E",
+    "compact_bound": 8000,
+    "hint": "compact: phase boundary; reuse digest_id; do not re-land.",
+    "mcp_tools_new": 0,
+    "catalog_bound": 32,
+    "LOAD": 0,
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "kpis": {
+    "bound": 8000,
+    "meters": ["tokens_per_goal", "would_have_raw_tokens"],
+    "done_hot_would_have_raw_tokens": 56987,
+    "done_hot_hint": true,
+    "done_absent_hint": false,
+    "done_below_7999_hint": false,
+    "connect_trace_q1_advance_with_hot_meters": "query_ast_node name=bar",
+    "connect_trace_q2_remaining_travel_no_hint": true,
+    "first_compile_job_a_mut_ponytail_council_3740_no_hint": true,
+    "hint_mentions_slash_compact": false,
+    "mcp_tools_new": 0,
+    "catalog_size_within_bound": true
+  },
+  "tests": {
+    "rust_fluency_3741": "pending full workspace",
+    "python_fluency_3741": "pending full pytest"
+  },
+  "non_goals": [
+    "host /compact",
+    "Cursor compact API",
+    "new MCP compact tool",
+    "gate on step index / tool-call count",
+    "33rd playbook",
+    "AGENT-3742 fingerprints",
+    "AGENT-3743 instincts",
+    "CACHE-4406 MinHash",
+    "reopening WORLD-4011/4012/4013/4014 or AGENT-3740 emission",
+    "public autonomy-edge widen",
+    "L5 auto-merge main",
+    "maturity pin rewrite"
+  ]
+}

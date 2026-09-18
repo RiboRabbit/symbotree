@@ -354,6 +354,8 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3740-promptir-connect-trace.md` | `AGENT-3740` | PromptIR `graph_path`: two names + connect/trace → query×2 then `mode=travel`; no 33rd playbook |
 | `AGENT-3740-promptir-connect-trace-evidence.json` | `AGENT-3740` | query×2 travel; non-steal; named_miss; `\|P\|≤32`; `mcp_tools_new=0` |
 | `AGENT-3740-prompt-ir-golden.json` | `AGENT-3740` | Sidecar PromptIR golden (≥3 connect/trace goals); 3721 existing rows unrewritten |
+| `AGENT-3741-phase-boundary-compact.md` | `AGENT-3741` | Continuation Face compact hint at phase boundaries when `tokens_per_goal` / `would_have_raw_tokens` ≥ 8000; no host `/compact` |
+| `AGENT-3741-phase-boundary-compact-evidence.json` | `AGENT-3741` | Hot meters → hint; absent/below → none; 3740 query×2 preserved; `\|P\|≤32`; `mcp_tools_new=0` |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 

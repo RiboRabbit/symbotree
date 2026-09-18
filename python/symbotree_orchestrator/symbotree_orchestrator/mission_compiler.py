@@ -41,6 +41,12 @@ COMPREHEND_PACK_J = 80.0
 COMPREHEND_R1B_J = 30.0
 CONTINUATION_J_HAT = 20.0
 CONTINUATION_TICKET = "AGENT-3717"
+# AGENT-3741: frozen compact-hint bound (daemon default pack budget). Do not SGD.
+PHASE_BOUNDARY_COMPACT_TOKEN_BOUND = 8000
+# WORLD-4010 §3.10 mapping. Advisory English; Fluency does not compact the host.
+PHASE_BOUNDARY_COMPACT_HINT = (
+    "compact: phase boundary; reuse digest_id; do not re-land."
+)
 
 # Phase-0/1 optimal J from COGARCH-3525 / AGENT-3703 agent_tool_paths.
 _OPT_J = {
@@ -760,6 +766,8 @@ def _face_envelope(reply: dict[str, Any]) -> dict[str, Any]:
         )
     else:
         next_move_plain = _face_next_move(reply.get("next_calls"))
+    if hint.get("phase_boundary_compact") is True:
+        next_move_plain = f"{next_move_plain} {PHASE_BOUNDARY_COMPACT_HINT}"
     playbook_id = reply.get("playbook_id")
     j_estimate = reply.get("j_estimate")
     if playbook_id is not None and j_estimate is not None:
@@ -1670,6 +1678,81 @@ def _is_world_nav_mode(mode: str | None) -> bool:
     return mode in ("land", "roam", "travel", "probe", "quest", "evolve", "merge")
 
 
+def _json_u64_meter(obj: dict[str, Any], key: str) -> int | None:
+    if key not in obj:
+        return None
+    n = obj.get(key)
+    if n is None or isinstance(n, bool):
+        return None
+    if isinstance(n, int) and n >= 0:
+        return n
+    return None
+
+
+def _last_reply_meter_max(last: dict[str, Any]) -> int | None:
+    def from_obj(obj: Any) -> int | None:
+        if not isinstance(obj, dict):
+            return None
+        tpg = _json_u64_meter(obj, "tokens_per_goal")
+        whr = _json_u64_meter(obj, "would_have_raw_tokens")
+        if tpg is None and whr is None:
+            return None
+        return max(tpg or 0, whr or 0)
+
+    got = from_obj(last)
+    if got is not None:
+        return got
+    return from_obj(last.get("get_session"))
+
+
+def _last_reply_hot_meters(last: dict[str, Any]) -> bool:
+    n = _last_reply_meter_max(last)
+    return n is not None and n >= PHASE_BOUNDARY_COMPACT_TOKEN_BOUND
+
+
+def _remaining_world_nav(calls: list[dict[str, Any]]) -> bool:
+    return any(_is_world_nav_mode(_call_mode(c)) for c in calls if isinstance(c, dict))
+
+
+def _is_phase_boundary_compact(
+    kind: str,
+    calls: list[dict[str, Any]],
+    last_call: dict[str, Any] | None,
+) -> bool:
+    if _remaining_world_nav(calls):
+        return False
+    if kind in ("done", "named_miss", "same_payload_retry", "narrow_clamp"):
+        return True
+    if not calls:
+        return True
+    if kind == "advance":
+        prev_nav = bool(last_call) and _is_world_nav_mode(_call_mode(last_call or {}))
+        next_nav = bool(calls) and _is_world_nav_mode(_call_mode(calls[0]))
+        return prev_nav and not next_nav
+    return False
+
+
+def _maybe_attach_phase_boundary_compact(
+    hint: dict[str, Any],
+    kind: str,
+    calls: list[dict[str, Any]],
+    last_reply: dict[str, Any],
+    last_call: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if not _is_phase_boundary_compact(kind, calls, last_call):
+        return hint
+    if not _last_reply_hot_meters(last_reply):
+        return hint
+    out = dict(hint)
+    out["phase_boundary_compact"] = True
+    note = out.get("note") if isinstance(out.get("note"), str) else ""
+    if note:
+        out["note"] = f"{note} {PHASE_BOUNDARY_COMPACT_HINT}"
+    else:
+        out["note"] = PHASE_BOUNDARY_COMPACT_HINT
+    return out
+
+
 def _is_source_path_token(tok: str) -> bool:
     if "::" in tok or "://" in tok:
         return False
@@ -2015,6 +2098,9 @@ def _compile_continuation(
         refuse: str | None,
         hint: dict[str, Any],
     ) -> dict[str, Any]:
+        hint = _maybe_attach_phase_boundary_compact(
+            hint, kind, calls, last_reply, prev
+        )
         land = _land_emitted(calls)
         j_est = 0.0 if kind in ("same_payload_retry", "done", "continuation_unavailable") else CONTINUATION_J_HAT
         if known and land:

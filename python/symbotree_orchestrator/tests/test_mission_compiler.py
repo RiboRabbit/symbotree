@@ -15,6 +15,7 @@ from symbotree_orchestrator.mission_compiler import (
     LOVABILITY_MIN_RATE,
     MATURITY_SHA256_PIN,
     MAX_PLAYBOOKS,
+    PHASE_BOUNDARY_COMPACT_HINT,
     TICKET,
     UNLOCK_ENV,
     ci_gate_report,
@@ -814,6 +815,147 @@ def test_fluency_3740_named_miss_comprehends_not_inferred_travel():
     assert ambig["continuation_kind"] == "named_miss"
     assert ambig["next_calls"][0]["arguments"]["mode"] == "comprehend"
     assert ambig["next_calls"][0]["arguments"].get("mode") != "travel"
+
+
+def test_fluency_3741_first_compile_face_has_no_compact_hint():
+    job_a = compile_mission("edit allowlist.rs::from_names")
+    mut = compile_mission("apply parameterized_query template")
+    pony = compile_mission("implement via ponytail")
+    council = compile_mission("how should we architect the next fluency rail")
+    connect = compile_mission("how does foo connect to bar")
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+    assert mut["playbook_id"] == "mutate_via_template"
+    assert pony["playbook_id"] == "ponytail_implement"
+    assert council["playbook_id"] == "council_design"
+    assert connect["playbook_id"] == "world_navigate"
+    assert connect["next_calls"][2]["arguments"]["mode"] == "travel"
+    for reply in (job_a, mut, pony, council, connect):
+        next_move = reply["face"]["next_move_plain"]
+        assert PHASE_BOUNDARY_COMPACT_HINT not in next_move
+        assert "/compact" not in next_move
+        assert reply["mcp_tools_new"] == 0
+    assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS
+
+
+def test_fluency_3741_connect_trace_advance_keeps_query_two():
+    goal = "how does foo connect to bar"
+    init = compile_mission(goal)
+    after_q1 = compile_mission(
+        goal,
+        last_call=init["next_calls"][0],
+        last_reply={
+            "ok": True,
+            "tool": "query_ast_node",
+            "name": "foo",
+            "path": "samples/world-4011/a.rs",
+            "match_count": 1,
+            "matches": [{"name": "foo", "hash": "aa", "node_id": 1}],
+            "tokens_per_goal": 9000,
+            "would_have_raw_tokens": 12000,
+        },
+    )
+    assert after_q1["continuation_kind"] == "advance"
+    assert after_q1["next_calls"][0]["tool"] == "query_ast_node"
+    assert after_q1["next_calls"][0]["arguments"]["name"] == "bar"
+    next_move = after_q1["face"]["next_move_plain"]
+    assert "query_ast_node" in next_move
+    assert "name=bar" in next_move
+    assert PHASE_BOUNDARY_COMPACT_HINT not in next_move
+
+    after_q2 = compile_mission(
+        goal,
+        last_call=init["next_calls"][1],
+        last_reply={
+            "ok": True,
+            "tool": "query_ast_node",
+            "name": "bar",
+            "path": "samples/world-4011/b.rs",
+            "match_count": 1,
+            "matches": [{"name": "bar", "hash": "bb", "node_id": 2}],
+            "tokens_per_goal": 9000,
+            "would_have_raw_tokens": 12000,
+        },
+    )
+    assert after_q2["continuation_kind"] == "advance"
+    assert after_q2["next_calls"][0]["arguments"]["mode"] == "travel"
+    assert PHASE_BOUNDARY_COMPACT_HINT not in after_q2["face"]["next_move_plain"]
+
+
+def _council_design_done(last_reply: dict) -> dict:
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    return compile_mission(
+        "how should we architect the next fluency rail",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {
+                "mode": "comprehend",
+                "path": compiler,
+                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+            },
+        },
+        last_reply=last_reply,
+    )
+
+
+def test_fluency_3741_done_with_hot_meters_emits_compact_hint():
+    done = _council_design_done(
+        {
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": True,
+            "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+            "clamped": False,
+            "context_loss": False,
+            "tokens_per_goal": 1436,
+            "would_have_raw_tokens": 56987,
+        }
+    )
+    assert done["continuation_kind"] == "done"
+    assert done["next_calls"] == []
+    assert done["mcp_tools_new"] == 0
+    next_move = done["face"]["next_move_plain"]
+    recovery = done["face"]["recovery_plain"]
+    assert next_move.startswith("Stop. No next tool call.")
+    assert PHASE_BOUNDARY_COMPACT_HINT in next_move
+    assert PHASE_BOUNDARY_COMPACT_HINT in recovery
+    assert done["recovery_hint"]["phase_boundary_compact"] is True
+    assert "/compact" not in next_move
+    assert "host compact" not in next_move.lower()
+    assert "/compact" not in recovery
+
+
+def test_fluency_3741_done_without_meters_has_no_compact_hint():
+    done = _council_design_done(
+        {
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": True,
+            "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+            "clamped": False,
+            "context_loss": False,
+        }
+    )
+    assert done["continuation_kind"] == "done"
+    assert done["face"]["next_move_plain"] == "Stop. No next tool call."
+    assert done["recovery_hint"].get("phase_boundary_compact") is not True
+    assert PHASE_BOUNDARY_COMPACT_HINT not in (done["face"]["recovery_plain"] or "")
+
+
+def test_fluency_3741_done_below_bound_has_no_compact_hint():
+    done = _council_design_done(
+        {
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": True,
+            "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+            "clamped": False,
+            "context_loss": False,
+            "tokens_per_goal": 7999,
+            "would_have_raw_tokens": 100,
+        }
+    )
+    assert done["continuation_kind"] == "done"
+    assert done["face"]["next_move_plain"] == "Stop. No next tool call."
 
 
 def test_fluency_3721_council_design_does_not_steal():

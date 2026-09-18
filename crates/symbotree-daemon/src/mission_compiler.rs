@@ -10,7 +10,9 @@
 //! `prompt_ir` on ok compile replies, Phase 3 `council_design` (Ĵ=90),
 //! and Phase 4 Council→Ponytail continuation (no auto-Mut).
 //! AGENT-3722 adds a first-party `face` envelope on compile JSON (derived;
-//! select and \(|P|\) unchanged). Select remains argmin \(\hat J\).
+//! select and \(|P|\) unchanged). AGENT-3741 appends a phase-boundary compact
+//! hint on continuation Face when last-reply token meters are hot (advisory;
+//! no host compact; `next_calls` unchanged). Select remains argmin \(\hat J\).
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
 //! `query_ast_node` → `pack_context` edit (or Loc-only query) — never land.
@@ -57,6 +59,11 @@ pub const MATURITY_CONTENT_HASH_PIN: &str =
 /// AGENT-3717: remaining Read after Loc is bound; E=0 vs same-payload retry E=1.
 pub const CONTINUATION_J_HAT: f64 = 20.0;
 pub const CONTINUATION_TICKET: &str = "AGENT-3717";
+/// AGENT-3741: frozen compact-hint bound (daemon default pack budget). Do not SGD.
+pub const PHASE_BOUNDARY_COMPACT_TOKEN_BOUND: u64 = 8000;
+/// WORLD-4010 §3.10 mapping. Advisory English; Fluency does not compact the host.
+pub const PHASE_BOUNDARY_COMPACT_HINT: &str =
+    "compact: phase boundary; reuse digest_id; do not re-land.";
 
 /// MissionStep state machine:
 /// `INIT → (NAV?) → LOC → READ → MUT? → VER? → DONE`
@@ -293,7 +300,12 @@ fn face_next_move_with_hint(calls: &[ToolCall], hint: &Value) -> String {
             "Raw-read {path} (CTXPACK-1802 R1b: cheaper than pack+schema prefix). Do not call pack_context."
         );
     }
-    face_next_move(calls)
+    let mut s = face_next_move(calls);
+    if hint.get("phase_boundary_compact").and_then(Value::as_bool) == Some(true) {
+        s.push(' ');
+        s.push_str(PHASE_BOUNDARY_COMPACT_HINT);
+    }
+    s
 }
 
 fn face_next_move(calls: &[ToolCall]) -> String {
@@ -2096,6 +2108,85 @@ fn is_world_nav_mode(mode: Option<&str>) -> bool {
     )
 }
 
+/// CTXPACK-4301/4304 monotone integers already on pack/query replies. Fail-closed: missing key is None.
+fn json_u64_meter(v: &Value, key: &str) -> Option<u64> {
+    let n = v.get(key)?;
+    if n.is_null() {
+        return None;
+    }
+    if let Some(u) = n.as_u64() {
+        return Some(u);
+    }
+    n.as_i64().and_then(|i| u64::try_from(i).ok())
+}
+
+fn last_reply_meter_max(last: &Value) -> Option<u64> {
+    let from = |obj: &Value| -> Option<u64> {
+        match (
+            json_u64_meter(obj, "tokens_per_goal"),
+            json_u64_meter(obj, "would_have_raw_tokens"),
+        ) {
+            (None, None) => None,
+            (a, b) => Some(a.unwrap_or(0).max(b.unwrap_or(0))),
+        }
+    };
+    from(last).or_else(|| last.get("get_session").and_then(from))
+}
+
+fn last_reply_hot_meters(last: &Value) -> bool {
+    last_reply_meter_max(last).is_some_and(|n| n >= PHASE_BOUNDARY_COMPACT_TOKEN_BOUND)
+}
+
+fn remaining_world_nav(calls: &[ToolCall]) -> bool {
+    calls.iter().any(|c| is_world_nav_mode(call_mode(c)))
+}
+
+/// AGENT-3741: phase cut, not every hop. World-nav with remaining next_calls never hints (R5).
+fn is_phase_boundary_compact(kind: &str, calls: &[ToolCall], last_call: Option<&ToolCall>) -> bool {
+    if remaining_world_nav(calls) {
+        return false;
+    }
+    match kind {
+        "done" | "named_miss" | "same_payload_retry" | "narrow_clamp" => true,
+        _ if calls.is_empty() => true,
+        "advance" => {
+            last_call.is_some_and(|prev| is_world_nav_mode(call_mode(prev)))
+                && calls
+                    .first()
+                    .is_some_and(|n| !is_world_nav_mode(call_mode(n)))
+        }
+        _ => false,
+    }
+}
+
+fn maybe_attach_phase_boundary_compact(
+    mut hint: Value,
+    kind: &str,
+    calls: &[ToolCall],
+    last: &Value,
+    last_call: Option<&ToolCall>,
+) -> Value {
+    if !is_phase_boundary_compact(kind, calls, last_call) || !last_reply_hot_meters(last) {
+        return hint;
+    }
+    let Some(obj) = hint.as_object_mut() else {
+        return hint;
+    };
+    obj.insert("phase_boundary_compact".into(), Value::Bool(true));
+    let note = obj
+        .get("note")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let appended = if note.is_empty() {
+        PHASE_BOUNDARY_COMPACT_HINT.to_string()
+    } else {
+        format!("{note} {PHASE_BOUNDARY_COMPACT_HINT}")
+    };
+    obj.insert("note".into(), Value::String(appended));
+    hint
+}
+
 fn source_file_token(s: &str) -> Option<String> {
     let t = s.trim();
     if t.is_empty() || (t.starts_with('<') && t.ends_with('>')) {
@@ -2636,6 +2727,8 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
                   ok: bool,
                   refuse: Option<&'static str>,
                   hint: Value| {
+        let hint =
+            maybe_attach_phase_boundary_compact(hint, kind, &calls, last, last_call.as_ref());
         let mut reply = continuation_reply(
             pid,
             calls,
@@ -6542,6 +6635,203 @@ mod tests {
                 .get("mode")
                 .and_then(|v| v.as_str()),
             Some("travel")
+        );
+    }
+
+    #[test]
+    fn fluency_3741_first_compile_face_has_no_compact_hint() {
+        let job_a = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        let mut_r = compile_mission(&MissionGoal {
+            goal: "apply parameterized_query template".into(),
+            ..Default::default()
+        });
+        let pony = compile_mission(&MissionGoal {
+            goal: "implement via ponytail".into(),
+            ..Default::default()
+        });
+        let council = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            ..Default::default()
+        });
+        let connect = compile_mission(&MissionGoal {
+            goal: "how does foo connect to bar".into(),
+            ..Default::default()
+        });
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(mut_r.playbook_id, Some("mutate_via_template"));
+        assert_eq!(pony.playbook_id, Some("ponytail_implement"));
+        assert_eq!(council.playbook_id, Some("council_design"));
+        assert_eq!(connect.playbook_id, Some("world_navigate"));
+        assert_eq!(connect.next_calls.len(), 3);
+        assert_eq!(connect.next_calls[2].arguments["mode"], "travel");
+        for reply in [&job_a, &mut_r, &pony, &council, &connect] {
+            let face = reply.to_json()["face"].clone();
+            let next = face["next_move_plain"].as_str().unwrap();
+            assert!(
+                !next.contains(PHASE_BOUNDARY_COMPACT_HINT),
+                "first compile must not compact-hint: {next}"
+            );
+            assert!(!next.contains("/compact"));
+            assert_eq!(reply.mcp_tools_new, 0);
+        }
+        assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+    }
+
+    #[test]
+    fn fluency_3741_connect_trace_advance_keeps_query_two() {
+        let goal = MissionGoal {
+            goal: "how does foo connect to bar".into(),
+            ..Default::default()
+        };
+        let init = compile_mission(&goal);
+        let after_q1 = compile_mission(&MissionGoal {
+            last_reply: Some(json!({
+                "ok": true,
+                "tool": "query_ast_node",
+                "name": "foo",
+                "path": "samples/world-4011/a.rs",
+                "match_count": 1,
+                "matches": [{"name": "foo", "hash": "aa", "node_id": 1}],
+                "tokens_per_goal": 9000,
+                "would_have_raw_tokens": 12000
+            })),
+            last_call: Some(init.next_calls[0].clone()),
+            ..goal.clone()
+        });
+        assert_eq!(after_q1.continuation_kind, Some("advance"));
+        assert_eq!(after_q1.next_calls.len(), 1);
+        assert_eq!(after_q1.next_calls[0].tool, "query_ast_node");
+        assert_eq!(after_q1.next_calls[0].arguments["name"], "bar");
+        let next = after_q1.to_json()["face"]["next_move_plain"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(next.contains("query_ast_node"), "{next}");
+        assert!(next.contains("name=bar"), "{next}");
+        assert!(
+            !next.contains(PHASE_BOUNDARY_COMPACT_HINT),
+            "query×2 hop is not a compact-only stop: {next}"
+        );
+
+        let after_q2 = compile_mission(&MissionGoal {
+            last_reply: Some(json!({
+                "ok": true,
+                "tool": "query_ast_node",
+                "name": "bar",
+                "path": "samples/world-4011/b.rs",
+                "match_count": 1,
+                "matches": [{"name": "bar", "hash": "bb", "node_id": 2}],
+                "tokens_per_goal": 9000,
+                "would_have_raw_tokens": 12000
+            })),
+            last_call: Some(init.next_calls[1].clone()),
+            ..goal
+        });
+        assert_eq!(after_q2.continuation_kind, Some("advance"));
+        assert_eq!(after_q2.next_calls[0].arguments["mode"], "travel");
+        let travel = after_q2.to_json()["face"]["next_move_plain"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(
+            !travel.contains(PHASE_BOUNDARY_COMPACT_HINT),
+            "remaining travel is world-nav: {travel}"
+        );
+    }
+
+    fn council_design_done(last_reply: Value) -> MissionReply {
+        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+        compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            last_call: Some(ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "comprehend",
+                    "path": compiler,
+                    "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+                }),
+            }),
+            last_reply: Some(last_reply),
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn fluency_3741_done_with_hot_meters_emits_compact_hint() {
+        let done = council_design_done(json!({
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": true,
+            "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+            "clamped": false,
+            "context_loss": false,
+            "tokens_per_goal": 1436,
+            "would_have_raw_tokens": 56987
+        }));
+        assert_eq!(done.continuation_kind, Some("done"));
+        assert!(done.next_calls.is_empty());
+        assert_eq!(done.mcp_tools_new, 0);
+        let face = done.to_json()["face"].clone();
+        let next = face["next_move_plain"].as_str().unwrap();
+        let recovery = face["recovery_plain"].as_str().unwrap();
+        assert!(next.starts_with("Stop. No next tool call."), "{next}");
+        assert!(
+            next.contains(PHASE_BOUNDARY_COMPACT_HINT),
+            "hot meters at done must hint: {next}"
+        );
+        assert!(recovery.contains(PHASE_BOUNDARY_COMPACT_HINT), "{recovery}");
+        assert_eq!(done.recovery_hint["phase_boundary_compact"], true);
+        assert!(!next.contains("/compact"));
+        assert!(!next.to_lowercase().contains("host compact"));
+        assert!(!recovery.contains("/compact"));
+        assert!(!next.to_lowercase().contains("compact tool"));
+    }
+
+    #[test]
+    fn fluency_3741_done_without_meters_has_no_compact_hint() {
+        let done = council_design_done(json!({
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": true,
+            "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+            "clamped": false,
+            "context_loss": false
+        }));
+        assert_eq!(done.continuation_kind, Some("done"));
+        assert_eq!(
+            done.to_json()["face"]["next_move_plain"],
+            "Stop. No next tool call."
+        );
+        assert_ne!(done.recovery_hint["phase_boundary_compact"], true);
+        let recovery = done.to_json()["face"]["recovery_plain"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(
+            !recovery.contains(PHASE_BOUNDARY_COMPACT_HINT),
+            "{recovery}"
+        );
+    }
+
+    #[test]
+    fn fluency_3741_done_below_bound_has_no_compact_hint() {
+        let done = council_design_done(json!({
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": true,
+            "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+            "clamped": false,
+            "context_loss": false,
+            "tokens_per_goal": 7999,
+            "would_have_raw_tokens": 100
+        }));
+        assert_eq!(done.continuation_kind, Some("done"));
+        assert_eq!(
+            done.to_json()["face"]["next_move_plain"],
+            "Stop. No next tool call."
         );
     }
 
