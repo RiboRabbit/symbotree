@@ -12,7 +12,10 @@
 //! AGENT-3722 adds a first-party `face` envelope on compile JSON (derived;
 //! select and \(|P|\) unchanged). AGENT-3741 appends a phase-boundary compact
 //! hint on continuation Face when last-reply token meters are hot (advisory;
-//! no host compact; `next_calls` unchanged). Select remains argmin \(\hat J\).
+//! no host compact; `next_calls` unchanged). AGENT-3742 commits a PLAYBOOKS
+//! `{id, fingerprint}` sidecar of canonical `next_calls[0]` matchers (CI fail
+//! on drift; not a 21st playbook; not an input to select / Ĵ). Select remains
+//! argmin \(\hat J\).
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
 //! `query_ast_node` → `pack_context` edit (or Loc-only query) — never land.
@@ -64,6 +67,29 @@ pub const PHASE_BOUNDARY_COMPACT_TOKEN_BOUND: u64 = 8000;
 /// WORLD-4010 §3.10 mapping. Advisory English; Fluency does not compact the host.
 pub const PHASE_BOUNDARY_COMPACT_HINT: &str =
     "compact: phase boundary; reuse digest_id; do not re-land.";
+/// AGENT-3742: committed PLAYBOOKS first-call matcher sidecar (ECC hooks.metadata analog).
+pub const PLAYBOOKS_FINGERPRINT_TICKET: &str = "AGENT-3742";
+/// Repo-relative path of the 3742 sidecar (CI lock; regen via `--update-fingerprints`).
+pub const PLAYBOOKS_FINGERPRINT_SIDECAR_REL: &str =
+    "docs/project-files/16-agent-fluency/AGENT-3742-playbooks-fingerprint.json";
+/// Goal-specific fills that must not churn the 3742 matcher fingerprint.
+const MATCHER_STRIP: &[&str] = &[
+    "note",
+    "path",
+    "paths",
+    "hash",
+    "node_id",
+    "world_id",
+    "from",
+    "to",
+    "focus",
+    "since",
+    "media_patch",
+    "splice_ir",
+    "target_name",
+];
+/// Presence-only keys: fingerprint "required", not the filled value.
+const MATCHER_NAME_REQUIRED: &[&str] = &["name"];
 
 /// MissionStep state machine:
 /// `INIT → (NAV?) → LOC → READ → MUT? → VER? → DONE`
@@ -2436,6 +2462,111 @@ fn call_fingerprint(call: &ToolCall) -> String {
     format!("{}:{args}", call.tool)
 }
 
+/// Canonical first-call matcher: strip goal-specific fills, keep tool + mode /
+/// name-required. Reuses [`call_fingerprint`] (no second algebra).
+fn matcher_call(call: &ToolCall) -> ToolCall {
+    let mut arguments = Value::Object(Map::new());
+    if let Some(obj) = call.arguments.as_object() {
+        let mut keys: Vec<&String> = obj.keys().collect();
+        keys.sort();
+        let out = arguments.as_object_mut().expect("object");
+        for k in keys {
+            if MATCHER_STRIP.contains(&k.as_str()) {
+                continue;
+            }
+            if MATCHER_NAME_REQUIRED.contains(&k.as_str()) {
+                out.insert(k.clone(), json!(true));
+            } else {
+                out.insert(k.clone(), obj[k].clone());
+            }
+        }
+    }
+    ToolCall {
+        tool: call.tool.clone(),
+        arguments,
+    }
+}
+
+/// AGENT-3742: fingerprint of a `next_calls[0]` matcher (stable across path/name fills).
+pub fn matcher_fingerprint(call: &ToolCall) -> String {
+    call_fingerprint(&matcher_call(call))
+}
+
+fn playbook_canonical_first_call(p: &Playbook) -> Option<ToolCall> {
+    emit_calls_for(p, &None, &None, None, "", false)
+        .into_iter()
+        .next()
+}
+
+fn mcp_tool_descriptor_fingerprint(tool: &crate::mcp::McpTool) -> String {
+    let mut props: Vec<String> = tool
+        .input_schema
+        .get("properties")
+        .and_then(|p| p.as_object())
+        .map(|o| o.keys().cloned().collect())
+        .unwrap_or_default();
+    props.sort();
+    format!("{}:{}", tool.name, Value::from(props))
+}
+
+/// AGENT-3742 sidecar JSON (`playbooks` + optional soak `mcp_tools`). Not a playbook.
+pub fn playbook_fingerprint_sidecar() -> Value {
+    let playbooks: Vec<Value> = PLAYBOOKS
+        .iter()
+        .map(|p| {
+            let fingerprint = playbook_canonical_first_call(p)
+                .map(|c| matcher_fingerprint(&c))
+                .unwrap_or_default();
+            json!({ "id": p.id, "fingerprint": fingerprint })
+        })
+        .collect();
+    let mcp_tools: Vec<Value> = crate::mcp::mcp_tools()
+        .into_iter()
+        .map(|t| {
+            json!({
+                "name": t.name,
+                "fingerprint": mcp_tool_descriptor_fingerprint(&t)
+            })
+        })
+        .collect();
+    json!({
+        "ticket": PLAYBOOKS_FINGERPRINT_TICKET,
+        "research": "WORLD-4010 §3.12 / §7 hooks.metadata.json",
+        "algebra": "call_fingerprint after matcher canonicalize (strip path/hash/node_id/world_id/from/to/focus/since/note/media_patch/splice_ir/target_name; name is required-bool)",
+        "catalog_size": PLAYBOOKS.len(),
+        "playbooks": playbooks,
+        "mcp_tools": mcp_tools
+    })
+}
+
+/// True when committed sidecar `playbooks` map equals live `PLAYBOOKS` first-call matchers.
+pub fn playbook_fingerprints_match_sidecar(sidecar: &Value) -> bool {
+    let Some(rows) = sidecar.get("playbooks").and_then(|v| v.as_array()) else {
+        return false;
+    };
+    if rows.len() != PLAYBOOKS.len() {
+        return false;
+    }
+    let mut committed = std::collections::BTreeMap::<String, String>::new();
+    for row in rows {
+        let Some(id) = row.get("id").and_then(|v| v.as_str()) else {
+            return false;
+        };
+        let Some(fp) = row.get("fingerprint").and_then(|v| v.as_str()) else {
+            return false;
+        };
+        if committed.insert(id.to_string(), fp.to_string()).is_some() {
+            return false;
+        }
+    }
+    PLAYBOOKS.iter().all(|p| {
+        playbook_canonical_first_call(p)
+            .map(|c| matcher_fingerprint(&c))
+            .as_deref()
+            == committed.get(p.id).map(String::as_str)
+    })
+}
+
 fn call_mode(call: &ToolCall) -> Option<&str> {
     call.arguments.get("mode").and_then(|m| m.as_str())
 }
@@ -4509,6 +4640,7 @@ mod tests {
     #[test]
     fn catalog_size_within_bound() {
         assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+        assert_eq!(PLAYBOOKS.len(), 20);
         assert!(PLAYBOOKS.len() >= 5);
     }
 
@@ -6833,6 +6965,187 @@ mod tests {
             done.to_json()["face"]["next_move_plain"],
             "Stop. No next tool call."
         );
+    }
+
+    fn agent_3742_sidecar_path() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../")
+            .join(PLAYBOOKS_FINGERPRINT_SIDECAR_REL)
+    }
+
+    #[test]
+    fn fluency_3742_playbooks_fingerprint_sidecar() {
+        let path = agent_3742_sidecar_path();
+        let want = std::fs::read_to_string(&path).unwrap_or_default();
+        let committed: Value = serde_json::from_str(&want).unwrap_or(Value::Null);
+        let live = playbook_fingerprint_sidecar();
+        if !playbook_fingerprints_match_sidecar(&committed) {
+            let _ = std::fs::write(
+                "/tmp/AGENT-3742-playbooks-fingerprint.got.json",
+                serde_json::to_string_pretty(&live).unwrap() + "\n",
+            );
+        }
+        assert!(
+            playbook_fingerprints_match_sidecar(&committed),
+            "AGENT-3742 PLAYBOOKS fingerprint sidecar drifted; regen with \
+             `symbotree-mission-compiler update-fingerprints` \
+             (see /tmp/AGENT-3742-playbooks-fingerprint.got.json)"
+        );
+        let live_tools = live["mcp_tools"].as_array().expect("mcp_tools");
+        let committed_tools = committed["mcp_tools"].as_array().expect("mcp_tools");
+        assert_eq!(live_tools, committed_tools);
+        assert_eq!(PLAYBOOKS.len(), 20);
+        assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+        assert_eq!(mcp_tools().len(), 17);
+        assert!(!mcp_tools().iter().any(|t| t.name == "god_nodes"));
+        assert!(!mcp_tools().iter().any(|t| t.name == "query_graph"));
+        assert!(!crate::allowlist::AUTONOMY_EDGE_TOOLS.contains(&"god_nodes"));
+        assert!(!crate::allowlist::AUTONOMY_EDGE_TOOLS.contains(&"pack_context"));
+        assert_eq!(crate::allowlist::AUTONOMY_EDGE_TOOLS.len(), 8);
+        for p in PLAYBOOKS {
+            let reply = compile_mission(&MissionGoal {
+                goal: format!("force {}", p.id),
+                force_playbook: Some(p.id.to_string()),
+                ..Default::default()
+            });
+            assert_eq!(reply.playbook_id, Some(p.id));
+            assert_eq!(reply.mcp_tools_new, 0);
+            let first = reply.next_calls.first().expect("first call");
+            let committed_fp = committed["playbooks"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|row| row["id"] == p.id)
+                .and_then(|row| row["fingerprint"].as_str())
+                .unwrap();
+            assert_eq!(matcher_fingerprint(first), committed_fp, "{}", p.id);
+        }
+    }
+
+    #[test]
+    fn fluency_3742_path_name_fills_do_not_churn() {
+        let a = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        let b = compile_mission(&MissionGoal {
+            goal: "edit crates/symbotree-daemon/src/platform.rs::dispatch".into(),
+            path: Some("crates/symbotree-daemon/src/platform.rs".into()),
+            name: Some("dispatch".into()),
+            ..Default::default()
+        });
+        assert_eq!(a.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(b.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(
+            matcher_fingerprint(&a.next_calls[0]),
+            matcher_fingerprint(&b.next_calls[0])
+        );
+        assert!(matcher_fingerprint(&a.next_calls[0]).contains("query_ast_node"));
+        assert!(
+            !matcher_fingerprint(&a.next_calls[0]).contains("allowlist.rs"),
+            "{}",
+            matcher_fingerprint(&a.next_calls[0])
+        );
+        assert!(!matcher_fingerprint(&a.next_calls[0]).contains("from_names"));
+    }
+
+    #[test]
+    fn fluency_3742_connect_trace_does_not_steal_travel() {
+        let connect = compile_mission(&MissionGoal {
+            goal: "how does foo connect to bar".into(),
+            ..Default::default()
+        });
+        assert_eq!(connect.playbook_id, Some("world_navigate"));
+        assert_eq!(connect.next_calls[0].tool, "query_ast_node");
+        assert_eq!(
+            connect.next_calls[0]
+                .arguments
+                .get("name")
+                .and_then(|v| v.as_str()),
+            Some("foo")
+        );
+        let continent = compile_mission(&MissionGoal {
+            goal: "navigate travel probe to continent".into(),
+            ..Default::default()
+        });
+        assert_eq!(continent.playbook_id, Some("world_navigate"));
+        assert_eq!(
+            continent.next_calls[0]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("land")
+        );
+        let world = PLAYBOOKS
+            .iter()
+            .find(|p| p.id == "world_navigate")
+            .expect("world_navigate");
+        let canonical = matcher_fingerprint(&playbook_canonical_first_call(world).unwrap());
+        assert!(canonical.contains("\"mode\":\"land\""), "{canonical}");
+        assert!(!canonical.contains("query_ast_node"), "{canonical}");
+    }
+
+    #[test]
+    fn fluency_3742_id_fingerprint_mismatch_fails_check() {
+        let live = playbook_fingerprint_sidecar();
+        assert!(playbook_fingerprints_match_sidecar(&live));
+        let mut swapped = live.clone();
+        let rows = swapped["playbooks"].as_array_mut().expect("playbooks");
+        let fp0 = rows[0]["fingerprint"].clone();
+        let fp1 = rows[1]["fingerprint"].clone();
+        if fp0 != fp1 {
+            rows[0]["fingerprint"] = fp1;
+            rows[1]["fingerprint"] = fp0;
+            assert!(
+                !playbook_fingerprints_match_sidecar(&swapped),
+                "id↔fingerprint swap must fail the sidecar check"
+            );
+        } else {
+            rows[0]["fingerprint"] = json!("deliberate-mismatch");
+            assert!(!playbook_fingerprints_match_sidecar(&swapped));
+        }
+        let locate = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(locate.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(locate.next_calls[0].tool, "query_ast_node");
+        let mut_rail = compile_mission(&MissionGoal {
+            goal: "apply parameterized_query template".into(),
+            ..Default::default()
+        });
+        assert_eq!(mut_rail.playbook_id, Some("mutate_via_template"));
+        let pony = compile_mission(&MissionGoal {
+            goal: "implement AGENT-3742 PLAYBOOKS fingerprint sidecar".into(),
+            ..Default::default()
+        });
+        assert_eq!(pony.playbook_id, Some("ponytail_implement"));
+        let council = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            ..Default::default()
+        });
+        assert_eq!(council.playbook_id, Some("council_design"));
+        let done = council_design_done(json!({
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": true,
+            "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+            "clamped": false,
+            "context_loss": false
+        }));
+        assert_eq!(
+            done.to_json()["face"]["next_move_plain"],
+            "Stop. No next tool call."
+        );
+    }
+
+    #[test]
+    #[ignore = "AGENT-3742 regen: cargo test -p symbotree-daemon fluency_3742_update_fingerprints -- --ignored --exact"]
+    fn fluency_3742_update_fingerprints() {
+        let path = agent_3742_sidecar_path();
+        let body =
+            serde_json::to_string_pretty(&playbook_fingerprint_sidecar()).expect("json") + "\n";
+        std::fs::write(&path, body).expect("write sidecar");
     }
 
     const PROMPT_IR_GOLDEN_GOALS: &[&str] = &[

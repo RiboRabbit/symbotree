@@ -1,0 +1,61 @@
+{
+  "ticket": "AGENT-3742",
+  "epic": "AGENT-3700",
+  "research": "WORLD-4010 §3.12 / §5 / §7",
+  "product": "Fluency",
+  "status": "implemented",
+  "measured_at": "2026-09-18T09:38:12Z",
+  "branch": "cursor/agent-3742-playbooks-fingerprint-89e3",
+  "tip_sha": "5493febf209c03b8f51a2433fc22d895c9215ff0",
+  "claim": "Committed PLAYBOOKS {id, fingerprint} sidecar of canonical next_calls[0] matchers (call_fingerprint after canonicalize). Path/name/hash/node_id fills do not churn. Connect/trace still query_ast_node first; canonical world_navigate stays land. Soak tools/list names fingerprinted; AUTONOMY_EDGE_TOOLS byte-stable; no god_nodes. |P|=20<=32. mcp_tools_new=0. Explicit update-fingerprints regen only.",
+  "assumptions": {
+    "j_model": "J=1*T+50*S+200*E",
+    "algebra": "call_fingerprint after matcher canonicalize",
+    "mcp_tools_new": 0,
+    "catalog_bound": 32,
+    "catalog_size": 20,
+    "LOAD": 0,
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "kpis": {
+    "playbook_rows": 20,
+    "mcp_tool_rows": 17,
+    "job_a_name_required": "query_ast_node:{\"name\":true}",
+    "world_navigate_canonical": "pack_context:{\"budget_tokens\":3656,\"mode\":\"land\"}",
+    "connect_trace_first_tool": "query_ast_node",
+    "path_name_fill_stable": true,
+    "id_fingerprint_swap_fails": true,
+    "mcp_tools_new": 0,
+    "catalog_size_within_bound": true,
+    "autonomy_edge_god_nodes": false,
+    "maturity_pin_unchanged": true
+  },
+  "tests": {
+    "rust_fluency_3742": "4 passed, 1 ignored (sidecar, path_name_fills, connect_trace_does_not_steal, id_fingerprint_mismatch_fails_check; update_fingerprints ignored regen)",
+    "rust_fluency_3741": "5 passed (first_compile_no_hint, connect_trace_keeps_query_two, done_hot_hint, done_absent_no_hint, done_below_bound_no_hint); done without meters still Stop. No next tool call.",
+    "rust_fluency_3740": "ok (query_then_travel, does_not_steal, continuation_binds_travel, named_miss, sidecar_golden)",
+    "rust_fluency_3721_golden": "5 passed (prompt_ir_golden byte-stable; council_design_does_not_steal; product_term_lexicon; council_to_ponytail; ir_bits_do_not_shift_3711_phi)",
+    "rust_catalog_size_within_bound": "ok (|P|==20)",
+    "rust_job_a": "known_symbol_golden_allowlist_from_names ok (query then edit-pack)",
+    "python_mission_compiler": "56 passed (test_mission_compiler.py); fluency_3742 sidecar + mismatch 2 passed; ruff All checks passed",
+    "clippy_workspace_D_warnings": "ok (symbotree-daemon lib; public-edge lib)",
+    "cargo_fmt_check": "ok",
+    "kernel_4203": "5 passed; nm mutator symbol count == 0",
+    "differential_sast": "finding_count=0 blocking=0 (mission_compiler.rs, bin/mission_compiler.rs, mission_compiler.py, test_mission_compiler.py)",
+    "bootstrap": "idempotent second_bootstrap_seconds=0",
+    "cargo_test_workspace": "ok on aa0ffce (symbotree-daemon 607 passed, 1 ignored); post-strip targeted 3742/3741/3740/3721/catalog/KERNEL-4203 green"
+  },
+  "non_goals": [
+    "21st playbook",
+    "feed fingerprints into select / J / Q",
+    "port ECC validate-hooks.js",
+    "host /compact",
+    "AGENT-3743 instincts",
+    "CACHE-4406 MinHash",
+    "query_graph / god_nodes MCP tools",
+    "public autonomy-edge widen",
+    "L5 auto-merge main",
+    "maturity pin rewrite"
+  ]
+}

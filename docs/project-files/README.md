@@ -356,6 +356,9 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3740-prompt-ir-golden.json` | `AGENT-3740` | Sidecar PromptIR golden (≥3 connect/trace goals); 3721 existing rows unrewritten |
 | `AGENT-3741-phase-boundary-compact.md` | `AGENT-3741` | Continuation Face compact hint at phase boundaries when `tokens_per_goal` / `would_have_raw_tokens` ≥ 8000; no host `/compact` |
 | `AGENT-3741-phase-boundary-compact-evidence.json` | `AGENT-3741` | Hot meters → hint; absent/below → none; 3740 query×2 preserved; `\|P\|≤32`; `mcp_tools_new=0` |
+| `AGENT-3742-playbooks-fingerprint.md` | `AGENT-3742` | PLAYBOOKS `{id, fingerprint}` sidecar of canonical `next_calls[0]` matchers (ECC `hooks.metadata.json` analog); not a 21st playbook |
+| `AGENT-3742-playbooks-fingerprint.json` | `AGENT-3742` | Committed `|P|=20` first-call fingerprints + soak `tools/list` names; CI fail on drift |
+| `AGENT-3742-playbooks-fingerprint-evidence.json` | `AGENT-3742` | Sidecar lock; path/name stable; connect/trace non-steal; `\|P\|≤32`; `mcp_tools_new=0` |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 

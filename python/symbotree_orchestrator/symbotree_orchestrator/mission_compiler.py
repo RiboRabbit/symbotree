@@ -7,6 +7,7 @@ offline.
 
 MCP tool `mission` is NOT registered (mcp_tools_new=0). Unlock
 `human_unlock_3702_mcp_mission` only documents the refuse path.
+AGENT-3742: PLAYBOOKS first-call matcher sidecar (not a 21st playbook).
 """
 
 from __future__ import annotations
@@ -47,6 +48,27 @@ PHASE_BOUNDARY_COMPACT_TOKEN_BOUND = 8000
 PHASE_BOUNDARY_COMPACT_HINT = (
     "compact: phase boundary; reuse digest_id; do not re-land."
 )
+# AGENT-3742: committed PLAYBOOKS first-call matcher sidecar (ECC hooks.metadata analog).
+PLAYBOOKS_FINGERPRINT_TICKET = "AGENT-3742"
+PLAYBOOKS_FINGERPRINT_SIDECAR_REL = (
+    "docs/project-files/16-agent-fluency/AGENT-3742-playbooks-fingerprint.json"
+)
+_MATCHER_STRIP = {
+    "note",
+    "path",
+    "paths",
+    "hash",
+    "node_id",
+    "world_id",
+    "from",
+    "to",
+    "focus",
+    "since",
+    "media_patch",
+    "splice_ir",
+    "target_name",
+}
+_MATCHER_NAME_REQUIRED = {"name"}
 
 # Phase-0/1 optimal J from COGARCH-3525 / AGENT-3703 agent_tool_paths.
 _OPT_J = {
@@ -1931,6 +1953,54 @@ def _call_fingerprint(call: dict[str, Any]) -> str:
     args = dict(call.get("arguments") or {})
     args.pop("note", None)
     return f"{call.get('tool')}:{json.dumps(args, sort_keys=True, default=str)}"
+
+
+def _matcher_call(call: dict[str, Any]) -> dict[str, Any]:
+    args = dict(call.get("arguments") or {})
+    out: dict[str, Any] = {}
+    for key in sorted(args):
+        if key in _MATCHER_STRIP:
+            continue
+        if key in _MATCHER_NAME_REQUIRED:
+            out[key] = True
+        else:
+            out[key] = args[key]
+    return {"tool": call.get("tool"), "arguments": out}
+
+
+def matcher_fingerprint(call: dict[str, Any]) -> str:
+    """AGENT-3742: reuse `_call_fingerprint` after matcher canonicalize."""
+    canon = _matcher_call(call)
+    args = dict(canon.get("arguments") or {})
+    args.pop("note", None)
+    body = json.dumps(args, sort_keys=True, default=str, separators=(",", ":"))
+    return f"{canon.get('tool')}:{body}"
+
+
+def playbook_fingerprint_rows() -> list[dict[str, str]]:
+    """Canonical `next_calls[0]` matcher per `_PLAYBOOKS` id (empty path/name/goal)."""
+    rows: list[dict[str, str]] = []
+    for pb in _PLAYBOOKS:
+        calls = _emit_calls(pb, None, None, None, "", False)
+        fp = matcher_fingerprint(calls[0]) if calls else ""
+        rows.append({"id": str(pb["id"]), "fingerprint": fp})
+    return rows
+
+
+def playbook_fingerprints_match_sidecar(sidecar: dict[str, Any]) -> bool:
+    committed = sidecar.get("playbooks") or []
+    if not isinstance(committed, list) or len(committed) != len(_PLAYBOOKS):
+        return False
+    by_id: dict[str, str] = {}
+    for row in committed:
+        if not isinstance(row, dict) or "id" not in row or "fingerprint" not in row:
+            return False
+        pid = str(row["id"])
+        if pid in by_id:
+            return False
+        by_id[pid] = str(row["fingerprint"])
+    live = playbook_fingerprint_rows()
+    return all(by_id.get(row["id"]) == row["fingerprint"] for row in live)
 
 
 def _planned_index(planned: list[dict[str, Any]], last: dict[str, Any]) -> int | None:

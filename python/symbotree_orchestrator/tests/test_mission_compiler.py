@@ -16,6 +16,7 @@ from symbotree_orchestrator.mission_compiler import (
     MATURITY_SHA256_PIN,
     MAX_PLAYBOOKS,
     PHASE_BOUNDARY_COMPACT_HINT,
+    PLAYBOOKS_FINGERPRINT_SIDECAR_REL,
     TICKET,
     UNLOCK_ENV,
     ci_gate_report,
@@ -23,7 +24,10 @@ from symbotree_orchestrator.mission_compiler import (
     compile_prompt_ir,
     compile_team,
     harness_optimal_beats_naive,
+    matcher_fingerprint,
     mcp_mission_refuse,
+    playbook_fingerprint_rows,
+    playbook_fingerprints_match_sidecar,
     run_lovability_eval,
     run_scripted_eval,
     run_self_evolution_eval,
@@ -1550,3 +1554,80 @@ def test_fluency_3722_self_evolution_runbook_loop():
     assert report["mcp_tools_new"] == 0
     assert report["playbook_count"] == 20
     assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS
+
+
+def _agent_3742_sidecar() -> dict:
+    repo = Path(__file__).resolve().parents[3]
+    text = (repo / PLAYBOOKS_FINGERPRINT_SIDECAR_REL).read_text(encoding="utf-8")
+    return json.loads(text)
+
+
+def test_fluency_3742_playbooks_fingerprint_sidecar():
+    sidecar = _agent_3742_sidecar()
+    assert sidecar["ticket"] == "AGENT-3742"
+    assert sidecar["catalog_size"] == 20
+    assert len(_PLAYBOOKS) == 20
+    assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS
+    assert playbook_fingerprints_match_sidecar(sidecar)
+    live = playbook_fingerprint_rows()
+    assert {row["id"] for row in live} == {p["id"] for p in _PLAYBOOKS}
+    for row in live:
+        assert row["fingerprint"]
+        assert "allowlist.rs" not in row["fingerprint"]
+        assert "from_names" not in row["fingerprint"]
+    job_a = compile_mission("edit allowlist.rs::from_names")
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+    assert job_a["next_calls"][0]["tool"] == "query_ast_node"
+    assert job_a["mcp_tools_new"] == 0
+    pony = compile_mission("implement AGENT-3742 PLAYBOOKS fingerprint sidecar")
+    assert pony["playbook_id"] == "ponytail_implement"
+    council = compile_mission("how should we architect the next fluency rail")
+    assert council["playbook_id"] == "council_design"
+    connect = compile_mission("how does foo connect to bar")
+    assert connect["playbook_id"] == "world_navigate"
+    assert connect["next_calls"][0]["tool"] == "query_ast_node"
+    world = next(r for r in live if r["id"] == "world_navigate")
+    assert '"mode":"land"' in world["fingerprint"]
+    assert "query_ast_node" not in world["fingerprint"]
+
+
+def test_fluency_3742_id_fingerprint_mismatch_fails_check():
+    sidecar = _agent_3742_sidecar()
+    assert playbook_fingerprints_match_sidecar(sidecar)
+    swapped = json.loads(json.dumps(sidecar))
+    rows = swapped["playbooks"]
+    fp0, fp1 = rows[0]["fingerprint"], rows[1]["fingerprint"]
+    if fp0 != fp1:
+        rows[0]["fingerprint"], rows[1]["fingerprint"] = fp1, fp0
+    else:
+        rows[0]["fingerprint"] = "deliberate-mismatch"
+    assert playbook_fingerprints_match_sidecar(swapped) is False
+    a = compile_mission("edit allowlist.rs::from_names")
+    b = compile_mission(
+        "edit crates/symbotree-daemon/src/platform.rs::dispatch",
+        path="crates/symbotree-daemon/src/platform.rs",
+        name="dispatch",
+    )
+    assert matcher_fingerprint(a["next_calls"][0]) == matcher_fingerprint(b["next_calls"][0])
+    done = compile_mission(
+        "how should we architect the next fluency rail",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {
+                "mode": "comprehend",
+                "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+                "note": "AGENT-3721 council_design",
+            },
+        },
+        last_reply={
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": True,
+            "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+            "clamped": False,
+            "context_loss": False,
+        },
+    )
+    assert done["continuation_kind"] == "done"
+    assert done["face"]["next_move_plain"] == "Stop. No next tool call."
+    assert "god_nodes" not in json.dumps(sidecar.get("mcp_tools") or [])
