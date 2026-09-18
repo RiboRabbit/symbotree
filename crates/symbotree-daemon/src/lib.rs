@@ -81,6 +81,7 @@ pub mod pack_reply_journal;
 pub mod parse_epoch;
 pub mod peg;
 pub mod platform;
+pub mod playbook_observation;
 pub mod quotient;
 pub mod real_repo_baseline;
 pub mod residual_roam;

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbotree.local/AGENT-3743-observation-schema.json",
+  "title": "AGENT-3743 parked observation row",
+  "description": "WORLD-4010 §7 instinct YAML contracts as a parked JSONL observation. Not a live playbook. Not ecc.memory.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket",
+    "project_hash",
+    "seed",
+    "trigger",
+    "confidence",
+    "domain",
+    "scope",
+    "evidence"
+  ],
+  "properties": {
+    "ticket": { "const": "AGENT-3743" },
+    "project_hash": {
+      "type": "string",
+      "minLength": 16,
+      "description": "Project-scoped hash (fixture uses sha256 of AGENT-3743-fixture-project)."
+    },
+    "seed": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique per project_hash. Duplicate seeds are refused."
+    },
+    "trigger": { "type": "string", "minLength": 1 },
+    "confidence": { "type": "number", "minimum": 0.3, "maximum": 0.9 },
+    "domain": { "type": "string", "minLength": 1 },
+    "scope": { "enum": ["project", "team"] },
+    "evidence": { "type": "string", "minLength": 1 }
+  }
+}
