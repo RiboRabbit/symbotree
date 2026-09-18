@@ -14,8 +14,9 @@
 //! hint on continuation Face when last-reply token meters are hot (advisory;
 //! no host compact; `next_calls` unchanged). AGENT-3742 commits a PLAYBOOKS
 //! `{id, fingerprint}` sidecar of canonical `next_calls[0]` matchers (CI fail
-//! on drift; not a 21st playbook; not an input to select / Ĵ). Select remains
-//! argmin \(\hat J\).
+//! on drift; not a 21st playbook; not an input to select / Ĵ). AGENT-3743 parks
+//! observation JSONL + ecc2-shaped eval beside this catalog; observations never
+//! mutate `PLAYBOOKS` or `select_playbook`. Select remains argmin \(\hat J\).
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
 //! `query_ast_node` → `pack_context` edit (or Loc-only query) — never land.
@@ -40,6 +41,10 @@ pub const UNLOCK_ID: &str = "human_unlock_3702_mcp_mission";
 pub const UNLOCK_ENV: &str = "SYMBOTREE_HUMAN_UNLOCK_3702_MCP_MISSION";
 pub const UNLOCK_ARTIFACT_REL: &str = ".symbotree/human_unlock_3702_mcp_mission.json";
 pub const MAX_PLAYBOOKS: usize = 32;
+/// Live catalog length. AGENT-3743 eval asserts this stays 20; observations cannot write it.
+pub fn playbook_catalog_len() -> usize {
+    PLAYBOOKS.len()
+}
 /// Land-first tax vs R3 on known symbol (ADR stress-test class): \(\Delta J\ge +1154\).
 pub const LAND_ON_KNOWN_DELTA_J_FLOOR: f64 = 1154.0;
 /// AGENT-3732: measured land `budget_tokens` that still leaves ≥1 hub after

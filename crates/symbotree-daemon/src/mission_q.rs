@@ -330,6 +330,16 @@ fn load_weights(root: &Path) -> Option<Vec<f64>> {
     Some(w)
 }
 
+/// AGENT-3743 / 3711: Cal floors for opt-in Q-load. Default compile does not call this.
+pub fn cal_floors_ok(root: &Path) -> bool {
+    cal_ok_from_report(root)
+}
+
+/// AGENT-3743 / 3711: `SYMBOTREE_MISSION_Q_LOAD=1` only. CI stays unset/off.
+pub fn mission_q_load_enabled() -> bool {
+    env_truthy(MISSION_Q_LOAD_FLAG)
+}
+
 /// Primary Cal floor reuse: training report held log-loss strictly better than w0.
 fn cal_ok_from_report(root: &Path) -> bool {
     let path = root.join("docs/project-files/14-world/WORLD-3403-training-report.json");

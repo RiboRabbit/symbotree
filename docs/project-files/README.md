@@ -359,6 +359,11 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3742-playbooks-fingerprint.md` | `AGENT-3742` | PLAYBOOKS `{id, fingerprint}` sidecar of canonical `next_calls[0]` matchers (ECC `hooks.metadata.json` analog); not a 21st playbook |
 | `AGENT-3742-playbooks-fingerprint.json` | `AGENT-3742` | Committed `|P|=20` first-call fingerprints + soak `tools/list` names; CI fail on drift |
 | `AGENT-3742-playbooks-fingerprint-evidence.json` | `AGENT-3742` | Sidecar lock; path/name stable; connect/trace non-steal; `\|P\|≤32`; `mcp_tools_new=0` |
+| `AGENT-3743-observation-eval.md` | `AGENT-3743` | Parked observation JSONL + ecc2-shaped eval for **future** playbook pins; not a 21st playbook |
+| `AGENT-3743-observation-schema.json` | `AGENT-3743` | Instinct-contract schema (`trigger`/`confidence`/`domain`/`scope`/`evidence`) |
+| `AGENT-3743-observation-fixture-corpus.jsonl` | `AGENT-3743` | Project-hash scoped fixture observations (not live PLAYBOOKS) |
+| `AGENT-3743-eval-fixture-samples.jsonl` | `AGENT-3743` | Unique-seed eval samples (mean-ΔJ / win-rate) |
+| `AGENT-3743-observation-eval-evidence.json` | `AGENT-3743` | Q-load+Cal promotion gate; rollback pointer; `\|P\|==20`; `mcp_tools_new=0` |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 
