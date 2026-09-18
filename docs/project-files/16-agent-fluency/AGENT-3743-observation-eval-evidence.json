@@ -4,7 +4,7 @@
   "research": "WORLD-4010 §3.9 / §3.16 / §5 / §7",
   "product": "Fluency",
   "status": "implemented",
-  "measured_at": "2026-09-18T10:50:00Z",
+  "measured_at": "2026-09-18T11:20:00Z",
   "branch": "cursor/agent-3743-observation-eval-be42",
   "claim": "Parked observation JSONL (instinct contracts: trigger, confidence, domain, scope, evidence) plus ecc2-shaped eval for a future playbook pin (SHA-256 digest, unique seeds, min-samples, mean-ΔJ, win-rate, immutable rows, rollback pointer). Observations do not mutate PLAYBOOKS or select_playbook. Promotion is Q-load + Cal only; CI stays fail-closed. |P|=20<=32. mcp_tools_new=0.",
   "assumptions": {
@@ -36,9 +36,22 @@
     "maturity_pin_unchanged": true
   },
   "tests": {
+    "bootstrap": "idempotent second_bootstrap_seconds=0",
+    "cargo_fmt_check": "ok",
+    "clippy_workspace_D_warnings": "ok",
+    "cargo_test_workspace": "ok; symbotree-daemon lib 619 passed, 1 ignored (fluency_3742_update_fingerprints)",
     "rust_fluency_3743": "12 passed (catalog, sidecar, fixture schema, playbook_id unchanged, rails, Face 3741, digest, Q-off/Cal/min-samples refuse, env fail-closed, pointer+rollback, immutable/seeds, mean-ΔJ/win-rate)",
-    "python_fluency_3743": "11 passed (test_playbook_observation.py); ruff All checks passed",
-    "local_ci": "pending CircleCI-parity after this revision"
+    "rust_fluency_3742": "sidecar / path_name_fills / connect_trace_does_not_steal / id_fingerprint_mismatch_fails_check ok; update_fingerprints ignored",
+    "rust_fluency_3741": "5 passed; done without meters still Stop. No next tool call.; hot meters still append compact hint",
+    "rust_fluency_3740": "ok (query_then_travel, does_not_steal, continuation_binds_travel, named_miss, sidecar_golden)",
+    "rust_fluency_3722": "fluency_3722_self_evolution_runbook_loop ok",
+    "rust_fluency_3721_golden": "fluency_3721_prompt_ir_golden ok",
+    "rust_catalog_size_within_bound": "ok (|P|==20)",
+    "rust_job_a": "known_symbol_golden_allowlist_from_names ok (query then edit-pack); 3743 compile after observations still locate_edit_known_symbol",
+    "python_fluency_3743": "11 passed (test_playbook_observation.py)",
+    "python_unit": "765 passed, 3 skipped, 19 deselected; ruff All checks passed",
+    "kernel_4203": "5 passed; nm mutator symbol count == 0",
+    "differential_sast": "finding_count=0 blocking=0 failed=0 (lib.rs, mission_compiler.rs, mission_q.rs, playbook_observation.rs, playbook_observation.py, test_playbook_observation.py)"
   },
   "non_goals": [
     "21st playbook",

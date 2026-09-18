@@ -280,15 +280,15 @@ pub struct PromoteReport {
 }
 
 impl PromoteReport {
-    fn refuse(code: &'static str, eval: &HarnessEval, n: usize, mean: f64, win: f64) -> Self {
+    fn refuse(code: &'static str, harness: &HarnessEval, n: usize, mean: f64, win: f64) -> Self {
         Self {
             promoted: false,
             refuse_code: Some(code),
             digest: None,
-            active_pointer: eval.active_pointer.clone(),
-            previous_pointer: eval.previous_pointer.clone(),
+            active_pointer: harness.active_pointer.clone(),
+            previous_pointer: harness.previous_pointer.clone(),
             n_samples: n,
-            n_unique_seeds: eval.seed_set.len(),
+            n_unique_seeds: harness.seed_set.len(),
             mean_delta_j: mean,
             win_rate: win,
             catalog_len: playbook_catalog_len(),
@@ -508,13 +508,13 @@ mod tests {
     }
 
     fn loaded_eval() -> (HarnessEval, String) {
-        let mut eval = HarnessEval::default();
+        let mut harness = HarnessEval::default();
         let candidate = CandidatePlaybook::parked_example();
-        let digest = eval.insert_candidate(&candidate).expect("insert");
+        let digest = harness.insert_candidate(&candidate).expect("insert");
         for s in healthy_samples() {
-            eval.add_sample(s).expect("unique seeds");
+            harness.add_sample(s).expect("unique seeds");
         }
-        (eval, digest)
+        (harness, digest)
     }
 
     #[test]
@@ -711,14 +711,14 @@ mod tests {
 
     #[test]
     fn fluency_3743_eval_refuses_q_load_off_and_cal_fail_and_min_samples() {
-        let (mut eval, digest) = loaded_eval();
-        let off = eval.maybe_promote(&digest, &EvalPins::fail_closed(), &EvalGates::default());
+        let (mut harness, digest) = loaded_eval();
+        let off = harness.maybe_promote(&digest, &EvalPins::fail_closed(), &EvalGates::default());
         assert!(!off.promoted);
         assert_eq!(off.refuse_code, Some(REFUSE_Q_LOAD_OFF));
-        assert_eq!(eval.active_pointer(), None);
+        assert_eq!(harness.active_pointer(), None);
         assert_eq!(playbook_catalog_len(), 20);
 
-        let cal = eval.maybe_promote(
+        let cal = harness.maybe_promote(
             &digest,
             &EvalPins {
                 q_load: true,
@@ -764,8 +764,8 @@ mod tests {
         );
         let pins = EvalPins::from_env(&repo_root_from_daemon());
         assert!(!pins.q_load);
-        let (mut eval, digest) = loaded_eval();
-        let report = eval.maybe_promote(&digest, &pins, &EvalGates::default());
+        let (mut harness, digest) = loaded_eval();
+        let report = harness.maybe_promote(&digest, &pins, &EvalGates::default());
         assert!(!report.promoted);
         assert_eq!(report.refuse_code, Some(REFUSE_Q_LOAD_OFF));
         assert_eq!(playbook_catalog_len(), 20);
@@ -773,12 +773,12 @@ mod tests {
 
     #[test]
     fn fluency_3743_pointer_promote_does_not_write_catalog_then_rollback() {
-        let (mut eval, digest_a) = loaded_eval();
+        let (mut harness, digest_a) = loaded_eval();
         let pins = EvalPins {
             q_load: true,
             cal_ok: true,
         };
-        let report = eval.maybe_promote(&digest_a, &pins, &EvalGates::default());
+        let report = harness.maybe_promote(&digest_a, &pins, &EvalGates::default());
         assert!(report.promoted, "{:?}", report.refuse_code);
         assert_eq!(report.active_pointer.as_deref(), Some(digest_a.as_str()));
         assert_eq!(report.catalog_len, 20);
@@ -794,16 +794,16 @@ mod tests {
         );
         let mut b = CandidatePlaybook::parked_example();
         b.id = "parked_candidate_b".into();
-        let digest_b = eval.insert_candidate(&b).expect("candidate b");
+        let digest_b = harness.insert_candidate(&b).expect("candidate b");
         assert_ne!(digest_a, digest_b);
-        let report_b = eval.maybe_promote(&digest_b, &pins, &EvalGates::default());
+        let report_b = harness.maybe_promote(&digest_b, &pins, &EvalGates::default());
         assert!(report_b.promoted, "{:?}", report_b.refuse_code);
-        assert_eq!(eval.active_pointer(), Some(digest_b.as_str()));
-        assert_eq!(eval.previous_pointer(), Some(digest_a.as_str()));
-        let rb = eval.rollback_on_failed_health();
+        assert_eq!(harness.active_pointer(), Some(digest_b.as_str()));
+        assert_eq!(harness.previous_pointer(), Some(digest_a.as_str()));
+        let rb = harness.rollback_on_failed_health();
         assert!(rb.rolled_back);
         assert_eq!(rb.refuse_code, Some(REFUSE_HEALTH));
-        assert_eq!(eval.active_pointer(), Some(digest_a.as_str()));
+        assert_eq!(harness.active_pointer(), Some(digest_a.as_str()));
         assert_eq!(rb.digest.as_deref(), Some(digest_b.as_str()));
         assert_eq!(playbook_catalog_len(), 20);
         let job_a = compile_mission(&MissionGoal {
@@ -816,17 +816,17 @@ mod tests {
 
     #[test]
     fn fluency_3743_immutable_rows_and_unique_seeds() {
-        let (eval, digest) = loaded_eval();
+        let (harness, digest) = loaded_eval();
         assert_eq!(
-            eval.try_rewrite_candidate(&digest, "{\"id\":\"nope\"}"),
+            harness.try_rewrite_candidate(&digest, "{\"id\":\"nope\"}"),
             Err(REFUSE_IMMUTABLE)
         );
         assert_eq!(
-            eval.try_rewrite_eval_row(0, &json!({"tamper": true})),
+            harness.try_rewrite_eval_row(0, &json!({"tamper": true})),
             Err(REFUSE_IMMUTABLE)
         );
-        let mut eval = eval;
-        let dup = eval.add_sample(EvalSample {
+        let mut harness = harness;
+        let dup = harness.add_sample(EvalSample {
             seed: "s1".into(),
             delta_j: 1.0,
             win: true,
@@ -852,23 +852,24 @@ mod tests {
 
     #[test]
     fn fluency_3743_mean_delta_and_win_rate_gates() {
-        let mut eval = HarnessEval::default();
-        let d = eval
+        let mut harness = HarnessEval::default();
+        let d = harness
             .insert_candidate(&CandidatePlaybook::parked_example())
             .unwrap();
         for i in 0..8 {
-            eval.add_sample(EvalSample {
-                seed: format!("bad-{i}"),
-                delta_j: -5.0,
-                win: false,
-            })
-            .unwrap();
+            harness
+                .add_sample(EvalSample {
+                    seed: format!("bad-{i}"),
+                    delta_j: -5.0,
+                    win: false,
+                })
+                .unwrap();
         }
         let pins = EvalPins {
             q_load: true,
             cal_ok: true,
         };
-        let mean = eval.maybe_promote(&d, &pins, &EvalGates::default());
+        let mean = harness.maybe_promote(&d, &pins, &EvalGates::default());
         assert!(!mean.promoted);
         assert_eq!(mean.refuse_code, Some(REFUSE_MEAN_DELTA));
 
