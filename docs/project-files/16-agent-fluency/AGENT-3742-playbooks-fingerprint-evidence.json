@@ -4,9 +4,9 @@
   "research": "WORLD-4010 §3.12 / §5 / §7",
   "product": "Fluency",
   "status": "implemented",
-  "measured_at": "2026-09-18T09:30:00Z",
+  "measured_at": "2026-09-18T09:38:12Z",
   "branch": "cursor/agent-3742-playbooks-fingerprint-89e3",
-  "tip_sha": "pending",
+  "tip_sha": "5493febf209c03b8f51a2433fc22d895c9215ff0",
   "claim": "Committed PLAYBOOKS {id, fingerprint} sidecar of canonical next_calls[0] matchers (call_fingerprint after canonicalize). Path/name/hash/node_id fills do not churn. Connect/trace still query_ast_node first; canonical world_navigate stays land. Soak tools/list names fingerprinted; AUTONOMY_EDGE_TOOLS byte-stable; no god_nodes. |P|=20<=32. mcp_tools_new=0. Explicit update-fingerprints regen only.",
   "assumptions": {
     "j_model": "J=1*T+50*S+200*E",
@@ -32,15 +32,19 @@
     "maturity_pin_unchanged": true
   },
   "tests": {
-    "rust_fluency_3742": "pending full CircleCI-parity",
-    "rust_fluency_3741": "ok (done without meters still Stop. No next tool call.)",
-    "rust_fluency_3740": "ok (query_then_travel, does_not_steal, sidecar_golden)",
-    "rust_fluency_3721_golden": "ok",
+    "rust_fluency_3742": "4 passed, 1 ignored (sidecar, path_name_fills, connect_trace_does_not_steal, id_fingerprint_mismatch_fails_check; update_fingerprints ignored regen)",
+    "rust_fluency_3741": "5 passed (first_compile_no_hint, connect_trace_keeps_query_two, done_hot_hint, done_absent_no_hint, done_below_bound_no_hint); done without meters still Stop. No next tool call.",
+    "rust_fluency_3740": "ok (query_then_travel, does_not_steal, continuation_binds_travel, named_miss, sidecar_golden)",
+    "rust_fluency_3721_golden": "5 passed (prompt_ir_golden byte-stable; council_design_does_not_steal; product_term_lexicon; council_to_ponytail; ir_bits_do_not_shift_3711_phi)",
     "rust_catalog_size_within_bound": "ok (|P|==20)",
-    "python_mission_compiler": "pending",
-    "kernel_4203": "pending",
-    "differential_sast": "pending",
-    "bootstrap": "pending"
+    "rust_job_a": "known_symbol_golden_allowlist_from_names ok (query then edit-pack)",
+    "python_mission_compiler": "56 passed (test_mission_compiler.py); fluency_3742 sidecar + mismatch 2 passed; ruff All checks passed",
+    "clippy_workspace_D_warnings": "ok (symbotree-daemon lib; public-edge lib)",
+    "cargo_fmt_check": "ok",
+    "kernel_4203": "5 passed; nm mutator symbol count == 0",
+    "differential_sast": "finding_count=0 blocking=0 (mission_compiler.rs, bin/mission_compiler.rs, mission_compiler.py, test_mission_compiler.py)",
+    "bootstrap": "idempotent second_bootstrap_seconds=0",
+    "cargo_test_workspace": "ok on aa0ffce (symbotree-daemon 607 passed, 1 ignored); post-strip targeted 3742/3741/3740/3721/catalog/KERNEL-4203 green"
   },
   "non_goals": [
     "21st playbook",
