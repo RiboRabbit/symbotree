@@ -167,6 +167,8 @@ pub enum AsgEdgeType {
     Inherits,
     /// WORLD-4011: mixin / trait inclusion across files.
     MixesIn,
+    /// WORLD-4015: SCIP occurrence adapter into CACHE-201. Never `H_node` identity.
+    ScipRef,
 }
 
 impl AsgEdgeType {
@@ -181,6 +183,7 @@ impl AsgEdgeType {
             Self::Calls => "calls",
             Self::Inherits => "inherits",
             Self::MixesIn => "mixes_in",
+            Self::ScipRef => "scip_ref",
         }
     }
 
@@ -193,6 +196,7 @@ impl AsgEdgeType {
             "calls" => Some(Self::Calls),
             "inherits" => Some(Self::Inherits),
             "mixes_in" => Some(Self::MixesIn),
+            "scip_ref" => Some(Self::ScipRef),
             _ => None,
         }
     }
@@ -355,6 +359,8 @@ mod tests {
         assert!(AsgEdgeType::is_asg("calls"));
         assert!(AsgEdgeType::is_asg("inherits"));
         assert!(AsgEdgeType::is_asg("mixes_in"));
+        assert!(AsgEdgeType::is_asg("scip_ref"));
+        assert_ne!(AsgEdgeType::ScipRef.as_str(), AsgEdgeType::AST_CHILD);
         assert!(EdgeConfidence::Extracted.allows_surgery_bind());
         assert!(!EdgeConfidence::Inferred.allows_surgery_bind());
         assert!(!EdgeConfidence::Ambiguous.allows_surgery_bind());

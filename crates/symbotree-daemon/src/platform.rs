@@ -235,6 +235,9 @@ fn resolve_surgery_bound_path(req: &ExecuteAstSurgeryRequest) -> Result<BoundPat
         if let Some(refuse) = crate::file_minhash::refuse_as_surgery_hash(h) {
             return Err(refuse);
         }
+        if let Some(refuse) = crate::scip_ingest::refuse_as_surgery_hash(h) {
+            return Err(refuse);
+        }
     }
     if let Some(bound) = req.bound_path.clone() {
         return Ok(bound);

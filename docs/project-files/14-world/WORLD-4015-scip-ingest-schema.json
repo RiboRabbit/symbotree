@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbotree.local/WORLD-4015-scip-ingest-schema.json",
+  "title": "WORLD-4015 SCIP ingest fixture index",
+  "description": "WORLD-4010 §3.15: SCIP-JSON as a CACHE-201 extractor adapter. Stub external symbols so edges never dangle. SCIP wires are not H_node, not nodes.hash, not execute_ast_surgery hash. Native second pass remains WORLD-4011.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket",
+    "role",
+    "not_h_node",
+    "not_nodes_hash",
+    "not_surgery_address",
+    "documents"
+  ],
+  "properties": {
+    "ticket": { "const": "WORLD-4015" },
+    "role": { "const": "extractor_adapter" },
+    "not_h_node": { "const": true },
+    "not_nodes_hash": { "const": true },
+    "not_surgery_address": { "const": true },
+    "documents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["relative_path", "occurrences"],
+        "properties": {
+          "relative_path": { "type": "string", "minLength": 1 },
+          "occurrences": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["symbol", "roles"],
+              "properties": {
+                "symbol": { "type": "string", "minLength": 1 },
+                "roles": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "type": "string", "minLength": 1 }
+                },
+                "ident": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

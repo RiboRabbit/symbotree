@@ -6,7 +6,7 @@
 
 **Tattoo reminder:** Bytes only at the splice, structure everywhere else.
 
-Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`CTXPACK-4305` closed). CACHE-4403 closed as `not_applicable_in_memory`. CACHE-4405 stays parked (not `next_open`). CACHE-4406 is the named retrieval park for file MinHash (not a 6th Phase-54 child; not identity). CACHE-4501 ghost meter shipped with `gate_pass=false`; 4502–4505 parked (stop at the meter). This lot does not steal KERNEL-42, reopen Phase 53, unpark embeddings, or implement CACHE-4502.
+Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`CTXPACK-4305` closed). CACHE-4403 closed as `not_applicable_in_memory`. CACHE-4405 stays parked (not `next_open`). CACHE-4406 is the named retrieval park for file MinHash (not a 6th Phase-54 child; not identity). SCIP ingest is WORLD-4015 (extractor adapter beside WORLD-4011), not embeddings, not a Phase-54 child. CACHE-4501 ghost meter shipped with `gate_pass=false`; 4502–4505 parked (stop at the meter). This lot does not steal KERNEL-42, reopen Phase 53, unpark embeddings, or implement CACHE-4502.
 
 ---
 
@@ -27,14 +27,15 @@ Ship order: 4401 → 4402 → 4404 → 4403 → 4405.
 | Park id | Name | Catalog | Status |
 |---------|------|---------|--------|
 | PARK-H-3 | minhash_file_dedup_retrieval | CACHE-4406 | **parked as retrieval** (not identity; not a Phase-54 catalog child) |
+| PARK-W-15 | scip_ingest_extractor_adapter | WORLD-4015 | **parked as extractor adapter** (not identity; not a Phase-54 catalog child) |
 
-CACHE-4406 does not join the Phase-54 five. LSH-as-key remains refused.
+CACHE-4406 does not join the Phase-54 five. LSH-as-key remains refused. WORLD-4015 does not un-refuse SCIP/LSH as `H_node`.
 
 ---
 
 ## B. Refused as written (red greps)
 
-- LSH / MinHash / SimHash as `H_node` or SQLite primary key (CACHE-4406 file MinHash is retrieval only; the identity refuse still holds)  
+- LSH / MinHash / SimHash / SCIP as `H_node` or SQLite primary key (CACHE-4406 file MinHash is retrieval only; WORLD-4015 SCIP is an extractor adapter; the identity refuse still holds)  
 - `aes-gcm` / `aes_gcm` in first-party `Cargo.toml` / crate deps  
 - New MCP tool names: `retrieve_blob`, `semantic_search`, `fuzzy_cache`, `embed_context`, `retrieve_completion`  
 - Kernel cipher over `.symbotree` AST SQLite (catechism §447)  

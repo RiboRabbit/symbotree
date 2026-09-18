@@ -314,6 +314,10 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4014-evolve-edge-delta-evidence.json` | `WORLD-4014` | Empty Δ zeros + H(S) idempotent; EXTRACTED add/remove; INFERRED never surgery; mcp_tools_new=0 |
 | `WORLD-4012-community-tint.md` | `WORLD-4012` | Community tint + builtin-noise-filtered god-degree on land/roam/quest hubs; continents stay crates; no new MCP tool |
 | `WORLD-4012-community-tint-evidence.json` | `WORLD-4012` | Deterministic community_id; Mock/AMBIGUOUS not god; quest tie-break; mcp_tools_new=0 |
+| `WORLD-4015-scip-ingest.md` | `WORLD-4015` | SCIP-JSON extractor adapter into CACHE-201 `scip_ref`; stubs never dangle; not `H_node` |
+| `WORLD-4015-scip-ingest-schema.json` | `WORLD-4015` | Honesty: `role=extractor_adapter`; not identity |
+| `WORLD-4015-scip-ingest-fixture.json` | `WORLD-4015` | In-corpus `foo` + missing `external_bar` stub |
+| `WORLD-4015-scip-ingest-evidence.json` | `WORLD-4015` | Refuse-as-identity; 4011 calls survive; `|P|==20`; `mcp_tools_new=0` |
 | `WORLD-4000-final-live-envelope-notes.md` | `WORLD-4000` Final | Pass D live envelope; `gate_pass=true`; optional B5/B7 quarantined |
 | `WORLD-4000-final-live-envelope-evidence.json` | `WORLD-4000` Final | Land/roam/lease-apply/evolve; quiet evolve stays fixture_only |
 

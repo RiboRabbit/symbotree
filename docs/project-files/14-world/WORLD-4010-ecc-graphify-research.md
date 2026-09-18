@@ -259,9 +259,9 @@ Steal the **threat list**: prompt injection in rules, overly permissive MCP, hoo
 
 Graphify uses MinHash+band-LSH to dedup corpus files without scipy. CACHE-4400 already **refused** LSH as cache identity. Same ruling: `H_node` stays ordered Merkle. If we need near-duplicate **files** in detect(), MinHash may sit next to CACHE-4402 op-set `aid` as retrieval only, never as surgery address.
 
-### 3.15 SCIP ingest (park)
+### 3.15 SCIP ingest (WORLD-4015 — extractor adapter)
 
-Graphify’s `scip_ingest.py` is an unwired skeleton for SCIP-JSON → nodes/edges, with stub external nodes so edges never dangle. Useful later as an **extractor adapter** into CACHE-201 edges. Not a ticket until 3.1’s native second pass exists.
+Graphify’s `scip_ingest.py` is an unwired skeleton for SCIP-JSON → nodes/edges, with stub external nodes so edges never dangle. WORLD-4011 is the native second pass. WORLD-4015 steals the **job** (not the crate): SCIP-JSON → CACHE-201 `scip_ref` beside 4011, stubs so edges never dangle, SCIP wires never `H_node` / surgery / `nodes.hash`. Opt-in `SYMBOTREE_SCIP_INGEST=1`.
 
 ### 3.16 ecc2 TUI / session daemon (park)
 
@@ -311,6 +311,7 @@ Cost model unchanged: \(J = T + 50S + 200E\). Cross-file edges that save a grep 
 | AGENT-3742 | PLAYBOOKS fingerprint sidecar (ECC hooks.metadata analog) | rebin | AGENT-3703 goldens |
 | AGENT-3743 | Observation JSONL + ecc2-shaped eval **for future** playbook pins | park | AGENT-3711 Q-load, 3722 runbook |
 | CACHE-4406 | MinHash file-dedup as retrieval only | park | CACHE-4402 aid; 4400 refuse-as-identity |
+| WORLD-4015 | SCIP ingest as CACHE-201 extractor adapter | park | WORLD-4011 native second pass; CACHE-201 edges |
 | — | New MCP `query_graph` / `god_nodes` / `explain` | **refuse** | `mcp_tools_new=0` |
 | — | 68-agent zoo, 292-skill import, instinct auto-mutate PLAYBOOKS | **refuse** | catalog bound + no SGD |
 | — | AgentShield npm, GateGuard JS, ecc.memory.md, Graphify HTML/wiki | **refuse** | wrong medium |

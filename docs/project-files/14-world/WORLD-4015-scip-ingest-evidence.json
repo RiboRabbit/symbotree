@@ -1,0 +1,88 @@
+{
+  "ticket": "WORLD-4015",
+  "kind": "implementation",
+  "date": "2026-09-18",
+  "research": "WORLD-4010 §3.15 / §5",
+  "status": "implemented",
+  "product": "SCIP-JSON extractor adapter into CACHE-201 scip_ref",
+  "mcp_tools_new": 0,
+  "new_pack_context_mode": false,
+  "new_mcp_tools": [],
+  "branch": "cursor/world-4015-scip-ingest-a3a0",
+  "claim": "SCIP-JSON maps to CACHE-201 scip_ref beside WORLD-4011. Stub externals so the graph never dangles. SCIP wires cannot be execute_ast_surgery hash. Default ingest fail-closed. |P|==20. mcp_tools_new=0. Not a Phase-54 catalog child.",
+  "assumptions": {
+    "j_model": "J=1*T+50*S+200*E",
+    "mcp_tools_new": 0,
+    "catalog_bound": 32,
+    "catalog_size": 20,
+    "LOAD": 0,
+    "MISSION_Q_LOAD": "unset/off",
+    "SCIP_INGEST": "unset/off",
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "fluency": {
+    "playbook_id": "ponytail_implement",
+    "j_hat": 240.0,
+    "land_emitted": false,
+    "reuse_query": {
+      "path": "crates/symbotree-cache/src/lib.rs",
+      "name": "CachedAsgEdge",
+      "node_id": 14433,
+      "hash": "9e64673f41a00294e5bc552321e2f8cc231605c04105356fc9f451ec6339fe71"
+    },
+    "reuse_pack": {
+      "path": "crates/symbotree-cache/src/lib.rs",
+      "mode": "comprehend",
+      "digest_id": "8b0be953301146e5c64a1b62615ef4271d7d5549d23dc5f2bdbed40ea76d4aef",
+      "context_loss": false
+    }
+  },
+  "schema": {
+    "edge_type": "scip_ref",
+    "wire_prefix": "scip_v1:",
+    "stub_path": "external:scip",
+    "confidence": ["EXTRACTED", "AMBIGUOUS"],
+    "opt_in": "SYMBOTREE_SCIP_INGEST=1"
+  },
+  "kpis": {
+    "playbook_count": 20,
+    "catalog_size_within_bound": true,
+    "mcp_tools_new": 0,
+    "world_4015_in_tickets_yaml": false,
+    "surgery_refuses_scip_hash": true,
+    "native_4011_calls_survive": true,
+    "stubs_never_dangle": true,
+    "stubs_not_sqlite_nodes": true,
+    "retrieval_default_fail_closed": true,
+    "agent_3742_sidecar_sha256": "366e4c566be2e02fd0ae1eeb35681e38cb28b69bc45123bcef1b48b5c64015a0",
+    "autonomy_edge_god_nodes": false,
+    "maturity_pin_unchanged": true
+  },
+  "tests": {
+    "bootstrap": "idempotent second_bootstrap_seconds=0",
+    "cargo_fmt_check": "ok",
+    "clippy_workspace_all_targets_D_warnings": "ok",
+    "cargo_test_workspace": "ok; symbotree-daemon lib 631 passed, 1 ignored (fluency_3742_update_fingerprints)",
+    "rust_world_4015_cache": "5 passed (tagged wire, schema honesty, fail-closed, opt-in beside 4011, stubs not sqlite)",
+    "rust_world_4015_daemon": "3 passed (surgery refuse check, execute_ast_surgery stale_hash, catalog/sidecar/Job A/3740)",
+    "rust_world_4011": "asg_boundary world_4011_cross_file_extracted_inferred_ambiguous ok",
+    "python_world_4015": "test_scip_ingest.py passed",
+    "python_unit": "778 passed, 19 deselected; ruff All checks passed",
+    "kernel_4203": "5 passed; nm mutator symbol count == 0",
+    "differential_sast": "finding_count=0 blocking=0 failed=0",
+    "mcp_run_sast_scan": "failures=0 mcp_tools_new=0",
+    "agent_3742_sidecar_sha256": "366e4c566be2e02fd0ae1eeb35681e38cb28b69bc45123bcef1b48b5c64015a0",
+    "cloud_ci_dispatched": false
+  },
+  "non_goals": [
+    "SCIP as H_node / nodes.hash / surgery address",
+    "21st playbook",
+    "CACHE-4405 embeddings",
+    "CACHE-4502 skip-the-call",
+    "query_graph / god_nodes / fuzzy_cache MCP",
+    "vendor Graphify / SCIP protobuf",
+    "replace WORLD-4011",
+    "maturity pin rewrite"
+  ]
+}

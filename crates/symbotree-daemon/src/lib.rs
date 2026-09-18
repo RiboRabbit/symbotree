@@ -86,6 +86,7 @@ pub mod playbook_observation;
 pub mod quotient;
 pub mod real_repo_baseline;
 pub mod residual_roam;
+pub mod scip_ingest;
 pub mod server;
 pub mod session_accounting;
 pub mod span_clamp;

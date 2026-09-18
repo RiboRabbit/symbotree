@@ -69,4 +69,4 @@ LSH/MinHash/SimHash as `H_node` / `nodes.hash` / surgery address. New playbook. 
 
 ## Next
 
-Stop. SCIP ingest (WORLD-4010 §3.15) stays parked. CACHE-4405 embeddings stay parked.
+Shipped. SCIP ingest is WORLD-4015 (extractor adapter). CACHE-4405 embeddings stay parked.

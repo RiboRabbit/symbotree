@@ -100,6 +100,11 @@ def test_phase_52_and_53_unstolen():
     )
     assert "CACHE-4406" in parking
     assert "PARK-H-3" in parking
+    assert "WORLD-4015" in parking
+    assert "PARK-W-15" in parking
+    charter_4015 = root / "docs/project-files/14-world/WORLD-4015-scip-ingest.md"
+    assert charter_4015.is_file()
+    assert catalog.get("WORLD-4015") is None
 
 
 def test_semcache_4401_implemented_gate():
