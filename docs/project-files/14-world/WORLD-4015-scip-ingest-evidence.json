@@ -60,10 +60,19 @@
     "maturity_pin_unchanged": true
   },
   "tests": {
+    "bootstrap": "idempotent second_bootstrap_seconds=0",
+    "cargo_fmt_check": "ok",
+    "clippy_workspace_all_targets_D_warnings": "ok",
+    "cargo_test_workspace": "ok; symbotree-daemon lib 631 passed, 1 ignored (fluency_3742_update_fingerprints)",
     "rust_world_4015_cache": "5 passed (tagged wire, schema honesty, fail-closed, opt-in beside 4011, stubs not sqlite)",
     "rust_world_4015_daemon": "3 passed (surgery refuse check, execute_ast_surgery stale_hash, catalog/sidecar/Job A/3740)",
     "rust_world_4011": "asg_boundary world_4011_cross_file_extracted_inferred_ambiguous ok",
     "python_world_4015": "test_scip_ingest.py passed",
+    "python_unit": "778 passed, 19 deselected; ruff All checks passed",
+    "kernel_4203": "5 passed; nm mutator symbol count == 0",
+    "differential_sast": "finding_count=0 blocking=0 failed=0",
+    "mcp_run_sast_scan": "failures=0 mcp_tools_new=0",
+    "agent_3742_sidecar_sha256": "366e4c566be2e02fd0ae1eeb35681e38cb28b69bc45123bcef1b48b5c64015a0",
     "cloud_ci_dispatched": false
   },
   "non_goals": [
