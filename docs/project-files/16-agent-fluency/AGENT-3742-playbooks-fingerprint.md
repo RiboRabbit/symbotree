@@ -25,8 +25,8 @@ In-tree `call_fingerprint` already strips `note`. 3742 canonicalizes first, then
 |------|-------------------------------------|
 | tool | `path` / `paths` |
 | `mode` | `hash` / `node_id` / `world_id` |
-| `name` / `target_name` as **required-bool** | `from` / `to` / `focus` / `since` |
-| `replacement_kind`, `dry_run`, `budget_tokens`, `k`, `policy`, `demo` | `note`, `media_patch`, `splice_ir` |
+| `name` as **required-bool** | `from` / `to` / `focus` / `since` |
+| `replacement_kind`, `dry_run`, `budget_tokens`, `k`, `policy`, `demo` | `note`, `media_patch`, `splice_ir`, `target_name` |
 
 Job A `edit allowlist.rs::from_names` and `edit platform.rs::dispatch` share `query_ast_node:{"name":true}`. Continent `world_navigate` canonical first-call is `pack_context` `mode=land`. AGENT-3740 connect/trace still emits `query_ast_node` first; that specialization must not steal the sidecar (canonical `world_navigate` stays land).
 

@@ -66,8 +66,9 @@ _MATCHER_STRIP = {
     "since",
     "media_patch",
     "splice_ir",
+    "target_name",
 }
-_MATCHER_NAME_REQUIRED = {"name", "target_name"}
+_MATCHER_NAME_REQUIRED = {"name"}
 
 # Phase-0/1 optimal J from COGARCH-3525 / AGENT-3703 agent_tool_paths.
 _OPT_J = {

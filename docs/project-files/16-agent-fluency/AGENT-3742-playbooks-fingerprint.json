@@ -1,5 +1,5 @@
 {
-  "algebra": "call_fingerprint after matcher canonicalize (strip path/hash/node_id/world_id/from/to/focus/since/note/media_patch/splice_ir; name and target_name are required-bool)",
+  "algebra": "call_fingerprint after matcher canonicalize (strip path/hash/node_id/world_id/from/to/focus/since/note/media_patch/splice_ir/target_name; name is required-bool)",
   "catalog_size": 20,
   "mcp_tools": [
     {
@@ -129,7 +129,7 @@
       "id": "mutate_via_template"
     },
     {
-      "fingerprint": "execute_ast_surgery:{\"dry_run\":true,\"replacement_kind\":\"empty_module\",\"target_name\":true}",
+      "fingerprint": "execute_ast_surgery:{\"dry_run\":true,\"replacement_kind\":\"empty_module\"}",
       "id": "greenfield_inject"
     },
     {
@@ -137,7 +137,7 @@
       "id": "novel_splice"
     },
     {
-      "fingerprint": "execute_ast_surgery:{\"dry_run\":true,\"replacement_kind\":\"media_adapter_v1\",\"target_name\":true}",
+      "fingerprint": "execute_ast_surgery:{\"dry_run\":true,\"replacement_kind\":\"media_adapter_v1\"}",
       "id": "non_ast_adapt"
     },
     {

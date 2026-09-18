@@ -86,9 +86,10 @@ const MATCHER_STRIP: &[&str] = &[
     "since",
     "media_patch",
     "splice_ir",
+    "target_name",
 ];
 /// Presence-only keys: fingerprint "required", not the filled value.
-const MATCHER_NAME_REQUIRED: &[&str] = &["name", "target_name"];
+const MATCHER_NAME_REQUIRED: &[&str] = &["name"];
 
 /// MissionStep state machine:
 /// `INIT → (NAV?) → LOC → READ → MUT? → VER? → DONE`
@@ -2531,7 +2532,7 @@ pub fn playbook_fingerprint_sidecar() -> Value {
     json!({
         "ticket": PLAYBOOKS_FINGERPRINT_TICKET,
         "research": "WORLD-4010 §3.12 / §7 hooks.metadata.json",
-        "algebra": "call_fingerprint after matcher canonicalize (strip path/hash/node_id/world_id/from/to/focus/since/note/media_patch/splice_ir; name and target_name are required-bool)",
+        "algebra": "call_fingerprint after matcher canonicalize (strip path/hash/node_id/world_id/from/to/focus/since/note/media_patch/splice_ir/target_name; name is required-bool)",
         "catalog_size": PLAYBOOKS.len(),
         "playbooks": playbooks,
         "mcp_tools": mcp_tools
