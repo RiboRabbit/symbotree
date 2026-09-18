@@ -72,6 +72,17 @@ def test_phase_54_catalog_shape():
     assert not is_allowed_successor_next_open("aes-gcm")
 
 
+def test_semcache_4406_named_park_not_catalog_child():
+    root = _root()
+    result = verify_semcache(root, ticket_id=EPIC)
+    assert result["ok"] is True, result["errors"]
+    catalog = load_catalog(root)
+    assert catalog.get("CACHE-4406") is None
+    kids = [t.id for t in catalog.by_phase(PHASE) if t.id != EPIC]
+    assert len(kids) == 5
+    assert "CACHE-4406" not in kids
+
+
 def test_phase_52_and_53_unstolen():
     root = _root()
     kernel = verify_kernel_catechism(root)
@@ -82,6 +93,13 @@ def test_phase_52_and_53_unstolen():
     catalog = load_catalog(root)
     assert catalog.get("KERNEL-4206") is None
     assert catalog.get("CACHE-4406") is None
+    charter = root / "docs/project-files/20-semcache/CACHE-4406-minhash-file-dedup.md"
+    assert charter.is_file()
+    parking = (root / "docs/project-files/20-semcache/CACHE-4400-parking-lot.md").read_text(
+        encoding="utf-8"
+    )
+    assert "CACHE-4406" in parking
+    assert "PARK-H-3" in parking
 
 
 def test_semcache_4401_implemented_gate():

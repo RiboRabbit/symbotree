@@ -41,7 +41,7 @@ Assumptions: PARSER-100 / CACHE-201..204 / CACHE-203 vault / CTXPACK-1800..4304 
 | 4 | CACHE-4403 | `vault_wrap_session_pack` | PARK-C-447 | leftover session blobs plaintext on disk → optional ChaCha20 wrap of pack payloads |
 | 5 | CACHE-4405 | `embedding_ninth_park` | PARK-E-1 | vector DB / remote embed temptation → named park, no crate, no MCP tool |
 
-Ship order: **4401 → 4402 → 4404 → 4403 → 4405**. 4405 stays flag-off / parked unless a measured KPI is yellow.
+Ship order: **4401 → 4402 → 4404 → 4403 → 4405**. 4405 stays flag-off / parked unless a measured KPI is yellow. CACHE-4406 (WORLD-4010 §3.14 MinHash file-dedup) is a **named retrieval park** beside 4402 `aid`; it is not a 6th Phase-54 child and does not un-refuse LSH as `H_node`.
 
 ---
 

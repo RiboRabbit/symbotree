@@ -1,0 +1,46 @@
+{
+  "ticket": "CACHE-4406",
+  "epic": "CACHE-4400",
+  "research": "WORLD-4010 §3.14 / §5",
+  "status": "implemented",
+  "product": "file MinHash retrieval only",
+  "claim": "File-level MinHash+band-LSH is retrieval only (detect/rank). H_node stays ordered Merkle. Sketch cannot be execute_ast_surgery hash. Exact 4303 hit unchanged. Reorder stays 4402/4404 near. |P|==20. mcp_tools_new=0. Not a Phase-54 catalog child.",
+  "assumptions": {
+    "j_model": "J=1*T+50*S+200*E",
+    "mcp_tools_new": 0,
+    "catalog_bound": 32,
+    "catalog_size": 20,
+    "LOAD": 0,
+    "MISSION_Q_LOAD": "unset/off",
+    "FILE_MINHASH_RETRIEVAL": "unset/off",
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "kpis": {
+    "playbook_count": 20,
+    "catalog_size_within_bound": true,
+    "mcp_tools_new": 0,
+    "cache_4406_in_tickets_yaml": false,
+    "surgery_refuses_minhash_hash": true,
+    "session_pack_reuse_hit_on_exact_4303": true,
+    "reorder_stamps_near_not_hit": true,
+    "near_file_dup_does_not_stamp_hit": true,
+    "retrieval_default_fail_closed": true,
+    "agent_3743_observations_change_playbook_id": false,
+    "agent_3742_sidecar_byte_stable": true,
+    "autonomy_edge_god_nodes": false,
+    "maturity_pin_unchanged": true
+  },
+  "tests": {
+    "pending_local_ci": true
+  },
+  "non_goals": [
+    "LSH as H_node / nodes.hash / surgery address",
+    "21st playbook",
+    "CACHE-4405 embeddings",
+    "CACHE-4502 skip-the-call",
+    "query_graph / god_nodes / fuzzy_cache MCP",
+    "public autonomy-edge widen",
+    "maturity pin rewrite"
+  ]
+}
