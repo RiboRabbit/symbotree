@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbotree.local/CACHE-4406-file-minhash-schema.json",
+  "title": "CACHE-4406 file MinHash retrieval sketch row",
+  "description": "WORLD-4010 §3.14 / CACHE-4400: file-level MinHash as retrieval only. Not H_node, not nodes.hash, not execute_ast_surgery hash, not a third session_pack_reuse identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket",
+    "id",
+    "path",
+    "role",
+    "source",
+    "not_h_node",
+    "not_nodes_hash",
+    "not_surgery_address"
+  ],
+  "properties": {
+    "ticket": { "const": "CACHE-4406" },
+    "id": { "type": "string", "minLength": 1 },
+    "path": { "type": "string", "minLength": 1 },
+    "role": { "const": "retrieval_only" },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Fixture source. Near-dup rows share tokens but are not the same file bytes / H_node."
+    },
+    "not_h_node": { "const": true },
+    "not_nodes_hash": { "const": true },
+    "not_surgery_address": { "const": true }
+  }
+}

@@ -66,6 +66,7 @@ pub mod e_infinity_cov;
 pub mod engram_ledger;
 pub mod engram_meaning;
 pub mod engram_replay;
+pub mod file_minhash;
 pub mod fleet_kpi_gate;
 pub mod fluency_multi_host_soak;
 pub mod fs_identity;

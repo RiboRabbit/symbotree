@@ -48,7 +48,13 @@ REQUIRED_DOCS = (
     Path("docs/project-files/20-semcache/CACHE-4404-near-reuse-honesty.md"),
     Path("docs/project-files/20-semcache/CACHE-4403-vault-wrap-session-pack.md"),
     Path("docs/project-files/20-semcache/CACHE-4405-embedding-ninth-park.md"),
+    Path("docs/project-files/20-semcache/CACHE-4406-minhash-file-dedup.md"),
     Path("docs/project-files/19-kernel/KERNEL-4200-parking-lot.md"),
+)
+CHARTER_4406 = Path("docs/project-files/20-semcache/CACHE-4406-minhash-file-dedup.md")
+FILE_MINHASH_RS = Path("crates/symbotree-daemon/src/file_minhash.rs")
+FILE_MINHASH_PY = Path(
+    "python/symbotree_orchestrator/symbotree_orchestrator/file_minhash.py"
 )
 EVIDENCE_4403 = Path(
     "docs/project-files/20-semcache/CACHE-4403-vault-wrap-session-pack-evidence.json"
@@ -75,6 +81,13 @@ BANNED_TOOL_NAMES = (
     "fuzzy_cache",
     "embed_context",
     "retrieve_completion",
+    "god_nodes",
+    "query_graph",
+)
+LSH_IDENTITY_PATTERNS = (
+    r"NodeHash\s*\(\s*(?:sketch|minhash|lsh|simhash)",
+    r"INSERT\s+INTO\s+nodes[^;]{0,200}(?:minhash|lsh|simhash)",
+    r"PRIMARY\s+KEY[^,\n]{0,80}(?:minhash|lsh|simhash)",
 )
 FIRST_PARTY_MANIFEST_GLOBS = (
     "Cargo.toml",
@@ -96,6 +109,20 @@ def _scan_banned_deps(root: Path) -> list[str]:
     for glob in FIRST_PARTY_MANIFEST_GLOBS:
         for path in root.glob(glob):
             text = path.read_text(encoding="utf-8")
+            if combined.search(text):
+                hits.append(path.as_posix())
+    return hits
+
+
+def _scan_lsh_as_identity(root: Path) -> list[str]:
+    hits: list[str] = []
+    combined = re.compile("|".join(LSH_IDENTITY_PATTERNS), re.IGNORECASE)
+    for glob in ("crates/*/*.rs", "crates/*/src/*.rs", "crates/*/src/**/*.rs"):
+        for path in root.glob(glob):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except OSError:
+                continue
             if combined.search(text):
                 hits.append(path.as_posix())
     return hits
@@ -286,6 +313,60 @@ def verify_semcache(
     dep_hits = _scan_banned_deps(root)
     if dep_hits:
         errors.append(f"banned_dep_manifest:{dep_hits}")
+
+    lsh_hits = _scan_lsh_as_identity(root)
+    if lsh_hits:
+        errors.append(f"lsh_as_identity:{lsh_hits}")
+
+    t4406 = catalog.get("CACHE-4406")
+    if t4406 is not None:
+        errors.append("CACHE-4406_must_not_be_phase_54_catalog_child")
+
+    charter_4406 = root / CHARTER_4406
+    if charter_4406.is_file():
+        c4406 = charter_4406.read_text(encoding="utf-8")
+        for needle in (
+            "WORLD-4010",
+            "CACHE-4400",
+            "retrieval only",
+            "H_node",
+            "execute_ast_surgery",
+        ):
+            if needle not in c4406:
+                errors.append(f"cache_4406_charter_missing:{needle}")
+    parking_4400 = root / Path("docs/project-files/20-semcache/CACHE-4400-parking-lot.md")
+    if parking_4400.is_file():
+        park_4400 = parking_4400.read_text(encoding="utf-8")
+        if "CACHE-4406" not in park_4400:
+            errors.append("parking_lot_missing_named_park_CACHE-4406")
+        if "PARK-H-3" not in park_4400:
+            errors.append("parking_lot_missing_PARK-H-3")
+
+    minhash_rs = root / FILE_MINHASH_RS
+    if minhash_rs.is_file():
+        mh = minhash_rs.read_text(encoding="utf-8")
+        if "CREATE TABLE" in mh:
+            errors.append("cache_4406_must_not_create_sqlite_table")
+        if "retrieval_only" not in mh:
+            errors.append("cache_4406_missing_retrieval_only_role")
+        if "file_minhash_v1:" not in mh:
+            errors.append("cache_4406_missing_sketch_prefix")
+        if "refuse_as_surgery_hash" not in mh:
+            errors.append("cache_4406_missing_surgery_refuse_check")
+        if "SYMBOTREE_FILE_MINHASH_RETRIEVAL" not in mh:
+            errors.append("cache_4406_missing_fail_closed_flag")
+    else:
+        errors.append("missing_file_minhash_rs")
+
+    minhash_py = root / FILE_MINHASH_PY
+    if minhash_py.is_file():
+        mh_py = minhash_py.read_text(encoding="utf-8")
+        if "retrieval_only" not in mh_py:
+            errors.append("cache_4406_python_missing_retrieval_only")
+        if "refuse_as_surgery_hash" not in mh_py:
+            errors.append("cache_4406_python_missing_surgery_refuse")
+    else:
+        errors.append("missing_file_minhash_py")
 
     allowlist = root / "crates/symbotree-daemon/src/allowlist.rs"
     if allowlist.is_file():

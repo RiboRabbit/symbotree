@@ -2,11 +2,11 @@
 
 **Package A locked (2026-09-16):** outline store only; v1 still calls the model; surgery exact-only; Phase 54 = near-match reads + optional wrap; embeddings out. Skip-the-call is Phase 55 (`CACHE-4500`), gated on `CACHE-4501` ghost meter.
 
-**Rule:** parking has no dates and is not a roadmap. If an idea is not CACHE-4401..4405, it lives here or as a red grep.
+**Rule:** parking has no dates and is not a roadmap. If an idea is not CACHE-4401..4405, it lives here or as a red grep. CACHE-4406 is a **named park** (file MinHash as retrieval only). It does **not** un-refuse LSH/MinHash/SimHash as `H_node` or SQLite primary key.
 
 **Tattoo reminder:** Bytes only at the splice, structure everywhere else.
 
-Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`CTXPACK-4305` closed). CACHE-4403 closed as `not_applicable_in_memory`. CACHE-4405 stays parked (not `next_open`). CACHE-4501 ghost meter shipped with `gate_pass=false`; 4502–4505 parked (stop at the meter). This lot does not steal KERNEL-42, reopen Phase 53, unpark embeddings, or implement CACHE-4502.
+Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`CTXPACK-4305` closed). CACHE-4403 closed as `not_applicable_in_memory`. CACHE-4405 stays parked (not `next_open`). CACHE-4406 is the named retrieval park for file MinHash (not a 6th Phase-54 child; not identity). CACHE-4501 ghost meter shipped with `gate_pass=false`; 4502–4505 parked (stop at the meter). This lot does not steal KERNEL-42, reopen Phase 53, unpark embeddings, or implement CACHE-4502.
 
 ---
 
@@ -22,11 +22,19 @@ Phase 52 (KERNEL-4201..4205) stays closed. Phase 53 habit five is implemented (`
 
 Ship order: 4401 → 4402 → 4404 → 4403 → 4405.
 
+### Named park outside the five
+
+| Park id | Name | Catalog | Status |
+|---------|------|---------|--------|
+| PARK-H-3 | minhash_file_dedup_retrieval | CACHE-4406 | **parked as retrieval** (not identity; not a Phase-54 catalog child) |
+
+CACHE-4406 does not join the Phase-54 five. LSH-as-key remains refused.
+
 ---
 
 ## B. Refused as written (red greps)
 
-- LSH / MinHash / SimHash as `H_node` or SQLite primary key  
+- LSH / MinHash / SimHash as `H_node` or SQLite primary key (CACHE-4406 file MinHash is retrieval only; the identity refuse still holds)  
 - `aes-gcm` / `aes_gcm` in first-party `Cargo.toml` / crate deps  
 - New MCP tool names: `retrieve_blob`, `semantic_search`, `fuzzy_cache`, `embed_context`, `retrieve_completion`  
 - Kernel cipher over `.symbotree` AST SQLite (catechism §447)  

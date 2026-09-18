@@ -230,6 +230,12 @@ impl Default for ExecuteAstSurgeryRequest {
 /// Upgrade = KERNEL-4204 locus + digest_id durable identity.
 #[cfg(not(feature = "public-edge"))]
 fn resolve_surgery_bound_path(req: &ExecuteAstSurgeryRequest) -> Result<BoundPath, Value> {
+    let hash = req.hash.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    if let Some(h) = hash {
+        if let Some(refuse) = crate::file_minhash::refuse_as_surgery_hash(h) {
+            return Err(refuse);
+        }
+    }
     if let Some(bound) = req.bound_path.clone() {
         return Ok(bound);
     }
@@ -239,7 +245,6 @@ fn resolve_surgery_bound_path(req: &ExecuteAstSurgeryRequest) -> Result<BoundPat
             "execute_ast_surgery: epoch path list is empty; observe via query_ast_node / pack_context first (KERNEL-4202)",
         ));
     }
-    let hash = req.hash.as_deref().map(str::trim).filter(|s| !s.is_empty());
     if req.node_id.is_none() && hash.is_none() {
         return Err(bound_path_unresolved_refuse(
             "execute_ast_surgery: node_id or hash required to mint BoundPath (no path field)",
@@ -10535,6 +10540,121 @@ mod pack_context_tests {
         assert_eq!(stale["applied"], 0, "{stale}");
         let dumped_s = stale.to_string();
         assert!(!dumped_s.contains("\"applied\":1"), "{stale}");
+    }
+
+    #[cfg(not(feature = "public-edge"))]
+    #[test]
+    fn cache_4406_minhash_is_retrieval_not_hit_surgery_refuses() {
+        crate::parse_epoch::reset_parse_epoch_ledger();
+        let _session_guard = UnsetWorkspaceSession::enter();
+        let dir = TempDir::new().unwrap();
+        let near_a = concat!(
+            "def alpha_cache4406():\n",
+            "    return 1\n\n",
+            "def beta_cache4406():\n",
+            "    if True:\n",
+            "        return 2\n",
+        );
+        let near_b = concat!(
+            "def alpha_cache4406():\n",
+            "    return 1\n\n",
+            "def beta_cache4406():\n",
+            "    if True:\n",
+            "        return 2\n\n",
+            "def extra_neighbor_cache4406():\n",
+            "    return 3\n",
+        );
+        let reorder = concat!(
+            "def beta_cache4406():\n",
+            "    if True:\n",
+            "        return 2\n\n",
+            "def alpha_cache4406():\n",
+            "    return 1\n",
+        );
+        let file = dir.path().join("cache4406.py");
+        std::fs::write(&file, near_a).unwrap();
+        let cache = dir.path().join("cache-4406.db");
+        let session = "cache-4406-pack";
+        let path = file.to_string_lossy().into_owned();
+
+        let first = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("first pack");
+        assert_eq!(first["ok"], true, "{first}");
+        assert_eq!(first["session_pack_reuse"], "miss", "{first}");
+        let first_digest = first["digest_id"].as_str().unwrap_or("").to_string();
+
+        let second = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("exact 4303");
+        assert_eq!(second["session_pack_reuse"], "hit", "{second}");
+        assert_eq!(second["digest_id"], first_digest, "{second}");
+
+        std::fs::write(&file, reorder).unwrap();
+        let reordered = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("reorder pack");
+        assert_eq!(reordered["ok"], true, "{reordered}");
+        assert_ne!(reordered["session_pack_reuse"], "hit", "{reordered}");
+        assert_eq!(reordered["session_pack_reuse"], "near", "{reordered}");
+
+        std::fs::write(&file, near_b).unwrap();
+        let neighbor = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .expect("neighbor pack");
+        assert_eq!(neighbor["ok"], true, "{neighbor}");
+        assert_ne!(
+            neighbor["session_pack_reuse"], "hit",
+            "near file-dup must not stamp hit: {neighbor}"
+        );
+
+        let sketch = crate::file_minhash::FileMinHashSketch::from_source(near_a);
+        let encoded = sketch.encode();
+        assert!(crate::file_minhash::refuse_as_surgery_hash(&encoded).is_some());
+        let surgery = execute_ast_surgery(ExecuteAstSurgeryRequest {
+            bound_path: None,
+            node_id: None,
+            hash: Some(encoded),
+            intent_json: None,
+            target_name: "alpha_cache4406".into(),
+            replacement_kind: "parameterized_query".into(),
+            smt_gate: false,
+            compile: false,
+            cache: Some(cache.to_string_lossy().into_owned()),
+            dry_run: true,
+            apply: false,
+            world_id: None,
+            agent_id: None,
+            caller_tenant_world: None,
+            root: None,
+            splice_ir: None,
+            media_patch: None,
+            working_set_cost: None,
+            budget_tokens: None,
+            force_verify_fail: false,
+            force_verify_timeout: false,
+        })
+        .expect("minhash as hash must structured-refuse");
+        assert_eq!(surgery["ok"], false, "{surgery}");
+        assert_eq!(surgery["applied"], 0, "{surgery}");
+        assert_eq!(surgery["refuse_code"], "stale_hash", "{surgery}");
+        assert_eq!(surgery["ticket"], crate::file_minhash::TICKET, "{surgery}");
     }
 
     /// CTXPACK-4304: one monotone integer of uncompressed coverage including
